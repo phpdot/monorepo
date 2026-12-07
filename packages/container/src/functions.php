@@ -38,16 +38,23 @@ function singleton(string|Closure|null $implementation = null): ScopedDefinition
  *
  * @param class-string|Closure|null $implementation
  * @param Closure(object, \Psr\Container\ContainerInterface): void|null $onDestroy Fires at context end.
+ * @param bool $inherit Whether a child execution unit reads the instance its nearest living ancestor holds.
  */
 function scoped(
     string|Closure|null $implementation = null,
     Closure|null $onDestroy = null,
+    bool $inherit = false,
 ): ScopedDefinition {
     if ($implementation instanceof Closure) {
-        return new ScopedDefinition(Scope::SCOPED, factory: $implementation, onDestroy: $onDestroy);
+        return new ScopedDefinition(Scope::SCOPED, factory: $implementation, onDestroy: $onDestroy, inherit: $inherit);
     }
 
-    return new ScopedDefinition(Scope::SCOPED, implementation: $implementation, onDestroy: $onDestroy);
+    return new ScopedDefinition(
+        Scope::SCOPED,
+        implementation: $implementation,
+        onDestroy: $onDestroy,
+        inherit: $inherit,
+    );
 }
 
 /**

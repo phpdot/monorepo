@@ -560,6 +560,8 @@ list<class-string> $binds
 ?string $configName
 string $package
 array<string, string> $paramDescriptions
+bool $installHook
+bool $inherit
 ```
 
 ### PackageMeta

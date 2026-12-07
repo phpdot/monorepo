@@ -17,6 +17,7 @@ use DI\FactoryInterface;
 use PHPdot\Container\Attribute\Inject;
 use PHPdot\Container\Exception\ContainerException;
 use PHPdot\Container\Exception\NotFoundException;
+use PHPdot\Contracts\Container\ContextAncestryInterface;
 use PHPdot\Contracts\Container\ContextDestroyInterface;
 use PHPdot\Contracts\Container\ContextProviderInterface;
 use PHPdot\Contracts\Container\ResolutionLockInterface;
@@ -66,6 +67,11 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
     private array $onDestroyCallbacks = [];
 
     /**
+     * @var array<string, true> Scoped entries a child execution unit reads from its nearest living ancestor.
+     */
+    private array $inheritedIds = [];
+
+    /**
      * @var array<string, true> PHP-DI entries already built, which no longer need the lock.
      */
     private array $built = [];
@@ -73,6 +79,8 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
     private Container $phpdi;
 
     private readonly ResolutionLockInterface|null $lock;
+
+    private readonly ContextAncestryInterface|null $ancestry;
 
     /**
      * Create the scoping layer over a context provider and optional
@@ -86,6 +94,7 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
         private readonly array $contextualBindings = [],
     ) {
         $this->lock = $contextProvider instanceof ResolutionLockInterface ? $contextProvider : null;
+        $this->ancestry = $contextProvider instanceof ContextAncestryInterface ? $contextProvider : null;
     }
 
     /**
@@ -111,6 +120,7 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
      * @param Closure(object, ContainerInterface): void|null $onDestroy Fires when the context ends.
      * @param string $id
      * @param Closure|null $factory
+     * @param bool $inherit Whether a child execution unit reads the instance its nearest living ancestor holds.
      *
      * @return void
      */
@@ -119,8 +129,12 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
         Closure|null $factory = null,
         string|null $implementation = null,
         Closure|null $onDestroy = null,
+        bool $inherit = false,
     ): void {
         $this->scopedIds[$id] = true;
+        if ($inherit) {
+            $this->inheritedIds[$id] = true;
+        }
         $this->factories[$id] = $factory;
         $this->implementations[$id] = $implementation;
         if ($onDestroy !== null) {
@@ -344,6 +358,16 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
              * @var object
              */
             return $ctx->get($id);
+        }
+
+        if ($this->ancestry !== null && isset($this->inheritedIds[$id])) {
+            $inherited = $this->ancestry->inherited($id);
+
+            if ($inherited !== null) {
+                $ctx->set($id, $inherited);
+
+                return $inherited;
+            }
         }
 
         $instance = $this->resolve($id);

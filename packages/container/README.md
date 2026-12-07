@@ -377,6 +377,30 @@ class RateLimiter {
 }
 ```
 
+### Inheriting a Scoped Service in Child Execution Units
+
+A scoped service belongs to one execution unit. Under a coroutine runtime, a coroutine started inside a
+request has its own empty context, so it builds its own instance of every scoped service. A service can
+opt in to being read from the nearest living ancestor instead:
+
+```php
+#[Scoped(inherit: true)]
+final class CurrentUser {}
+
+// or in a definitions array
+CurrentUser::class => scoped(CurrentUser::class, inherit: true),
+```
+
+Mark only plain per-request holders that own no resource. Everything else stays private to its unit: a
+child must never share a pooled connection its parent may release. For that reason an inherited entry
+cannot declare `onDestroy`, and `inherit` on a singleton or transient entry is refused.
+
+- A child reads the instance its parent, or a further ancestor, already holds.
+- What a child builds first stays with the child and never reaches its parent.
+- A child whose ancestors have all ended builds a fresh instance.
+- The context provider supplies the ancestry by implementing
+  `PHPdot\Contracts\Container\ContextAncestryInterface`. Without it, `inherit` has no effect.
+
 ### Context Lifecycle
 
 Reset the context between requests:

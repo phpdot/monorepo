@@ -83,6 +83,10 @@ $container = (new ContainerBuilder())
 
 **Outside a coroutine** (CLI bootstrap, `onStart` callback), the provider falls back to an in-memory `ArrayContext`.
 
+**Child coroutines** start with an empty context, so they build their own scoped instances. A scoped
+service declared `#[Scoped(inherit: true)]` or `scoped(..., inherit: true)` is instead read from the nearest
+living ancestor coroutine that holds it; a child whose ancestors have ended builds a fresh one.
+
 **Concurrent first builds** of one singleton wait for each other. When several coroutines ask for a singleton
 that is still being built — common right after a worker starts — the first builds it and the rest wait, then
 receive the same instance. Different singletons still build side by side. If the first build fails, a waiting

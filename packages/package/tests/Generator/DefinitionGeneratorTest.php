@@ -35,6 +35,33 @@ final class DefinitionGeneratorTest extends TestCase
     }
 
     #[Test]
+    public function marksAnInheritedClassAndItsBindingsInherited(): void
+    {
+        $output = $this->generator->generate([
+            new ScannedClass('App\\Holder', Scope::SCOPED, [], ['App\\HolderInterface'], null, 'app/pkg', inherit: true),
+        ]);
+
+        self::assertMatchesRegularExpression(
+            '/\\\\App\\\\Holder::class\s*=>\s*new ScopedDefinition\(\s*scope:\s*Scope::SCOPED, inherit: true,\s*\),/',
+            $output,
+        );
+        self::assertMatchesRegularExpression(
+            '/\\\\App\\\\HolderInterface::class\s*=>\s*new ScopedDefinition\(\s*scope:\s*Scope::SCOPED, inherit: true,/',
+            $output,
+        );
+    }
+
+    #[Test]
+    public function leavesInheritOutOfAnOrdinaryScopedClass(): void
+    {
+        $output = $this->generator->generate([
+            new ScannedClass('App\\Plain', Scope::SCOPED, [], [], null, 'app/pkg'),
+        ]);
+
+        self::assertStringNotContainsString('inherit', $output);
+    }
+
+    #[Test]
     public function it_generates_factory_with_params(): void
     {
         $output = $this->generator->generate([
