@@ -83,6 +83,13 @@ $container = (new ContainerBuilder())
 
 **Outside a coroutine** (CLI bootstrap, `onStart` callback), the provider falls back to an in-memory `ArrayContext`.
 
+**Concurrent first builds** of one singleton wait for each other. When several coroutines ask for a singleton
+that is still being built — common right after a worker starts — the first builds it and the rest wait, then
+receive the same instance. Different singletons still build side by side. If the first build fails, a waiting
+coroutine builds for itself. A real circular dependency that spans coroutines throws a `ContainerException`
+instead of hanging the worker. The provider supplies this lock by implementing
+`PHPdot\Contracts\Container\ResolutionLockInterface`; the container detects it, so nothing extra is wired.
+
 ## Server Example
 
 ```php

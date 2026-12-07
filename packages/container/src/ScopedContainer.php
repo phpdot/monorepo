@@ -19,6 +19,7 @@ use PHPdot\Container\Exception\ContainerException;
 use PHPdot\Container\Exception\NotFoundException;
 use PHPdot\Contracts\Container\ContextDestroyInterface;
 use PHPdot\Contracts\Container\ContextProviderInterface;
+use PHPdot\Contracts\Container\ResolutionLockInterface;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionIntersectionType;
@@ -64,7 +65,14 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
      */
     private array $onDestroyCallbacks = [];
 
+    /**
+     * @var array<string, true> PHP-DI entries already built, which no longer need the lock.
+     */
+    private array $built = [];
+
     private Container $phpdi;
+
+    private readonly ResolutionLockInterface|null $lock;
 
     /**
      * Create the scoping layer over a context provider and optional
@@ -76,7 +84,9 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
     public function __construct(
         private readonly ContextProviderInterface $contextProvider,
         private readonly array $contextualBindings = [],
-    ) {}
+    ) {
+        $this->lock = $contextProvider instanceof ResolutionLockInterface ? $contextProvider : null;
+    }
 
     /**
      * Set the underlying PHP-DI container. Called by ContainerBuilder after build.
@@ -164,18 +174,18 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
         }
 
         if (isset($this->phpdiIds[$id])) {
-            return $this->phpdi->get($id);
+            return $this->getShared($id);
         }
 
         if (isset($this->phpdiKnownIds[$id])) {
-            return $this->phpdi->get($id);
+            return $this->getShared($id);
         }
 
         if (class_exists($id)) {
             return $this->getScoped($id);
         }
 
-        return $this->phpdi->get($id);
+        return $this->getShared($id);
     }
 
     /**
@@ -211,7 +221,11 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
             return $this->resolve($name);
         }
 
-        return $this->phpdi->make($name, $parameters);
+        if ($this->lock === null) {
+            return $this->phpdi->make($name, $parameters);
+        }
+
+        return $this->lock->exclusive($name, fn(): mixed => $this->phpdi->make($name, $parameters));
     }
 
     /**
@@ -295,6 +309,23 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
             'scope'          => $scope,
             'implementation' => $this->implementations[$id] ?? null,
         ];
+    }
+
+    /**
+     * Get a PHP-DI entry; its first build holds the lock so a concurrent caller waits instead of entering PHP-DI.
+     *
+     * PHP-DI tracks the entries being resolved in one process-wide map, so two units inside one entry read as a cycle.
+     */
+    private function getShared(string $id): mixed
+    {
+        if ($this->lock === null || isset($this->built[$id])) {
+            return $this->phpdi->get($id);
+        }
+
+        $entry = $this->lock->exclusive($id, fn(): mixed => $this->phpdi->get($id));
+        $this->built[$id] = true;
+
+        return $entry;
     }
 
     /**
