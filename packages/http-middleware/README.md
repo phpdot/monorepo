@@ -6,6 +6,7 @@ PSR-15 pipeline.
 | Class | Does |
 |---|---|
 | `Pipeline` | The PSR-15 dispatcher: runs a middleware list (outermost first) around a final handler. Itself a `RequestHandlerInterface`, so pipelines nest and any transport serves one directly. Stateless per call — one shared instance is coroutine-safe under Swoole. |
+| `LazyMiddleware` | Holds a middleware's class name and resolves it from a PSR-11 container inside each request, so a request-scoped middleware is never shared through a pipeline built once per worker. |
 | `JsonBodyMiddleware` | Decodes `application/json` request bodies into the request's parsed body; rejects malformed JSON with 400. |
 | `AjaxMiddleware` | Restricts a route to script-issued requests; a browser navigating to it gets a 404. A convenience, not a security control — the signals are client-supplied. |
 
@@ -23,6 +24,7 @@ PSR-15 pipeline.
 |---|---|
 | PHP | `>= 8.5` |
 | `phpdot/contracts` | `^0.7` |
+| `psr/container` | `^2.0` |
 | `psr/http-factory` | `^1.0` |
 | `psr/http-message` | `^2.0` |
 | `psr/http-server-handler` | `^1.0` |
@@ -79,6 +81,25 @@ $pipeline = new Pipeline(
 // Downstream, the decoded body is available as the parsed body:
 $data = $request->getParsedBody();
 ```
+
+### LazyMiddleware
+
+A pipeline is usually built once and then serves every request. A middleware that must be fresh per
+request — one holding request-scoped state — is listed by class name and resolved from a PSR-11 container
+inside each request:
+
+```php
+use PHPdot\HttpMiddleware\LazyMiddleware;
+use PHPdot\HttpMiddleware\Pipeline;
+
+$pipeline = new Pipeline(
+    [new LazyMiddleware($container, SessionMiddleware::class)],
+    $appHandler,
+);
+```
+
+If the container returns anything that is not a PSR-15 middleware, `process()` throws
+`PHPdot\HttpMiddleware\Exception\InvalidMiddlewareException`.
 
 ## Testing
 

@@ -64,6 +64,22 @@ $session->getFlash('success');       // next request only
 $session->keep(['success']);         // extend specific keys
 ```
 
+### Reaching the session from the container
+
+`SessionMiddleware` attaches the session to the request, which container-resolved services never see.
+`SessionBridgeMiddleware`, placed right after it, copies that session into `SessionScope` — a per-request
+holder declared `#[Scoped]`:
+
+```php
+use PHPdot\Session\SessionScope;
+
+$scope->session(); // the request's session; throws SessionException when none was set
+$scope->current(); // the same session, or null when none was set
+```
+
+A container can then bind the contract to the holder:
+`SessionInterface::class => scoped(fn ($c) => $c->get(SessionScope::class)->session())`.
+
 ### CSRF and lifecycle
 
 The session issues and verifies CSRF tokens, and supports `invalidate()` (new id, keep data),
