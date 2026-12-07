@@ -223,6 +223,40 @@ final class ConcurrentSingletonTest extends TestCase
     }
 
     #[Test]
+    public function aWaiterCancelledMidWaitGoesBackToWaitingAndGetsTheSingleton(): void
+    {
+        $builds = 0;
+        $container = $this->container([
+            'slow' => singleton(static function () use (&$builds): stdClass {
+                $builds++;
+                Coroutine::sleep(0.1);
+
+                return new stdClass();
+            }),
+        ]);
+        $finished = new ArrayObject();
+        $cancelled = false;
+
+        Coroutine\run(static function () use ($container, $finished, &$cancelled): void {
+            $resolve = static function (string $name) use ($container, $finished): void {
+                $container->get('slow');
+                $finished->append($name);
+            };
+            Coroutine::create($resolve, 'builder');
+            $waiter = Coroutine::create($resolve, 'waiter');
+
+            Coroutine::sleep(0.02);
+            $cancelled = Coroutine::cancel($waiter);
+            $finished->append('cancel sent');
+        });
+
+        self::assertTrue($cancelled);
+        self::assertCount(3, $finished);
+        self::assertSame('cancel sent', $finished[0]);
+        self::assertSame(1, $builds);
+    }
+
+    #[Test]
     public function concurrentMakeOfOneNameBuildsEachCallerItsOwnInstance(): void
     {
         $container = $this->container([
