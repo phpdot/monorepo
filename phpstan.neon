@@ -35,6 +35,7 @@ parameters:
         - packages/mail/src
         - packages/imap/src
         - packages/jwt/src
+        - packages/oauth2-client/src
         - packages/mail-parser/src
         - packages/mcp/src
         - packages/mongodb/src

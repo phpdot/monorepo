@@ -37,6 +37,7 @@ The 42 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/mail`](packages/mail) | Coroutine-safe transactional email for the PHPdot ecosystem: a fluent, immutable message builder over any symfony/mailer transport. |
 | [`phpdot/mcp`](packages/mcp) | Model Context Protocol server for the PHPdot ecosystem — attribute-discovered tools, permission-filtered exposure per actor, Streamable HTTP through the official SDK, sessions shared across Swoole workers. |
 | [`phpdot/mongodb`](packages/mongodb) | Resilient MongoDB client with fluent CRUD builders, Document object, exception translation, and query logging. |
+| [`phpdot/oauth2-client`](packages/oauth2-client) | An OAuth 2.0 / OpenID Connect client: the authorization-code flow, sign-in by ID token, and sealed long-lived connections refreshed by one daemon. |
 | [`phpdot/package`](packages/package) | Package discovery and definition loading for the PHPdot container. |
 | [`phpdot/password`](packages/password) | Passwords: Argon2id hashing with a rotating pepper, an acceptance policy (length, patterns, common, personal, breached) and a k-anonymity breach lookup. |
 | [`phpdot/path`](packages/path) | Project-root discovery and named path resolution for PHPdot, configured via phpdot/config. |

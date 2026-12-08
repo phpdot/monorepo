@@ -1,0 +1,78 @@
+{
+    "name": "phpdot/oauth2-client",
+    "description": "An OAuth 2.0 and OpenID Connect client: the authorization-code flow, sign-in by ID token, and long-lived connections whose tokens are kept sealed and refreshed by one daemon.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "oauth2",
+        "openid-connect",
+        "oauth-client",
+        "pkce",
+        "refresh-token",
+        "phpdot"
+    ],
+    "authors": [
+        {
+            "name": "Omar Hamdan",
+            "email": "omar@phpdot.com"
+        }
+    ],
+    "support": {
+        "source": "https://github.com/phpdot/oauth2-client",
+        "issues": "https://github.com/phpdot/monorepo/issues"
+    },
+    "require": {
+        "php": ">=8.5",
+        "ext-mbstring": "*",
+        "phpdot/console": "^0.7",
+        "phpdot/contracts": "^0.7",
+        "phpdot/jwt": "^0.7",
+        "psr/container": "^2.0",
+        "psr/event-dispatcher": "^1.0",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^2.0",
+        "psr/simple-cache": "^3.0",
+        "symfony/console": "^8.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "nyholm/psr7": "^1.8",
+        "phpdot/container": "^0.7",
+        "phpdot/crypto": "^0.7",
+        "phpdot/database": "^0.7",
+        "phpdot/session": "^0.7",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "phpdot/container": "Autowires the container-attribute services and the #[Config] DTO declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
+        "phpdot/crypto": "The CipherInterface that seals the stored tokens; any implementation of the contract works.",
+        "phpdot/database": "The ready DatabaseConnectionStore and oauth:install; another ConnectionStore works without it."
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPdot\\OAuth2\\Client\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPdot\\OAuth2\\Client\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=256M",
+        "cs-fix": "php-cs-fixer fix",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "check": [
+            "@test",
+            "@analyse",
+            "@cs-check"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
