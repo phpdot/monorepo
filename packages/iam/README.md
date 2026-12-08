@@ -15,6 +15,8 @@ you wrote.
 - [Installation](#installation)
 - [Usage](#usage)
 - [Devices, sessions and remember-me](#devices-sessions-and-remember-me)
+- [Signing in](#signing-in)
+- [The second step](#the-second-step)
 - [Storage contract](#storage-contract)
 - [Architecture](#architecture)
 - [Testing](#testing)
@@ -130,8 +132,8 @@ Lengths, the prefix and the reserved words come from the `iam` configuration
 
 ## Devices, sessions and remember-me
 
-`iam:install` creates three tables (`iam_sessions`, `iam_remember_tokens`, `iam_known_devices`; the prefix is the
-`tablePrefix` setting). The ready stores need `phpdot/database`; any other store implements the same contracts.
+`iam:install` creates the tables (`iam_sessions`, `iam_remember_tokens`, `iam_known_devices`, `iam_totp`,
+`iam_backup_codes`; the prefix is the `tablePrefix` setting). Running it again adds the ones a schema does not have yet. The ready stores need `phpdot/database`; any other store implements the same contracts.
 
 ```php
 // a sign-in completed: register it, remember the browser
@@ -161,6 +163,62 @@ $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed')
   session in the identity attribute `session`.
 - The device cookie is signed with a `SignerInterface` (`Devices\DeviceCookie`); the place headers named in
   `cityHeader` / `countryHeader` are to be believed only when the request came through a trusted proxy.
+- `Http\DeviceMiddleware` does that reading: it runs first, puts the request's device on `DeviceScope` and the
+  request's details on the identity context, and sends the device cookie to a browser that has none.
+
+## Signing in
+
+```php
+$engine = new AuthenticationEngine($stages, $policy, $pendingStore, $clock, pendingTtl: 300, throttle: $throttle, pendingTries: 5);
+
+$result = $engine->attempt(new PasswordCredentials($email, $password));
+// authenticated → $signIn->enter($result->identity, 'password')
+// pending       → ask for what $result->pendingAuth()->current()->factors() names
+// failed        → $result->reason
+```
+
+- **The policy says what a sign-in needs.** A requirement names one factor, or several of which any one will do:
+  `Requirement::anyOf('totp', 'backup')`. The policy is asked again after every step and is told which factors
+  were proven.
+- **`pendingTries`** is how many wrong proofs one waiting sign-in takes; the last one ends it and the sign-in starts
+  over. The default is 1.
+- **`Authentication\SignInThrottle`** is the ready `LoginThrottleInterface` (needs `phpdot/rate-limit`). Every
+  attempt is counted before anyone is looked for, against the account from this address
+  (`throttleAccountAttempts`, 5) and against the address alone (`throttleAddressAttempts`, 20), in a window of
+  `throttleSeconds` (900). A guesser closes an account only to their own address. A sign-in that completes, all of
+  its steps, forgives the account; a right password alone does not. It needs the client's address: put
+  `DeviceMiddleware` in the pipeline and configure the trusted proxies, or every request shares one counter and
+  `signin.no_client_address` is logged.
+- **`Sessions\SignIn::enter()`** registers the session. Bind `IdentityRevalidatorInterface` to
+  `Sessions\StandingRevalidator` first: while the trusting revalidator is bound, `enter()` throws
+  `Exception\SessionsNotChecked`, because an ended session would keep working.
+
+## The second step
+
+```php
+$second->begin($id, $type);                                   // a fresh secret, sealed, waiting for its first code
+$second->address($id, $type, $email)?->reveal();              // otpauth://… for the QR code; needs `totpIssuer`
+$second->waiting($id, $type)?->reveal();                      // the same secret, to type by hand
+$codes = $second->turnOn($id, $type, $firstCode);             // backup codes, shown once — or null: wrong code
+$second->newCodes($id, $type);
+$second->removeApp($id, $type);
+
+$answer = $second->answer($id, $type, SecondStep::APP, $code, confirming: true);   // ->right, ->closed, ->left
+```
+
+- **Sign-in:** add `Stages\TotpStage` and `Stages\BackupCodeStage` to the engine and let the policy require
+  `Requirement::anyOf(SecondStep::APP, SecondStep::BACKUP)` when `$second->on($id, $type)`. The stages answer only a
+  waiting sign-in, for the identity that is waiting.
+- **The secret** is sealed with a `CipherInterface` for its owner (`totp:{id}`), the backup codes are kept as
+  signatures made by a `SignerInterface`; `phpdot/crypto` is both. What is shown to the person comes back as
+  `Secret`, so it does not reach a log by accident.
+- **A code is taken once.** The step of the moment and the one just before are accepted, never one ahead.
+- **The door:** wrong answers are counted for the identity itself, from any browser and for sign-in and
+  confirmation alike (`secondStepAttempts`, 5, in `secondStepSeconds`, 900). Past the mark no answer is read, the
+  right one included, and `Event\SecondStepClosed` is dispatched once.
+- Turning the second step on or off signs every other device out and ends its remember tokens.
+  `Event\SecondStepChanged` tells what changed and how many backup codes are left.
+- Needs `phpdot/totp`, `phpdot/rate-limit` and, for the ready store, `phpdot/database`.
 
 ## Storage contract
 

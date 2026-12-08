@@ -17,7 +17,7 @@ use PHPdot\Iam\Config\IamConfig;
 
 final readonly class IamSchema
 {
-    private const array TABLES = ['sessions', 'remember_tokens', 'known_devices'];
+    private const array TABLES = ['sessions', 'remember_tokens', 'known_devices', 'totp', 'backup_codes'];
 
     public function __construct(
         private DatabaseConnection $connection,
@@ -86,6 +86,42 @@ final readonly class IamSchema
                 $blueprint->bigInteger('forgotten_at')->nullable();
                 $blueprint->index(['identity_type', 'identity_id'], "{$bare}_identity_idx");
                 $blueprint->index(['device_id'], "{$bare}_device_idx");
+            });
+        }
+
+        $apps = $this->config->tablePrefix . 'totp';
+        $bare = self::bare($apps);
+
+        if (!$schema->hasTable($apps)) {
+            $schema->create($apps, static function (Blueprint $blueprint) use ($bare): void {
+                $blueprint->string('id', 32)->primary();
+                $blueprint->string('identity_id', 191);
+                $blueprint->string('identity_type', 64);
+                $blueprint->string('live_key', 64)->nullable();
+                $blueprint->text('secret');
+                $blueprint->bigInteger('created_at');
+                $blueprint->bigInteger('confirmed_at')->nullable();
+                $blueprint->bigInteger('last_used_step')->nullable();
+                $blueprint->bigInteger('deleted_at')->nullable();
+                $blueprint->unique(['live_key'], "{$bare}_live_unique");
+            });
+        }
+
+        $codes = $this->config->tablePrefix . 'backup_codes';
+        $bare = self::bare($codes);
+
+        if (!$schema->hasTable($codes)) {
+            $schema->create($codes, static function (Blueprint $blueprint) use ($bare): void {
+                $blueprint->string('id', 32)->primary();
+                $blueprint->string('identity_key', 64);
+                $blueprint->string('identity_id', 191);
+                $blueprint->string('identity_type', 64);
+                $blueprint->string('batch_id', 32);
+                $blueprint->string('code_hash', 64);
+                $blueprint->bigInteger('created_at');
+                $blueprint->bigInteger('used_at')->nullable();
+                $blueprint->bigInteger('revoked_at')->nullable();
+                $blueprint->index(['identity_key'], "{$bare}_identity_idx");
             });
         }
     }

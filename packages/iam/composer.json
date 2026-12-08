@@ -43,19 +43,21 @@
         "phpdot/http": "^0.7",
         "phpdot/rate-limit": "^0.7",
         "phpdot/routing": "^0.7",
+        "phpdot/totp": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0"
     },
     "suggest": {
         "phpdot/container": "Autowires the container-attribute services and #[Config] DTOs declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
-        "phpdot/crypto": "The SignerInterface that signs the device cookie; any implementation of the contract works.",
+        "phpdot/crypto": "The SignerInterface that signs the device cookie and backup codes, and the CipherInterface that seals second-step secrets; any implementation of the contracts works.",
         "phpdot/database": "The ready DatabaseSessionRegistry and iam:install; another SessionRegistryInterface works without it.",
         "phpdot/http": "PSR-7/17 message plumbing for hosts wiring the authorization edge as middleware.",
         "phpdot/password": "The password hasher the password stage asks for (PasswordHasherInterface of phpdot/contracts); any implementation of the contract works.",
-        "phpdot/rate-limit": "The ready SignInThrottle counts on its atomic limiter; another LoginThrottleInterface works without it.",
+        "phpdot/rate-limit": "The ready SignInThrottle and the second step's door count on its atomic limiter; another LoginThrottleInterface works without it.",
         "phpdot/routing": "The router RequireSignedIn asks for the sign-in address (Http\\RequireSignedIn).",
-        "phpdot/session": "Session-backed authenticator and pending-auth store (SessionAuthenticator, SessionPendingAuthStore) over any SessionInterface implementation."
+        "phpdot/session": "Session-backed authenticator and pending-auth store (SessionAuthenticator, SessionPendingAuthStore) over any SessionInterface implementation.",
+        "phpdot/totp": "The authenticator-app codes of the second step (SecondStep\\AuthenticatorApp)."
     },
     "autoload": {
         "psr-4": {

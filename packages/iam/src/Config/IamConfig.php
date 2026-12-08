@@ -42,6 +42,10 @@ final readonly class IamConfig
      * @param int $throttleAccountAttempts Sign-in attempts one address may make at one account in a window
      * @param int $throttleAddressAttempts Sign-in attempts one address may make at all accounts together in a window
      * @param int $throttleSeconds The length of the sign-in throttle's window
+     * @param string $totpIssuer The name an authenticator app shows beside the account; no address is made without one
+     * @param int $backupCodes How many backup codes a batch holds
+     * @param int $secondStepAttempts Wrong second-step answers one identity may give in a window, from anywhere
+     * @param int $secondStepSeconds The length of that window
      * @param string $signOutRoute The name of the sign-out route; a remembered browser posting to it is not signed back in first. None when empty
      *
      * @throws InvalidArgumentException When a value cannot be used
@@ -67,7 +71,19 @@ final readonly class IamConfig
         public int $throttleAccountAttempts = 5,
         public int $throttleAddressAttempts = 20,
         public int $throttleSeconds = 900,
+        public string $totpIssuer = '',
+        public int $backupCodes = 10,
+        public int $secondStepAttempts = 5,
+        public int $secondStepSeconds = 900,
     ) {
+        if ($backupCodes < 1 || $backupCodes > 100 || $secondStepAttempts < 1 || $secondStepSeconds < 1) {
+            throw new InvalidArgumentException('iam: the second step keeps 1 to 100 backup codes and allows at least one wrong answer in a window of at least a second.');
+        }
+
+        if (mb_strlen($totpIssuer) > 64 || str_contains($totpIssuer, ':') || preg_match('/[\x00-\x1F\x7F]/', $totpIssuer) === 1) {
+            throw new InvalidArgumentException('iam: the name shown in an authenticator app is plain text of at most 64 characters, without a colon.');
+        }
+
         if ($throttleAccountAttempts < 1 || $throttleAddressAttempts < 1 || $throttleSeconds < 1) {
             throw new InvalidArgumentException('iam: the sign-in throttle allows at least one attempt in a window of at least a second.');
         }
