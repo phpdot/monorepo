@@ -21,7 +21,7 @@ declare(strict_types=1);
  *   GET  /json         -> 200 application/json
  *   GET  /no-content   -> 204 (empty body)
  *   GET  /big          -> 200 200 KB body (streamed/chunked path)
- *   GET  /boom         -> throws (leak-by-design: last-resort 500 passes the message through)
+ *   GET  /boom         -> throws (the last-resort 500 answers without the message and logs it)
  *   GET  /scheme       -> echoes request scheme (SR-M2 target: honor X-Forwarded-Proto)
  *   GET  /www-auth     -> 401 + two WWW-Authenticate values (SR-M2 target: no comma-folding)
  *   *                  -> 200 "OK"

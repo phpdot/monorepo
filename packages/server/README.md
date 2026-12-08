@@ -382,6 +382,13 @@ segments that need a full restart because they load pre-fork), `depth`, `interva
 - **Orphan watchdog** (default on) — if the master dies without teardown, a watchdog process reaps
   the manager and workers instead of leaving an orphaned tree. macOS has no parent-death signal, so
   this is what prevents orphaned trees from poisoning the next boot.
+- **Last-resort 500** — a throwable that escapes the handler is answered `Server Error`
+  (`no-store`, `nosniff`), never with its message, and written to `error_log` as one JSON line
+  (`server.unhandled`). An error-handling middleware should still answer errors; this is what is
+  left when it cannot.
+- **Boot identity** — `BootId::mint()` gives a short random id. Create it in the master before
+  the workers fork and bind the instance, and every worker of that boot shares it (a node id
+  suffix, for example).
 - **Drain diagnostics** — a worker still pinned one second into shutdown logs exactly which
   coroutines and timers hold it, instead of a bare ERRNO 9101 force-kill.
 - **SSE cancellation** — in-flight event streams are cancelled on worker exit so recycles never

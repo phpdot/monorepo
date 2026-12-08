@@ -19,6 +19,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Server\Http;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use PHPdot\Contracts\Server\SseHandlerInterface;
 use PHPdot\Contracts\Server\WebSocketHandlerInterface;
 use PHPdot\Server\Config\HttpServerConfig;
@@ -39,6 +41,7 @@ use Swoole\Http\Response as SwooleResponse;
 use Swoole\Server as SwooleServer;
 use Swoole\WebSocket\Frame as SwooleFrame;
 use Swoole\WebSocket\Server as WebSocketServer;
+use Throwable;
 
 final class HttpServer implements Transport, OnWorkerExitInterface
 {
@@ -285,14 +288,19 @@ final class HttpServer implements Transport, OnWorkerExitInterface
                 if (!$keepAlive && $activeFd > 0) {
                     $master->close($activeFd);
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
+                $this->unhandled($e);
+
                 if ($started) {
                     if ($resp->isWritable()) {
                         $resp->close();
                     }
                 } else {
                     $resp->status(500);
-                    $resp->end($e->getMessage());
+                    $resp->header('Content-Type', 'text/plain; charset=UTF-8');
+                    $resp->header('Cache-Control', 'no-store');
+                    $resp->header('X-Content-Type-Options', 'nosniff');
+                    $resp->end('Server Error');
 
                     if (!$keepAlive && $activeFd > 0) {
                         $master->close($activeFd);
@@ -303,6 +311,29 @@ final class HttpServer implements Transport, OnWorkerExitInterface
             }
         });
 
+    }
+
+    /**
+     * Record a throwable that escaped the handler. The answer says nothing of
+     * it, so this line is the only place it can be found.
+     *
+     * @param Throwable $e The throwable that reached the server
+     *
+     * @return void
+     */
+    private function unhandled(Throwable $e): void
+    {
+        error_log((string) json_encode([
+            'timestamp' => new DateTimeImmutable('now', new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.uP'),
+            'level_name' => 'CRITICAL',
+            'message' => 'server.unhandled',
+            'context' => [
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ],
+        ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES));
     }
 
     /**

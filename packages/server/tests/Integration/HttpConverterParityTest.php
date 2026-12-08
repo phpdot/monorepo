@@ -97,16 +97,35 @@ final class HttpConverterParityTest extends ServerTestCase
     }
 
     #[Test]
-    public function serverErrorPassesTheMessageThroughByDesign(): void
+    public function anEscapedThrowableIsAnsweredWithoutItsMessage(): void
     {
-        // The last-resort 500 leaks the raw exception message ON PURPOSE — the app's
-        // phpdot/error-handler middleware sanitizes exceptions upstream (and owns the
-        // development debug page). Locked so a future change can't silently break that
-        // division of responsibility.
         $response = $this->rawRequest("GET /boom HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
 
         self::assertStringContainsString('500', $this->statusLine($response));
-        self::assertStringContainsString('SECRET_LEAK_TOKEN_9f3a', $response, 'the raw message passes through by design');
+        self::assertSame('Server Error', $this->bodyOf($response));
+        self::assertStringNotContainsString('SECRET_LEAK_TOKEN_9f3a', $response);
+        self::assertMatchesRegularExpression('/^Cache-Control: no-store\r$/mi', $response);
+        self::assertMatchesRegularExpression('/^X-Content-Type-Options: nosniff\r$/mi', $response);
+        self::assertMatchesRegularExpression('/^Content-Type: text\/plain; charset=UTF-8\r$/mi', $response);
+    }
+
+    #[Test]
+    public function anEscapedThrowableIsLoggedWithWhatTheAnswerHides(): void
+    {
+        $this->rawRequest("GET /boom HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+
+        $records = array_filter(array_map(
+            static fn(string $line): mixed => json_decode((string) strstr($line, '{'), true),
+            file($this->logFile, FILE_IGNORE_NEW_LINES) ?: [],
+        ), is_array(...));
+        $record = array_values(array_filter($records, static fn(array $one): bool => ($one['message'] ?? null) === 'server.unhandled'))[0] ?? null;
+
+        self::assertIsArray($record);
+        self::assertSame('CRITICAL', $record['level_name']);
+        self::assertSame(
+            ['exception' => 'RuntimeException', 'message' => 'SECRET_LEAK_TOKEN_9f3a'],
+            array_intersect_key($record['context'], ['exception' => 0, 'message' => 0]),
+        );
     }
 
     #[Test]
