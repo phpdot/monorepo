@@ -115,7 +115,7 @@ no password is found breached. To switch the rule on, bind `Contract\RangeSource
 ```php
 // config/password.php
 return [
-    'breachUrl' => 'https://ranges.example.test/range/',   // https only; the prefix is appended
+    'breachUrl' => 'https://ranges.example.com/range/',    // https only; the prefix is appended
     'breachUserAgent' => 'my-app',                          // how the application names itself; optional
 ];
 ```
@@ -126,8 +126,8 @@ return [
 the whole request). PSR-18 has no per-request timeout, so this package cannot set one: a client
 without it lets one slow answer hold a sign-up for as long as the service likes.
 
- A status other than 200, a failing client or an oversized answer all
-mean "could not ask", which never stops a sign-up.
+A status other than 200, a failing client or an oversized answer all mean "could not ask", which
+never stops a sign-up.
 
 `Breach\FakeBreachLookup` is for tests.
 

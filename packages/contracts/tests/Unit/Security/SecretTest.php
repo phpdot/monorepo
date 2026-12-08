@@ -85,7 +85,7 @@ final class SecretTest extends TestCase
                 }
             }
 
-            self::assertLessThanOrEqual(1, $given);
+            self::assertSame(filter_var(ini_get('zend.exception_ignore_args'), FILTER_VALIDATE_BOOL) ? 0 : 1, $given, 'where traces keep arguments, the secret was one of them and was looked at');
         }
     }
 
