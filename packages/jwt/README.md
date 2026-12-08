@@ -58,12 +58,14 @@ never repeats the token.
   it names must be of that algorithm's kind (`RSA`, `EC`, `OKP`), and a key that states an
   `alg` or a `use` must state this one and `sig`. Shared-secret algorithms and `none` cannot be
   put on the list at all.
-- **Claims:** `iss` is one of the expected issuers, exactly; `aud` is the audience, or lists it
+- **Claims:** `iss` is one of the expected issuers, exactly — an issuer with one address per
+  tenant is written `https://login.example/{tid}/v2.0` and filled from the token's own claim; `aud` is the audience, or lists it
   with `azp` naming it; `exp` is required; `exp` and `nbf` are forgiven `leeway` seconds (60);
   `nonce` matches when one is expected.
 - **Rotation:** a token that names a key nobody has seen makes the key set ask the issuer
-  again — at most once per `floorSeconds` (60), so made-up key ids never become a stream of
-  requests. An issuer that cannot be reached leaves the keys already held in use.
+  again. Between two attempts, successful or not, `floorSeconds` (60) always pass, so neither
+  made-up key ids nor an issuer that is down become a stream of requests. An issuer that
+  cannot be reached leaves the keys already held in use.
 
 `RemoteKeySet` fetches over https only, keeps the keys `keepSeconds` (3600), and shares them
 between processes through any PSR-16 cache. `StaticKeySet` holds a fixed set.

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 /**
  * An issuer's published keys: fetched over https, kept for a while, and fetched again when a
- * token names a key nobody has seen — but never more often than the floor allows, so a stream
- * of made-up key ids cannot turn into a stream of requests.
+ * token names a key nobody has seen. Between two attempts — successful or not, by this process
+ * or another sharing the cache — the floor always passes, so neither a stream of made-up key
+ * ids nor an issuer that is down turns into a stream of requests.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -29,6 +30,8 @@ final class RemoteKeySet implements KeySource
      * @var array{keys: array<string, array<string, mixed>>, at: int}|null
      */
     private array|null $held = null;
+
+    private int|null $asked = null;
 
     /**
      * @param ClientInterface $http
@@ -56,37 +59,64 @@ final class RemoteKeySet implements KeySource
     public function keys(bool $fresh = false): array
     {
         $now = time();
-        $held = $this->held ?? $this->cached();
-        $age = $held === null ? null : $now - $held['at'];
+        $held = $this->held;
 
-        if ($held !== null && $age !== null && $age < ($fresh ? $this->floorSeconds : $this->keepSeconds)) {
-            return $this->held($held)['keys'];
+        if ($held === null || $this->due($held, $fresh, $now)) {
+            $cached = $this->cached();
+            $held = $cached !== null && ($held === null || $cached['at'] > $held['at']) ? $cached : $held;
+            $this->held = $held;
         }
 
+        if (($held !== null && !$this->due($held, $fresh, $now)) || !$this->mayAsk($now)) {
+            return $held['keys'] ?? [];
+        }
+
+        $this->asked = $now;
+        $this->remember($this->cacheKey() . '.asked', $now, max(1, $this->floorSeconds));
         $fetched = $this->fetch();
 
         if ($fetched === null) {
-            return $held === null ? [] : $this->held(['keys' => $held['keys'], 'at' => $fresh ? $now : $held['at']])['keys'];
+            return $held['keys'] ?? [];
         }
 
-        $held = $this->held(['keys' => $fetched, 'at' => $now]);
+        $this->held = ['keys' => $fetched, 'at' => $now];
+        $this->remember($this->cacheKey(), $this->held, max(1, $this->keepSeconds));
 
-        try {
-            $this->cache?->set($this->cacheKey(), $held, $this->keepSeconds);
-        } catch (Throwable) {
-        }
-
-        return $held['keys'];
+        return $fetched;
     }
 
     /**
      * @param array{keys: array<string, array<string, mixed>>, at: int} $held
-     *
-     * @return array{keys: array<string, array<string, mixed>>, at: int}
      */
-    private function held(array $held): array
+    private function due(array $held, bool $fresh, int $now): bool
     {
-        return $this->held = $held;
+        return $now - $held['at'] >= ($fresh ? $this->floorSeconds : $this->keepSeconds);
+    }
+
+    /**
+     * Whether the floor since the last attempt is over. An attempt counts whether it succeeded
+     * or not, and whichever process made it.
+     */
+    private function mayAsk(int $now): bool
+    {
+        try {
+            $shared = $this->cache?->get($this->cacheKey() . '.asked');
+        } catch (Throwable) {
+            $shared = null;
+        }
+
+        $last = max($this->asked ?? 0, is_int($shared) ? $shared : 0);
+
+        return $now - $last >= $this->floorSeconds;
+    }
+
+    private function remember(string $key, mixed $value, int $seconds): void
+    {
+        try {
+            $this->cache?->set($key, $value, $seconds);
+        } catch (Throwable) {
+            return;
+        }
     }
 
     /**
@@ -104,7 +134,17 @@ final class RemoteKeySet implements KeySource
             return null;
         }
 
-        $body = $response->getBody()->read(self::LARGEST + 1);
+        $stream = $response->getBody();
+        $body = '';
+
+        while (!$stream->eof()) {
+            $piece = $stream->read(8192);
+            $body .= $piece;
+
+            if ($piece === '' || strlen($body) > self::LARGEST) {
+                break;
+            }
+        }
 
         if (strlen($body) > self::LARGEST) {
             return null;

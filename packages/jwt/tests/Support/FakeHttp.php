@@ -27,9 +27,11 @@ final class FakeHttp implements ClientInterface
 
     /**
      * @param list<array{int, string}|null> $answers Status and body in order; null is a network failure. The last one repeats
+     * @param int|null $piece The most bytes one read of a body gives, as a network stream does; everything when null
      */
     public function __construct(
         private array $answers,
+        private readonly int|null $piece = null,
     ) {}
 
     public function sendRequest(RequestInterface $request): ResponseInterface
@@ -41,6 +43,8 @@ final class FakeHttp implements ClientInterface
             throw new class ('unreachable') extends RuntimeException implements ClientExceptionInterface {};
         }
 
-        return new Response($answer[0], [], $answer[1]);
+        $response = new Response($answer[0], [], $answer[1]);
+
+        return $this->piece === null ? $response : $response->withBody(new TricklingStream($response->getBody(), $this->piece));
     }
 }

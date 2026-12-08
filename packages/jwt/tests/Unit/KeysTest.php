@@ -69,7 +69,7 @@ final class KeysTest extends TestCase
     public function keysPastTheirTimeAreFetchedAgain(): void
     {
         $http = new FakeHttp([[200, self::document('k1')], [200, self::document('k2')]]);
-        $keys = new RemoteKeySet($http, new Psr17Factory(), self::URL, keepSeconds: 0);
+        $keys = new RemoteKeySet($http, new Psr17Factory(), self::URL, keepSeconds: 0, floorSeconds: 0);
 
         $keys->keys();
 
@@ -88,6 +88,47 @@ final class KeysTest extends TestCase
         }
 
         self::assertSame([], new RemoteKeySet(new FakeHttp([null]), new Psr17Factory(), self::URL)->keys(), 'nothing was ever fetched');
+    }
+
+    #[Test]
+    public function anIssuerThatFailsIsNotAskedAgainBeforeTheFloorWhateverAsks(): void
+    {
+        $away = new FakeHttp([null]);
+        $keys = new RemoteKeySet($away, new Psr17Factory(), self::URL);
+
+        for ($i = 0; $i < 20; $i++) {
+            self::assertSame([], $keys->keys());
+            self::assertSame([], $keys->keys(fresh: true));
+        }
+
+        self::assertCount(1, $away->asked, 'nothing held and the issuer away: one attempt per floor');
+
+        $stale = new FakeHttp([[200, self::document('k1')], [500, 'down']]);
+        $keys = new RemoteKeySet($stale, new Psr17Factory(), self::URL, keepSeconds: 0);
+
+        for ($i = 0; $i < 20; $i++) {
+            self::assertSame(['k1'], array_keys($keys->keys()));
+            self::assertSame(['k1'], array_keys($keys->keys(fresh: true)));
+        }
+
+        self::assertCount(1, $stale->asked, 'keys past their time and the floor not over');
+
+        $cache = new ArrayCache();
+        $shared = new FakeHttp([null]);
+
+        for ($i = 0; $i < 20; $i++) {
+            self::assertSame([], new RemoteKeySet($shared, new Psr17Factory(), self::URL, $cache)->keys(fresh: true));
+        }
+
+        self::assertCount(1, $shared->asked, 'the attempt is remembered in the shared cache, not only in one object');
+    }
+
+    #[Test]
+    public function aBodyThatArrivesInPiecesIsReadWhole(): void
+    {
+        $http = new FakeHttp([[200, self::document('k1', 'k2', 'k3')]], piece: 7);
+
+        self::assertSame(['k1', 'k2', 'k3'], array_keys(new RemoteKeySet($http, new Psr17Factory(), self::URL)->keys()));
     }
 
     #[Test]
@@ -195,10 +236,10 @@ final class KeysTest extends TestCase
     #[Test]
     public function aSignedTokenNamesItsKeyAndAlgorithm(): void
     {
-        $token = new TokenSigner(Keys::ec()['private'], 'ES256', 'apple-key-1')->sign(['iss' => 'team', 'exp' => time() + 60]);
+        $token = new TokenSigner(Keys::ec()['private'], 'ES256', 'key-2026')->sign(['iss' => 'team', 'exp' => time() + 60]);
         $header = json_decode((string) base64_decode(strtr(explode('.', $token)[0], '-_', '+/'), true), true);
 
-        self::assertSame(['typ' => 'JWT', 'alg' => 'ES256', 'kid' => 'apple-key-1'], $header);
+        self::assertSame(['typ' => 'JWT', 'alg' => 'ES256', 'kid' => 'key-2026'], $header);
     }
 
     private static function document(string ...$ids): string

@@ -142,6 +142,40 @@ final readonly class TokenVerifier
     }
 
     /**
+     * The expected issuers with every {claim} place filled from the token's own claims. One
+     * whose claim is missing, or is not a plain identifier, is left out.
+     *
+     * @param array<string, mixed> $claims
+     *
+     * @return list<string>
+     */
+    private static function issuers(Expectation $expected, array $claims): array
+    {
+        $issuers = [];
+
+        foreach ($expected->issuers as $issuer) {
+            $whole = true;
+            $filled = preg_replace_callback('/\{([A-Za-z0-9_]+)\}/', static function (array $place) use ($claims, &$whole): string {
+                $value = $claims[$place[1]] ?? null;
+
+                if (!is_string($value) || preg_match('/^[A-Za-z0-9_-]+$/D', $value) !== 1) {
+                    $whole = false;
+
+                    return '';
+                }
+
+                return $value;
+            }, $issuer);
+
+            if ($whole && is_string($filled)) {
+                $issuers[] = $filled;
+            }
+        }
+
+        return $issuers;
+    }
+
+    /**
      * @param array<string, mixed> $claims
      */
     private static function stands(array $claims, Expectation $expected, int $now): void
@@ -150,7 +184,7 @@ final readonly class TokenVerifier
         $expires = $claims['exp'] ?? null;
         $before = $claims['nbf'] ?? null;
 
-        if (!in_array($claims['iss'] ?? null, $expected->issuers, true)) {
+        if (!in_array($claims['iss'] ?? null, self::issuers($expected, $claims), true)) {
             throw new InvalidTokenException('its issuer is not the expected one');
         }
 

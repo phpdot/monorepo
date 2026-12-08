@@ -109,6 +109,25 @@ final class TokenVerifierTest extends TestCase
     }
 
     #[Test]
+    public function anIssuerWithOneAddressPerTenantIsReadWithTheTenantTheTokenNames(): void
+    {
+        $verifier = self::verifier();
+        $expected = new Expectation(['https://login.example/{tid}/v2.0'], 'client-1');
+        $token = static fn(mixed $tenant, string $issuer): string => self::token(['iss' => $issuer, 'tid' => $tenant, 'nonce' => null]);
+
+        self::assertSame('tenant-9', $verifier->verify($token('tenant-9', 'https://login.example/tenant-9/v2.0'), $expected, self::NOW)['tid']);
+
+        foreach ([['tenant-9', 'https://login.example/tenant-1/v2.0'], [null, 'https://login.example//v2.0'], [null, 'https://login.example/{tid}/v2.0'], ['a/../b', 'https://login.example/a/../b/v2.0'], ['', 'https://login.example//v2.0'], [9, 'https://login.example/9/v2.0']] as [$tenant, $issuer]) {
+            try {
+                $verifier->verify($token($tenant, $issuer), $expected, self::NOW);
+                self::fail('an issuer that is not the tenant\'s own was accepted');
+            } catch (InvalidTokenException $refused) {
+                self::assertSame('its issuer is not the expected one', $refused->reason);
+            }
+        }
+    }
+
+    #[Test]
     public function theTokenMustBeForThisAudience(): void
     {
         $verifier = self::verifier();

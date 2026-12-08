@@ -14,7 +14,7 @@ namespace PHPdot\Jwt;
 final readonly class Expectation
 {
     /**
-     * @param list<string> $issuers The issuers accepted, exactly as the token writes them
+     * @param list<string> $issuers The issuers accepted, exactly as the token writes them. An issuer with one address per tenant is written with the claim that names the tenant in braces — "https://login.example/{tid}/v2.0" — and filled from the token itself
      * @param string $audience Who the token must be for
      * @param string|null $nonce The nonce the token must carry; none is asked for when null
      * @param int $leeway Seconds of clock difference forgiven on expiry and not-before
