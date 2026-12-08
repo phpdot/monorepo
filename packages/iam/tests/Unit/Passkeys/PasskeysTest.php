@@ -68,6 +68,9 @@ use PHPdot\Iam\Tests\Unit\Authentication\MemoryPendingAuthStore;
 use PHPdot\RateLimit\Config\RateLimitConfig;
 use PHPdot\RateLimit\RateLimiter;
 use PHPdot\RateLimit\Store\MemoryLimitStore;
+use PHPdot\Totp\OtpFactory;
+use PHPdot\Totp\Secret\Secret as AppSecret;
+use PHPdot\WebAuthn\Exception\WebauthnException;
 use PHPdot\WebAuthn\SessionCeremonyStore;
 use PHPdot\WebAuthn\WebauthnConfig;
 use PHPdot\WebAuthn\WebauthnEngine;
@@ -309,6 +312,7 @@ final class PasskeysTest extends TestCase
         $this->browser();
         $engine = $this->engine();
         $engine->attempt(new PasswordCredentials('ada@example.com', 'pw'));
+        self::assertSame(['password'], $this->waiting->get()?->provenFactors, 'with the passkey the caller knows the sign-in was password+passkey');
         $entered = $engine->attempt(new PasskeyCredentials($soft->get($this->passkeys->ask('ada', 'user'))));
 
         self::assertTrue($entered->isAuthenticated());
@@ -332,6 +336,117 @@ final class PasskeysTest extends TestCase
         $engine->attempt(new PasswordCredentials('ada@example.com', 'pw'));
 
         self::assertSame('second_step_closed', $engine->attempt(new PasskeyCredentials($soft->get($this->passkeys->ask('ada', 'user'))))->reason, 'wrong passkeys and wrong codes are one count, and past it even the right passkey waits');
+    }
+
+    #[Test]
+    public function anAnswerThatNamesOnePasskeyAndIsSignedByAnotherProvesNobody(): void
+    {
+        $soft = $this->holder('ada');
+        $hers = $this->holder('eve');
+        $this->browser();
+        $engine = $this->engine();
+        $forged = fn(string $options): string => json_encode(['id' => $soft->credential()] + (array) json_decode($hers->get($options), true), JSON_THROW_ON_ERROR);
+
+        $first = $engine->attempt(new PasskeyCredentials($forged($this->passkeys->ask())));
+
+        self::assertSame('passkey_failed', $first->reason, 'named as Ada\'s, signed by Eve\'s');
+        self::assertNull($first->identity);
+
+        $engine->attempt(new PasswordCredentials('ada@example.com', 'pw'));
+        $second = $engine->attempt(new PasskeyCredentials($forged($this->passkeys->ask('ada', 'user'))));
+
+        self::assertSame('passkey_failed', $second->reason, 'nor at Ada\'s second step, where her passkey\'s id is handed out');
+        self::assertNull($second->identity);
+        self::assertNull($this->passkeys->held('ada', 'user')[0]->usedAt);
+    }
+
+    #[Test]
+    public function aPasskeyRemovedWhileItsAnswerIsBeingCheckedIsNotKeptAgain(): void
+    {
+        $soft = $this->holder('ada');
+        $store = new DatabasePasskeyStore($this->connection, $this->config);
+        $records = new PasskeyRecords($store, $this->clock);
+        $record = (string) $records->findByCredentialId($soft->credential());
+
+        self::assertTrue($store->remove('ada', 'user', $this->passkeys->held('ada', 'user')[0]->id, $this->clock->at, false));
+
+        try {
+            $records->save($soft->credential(), $record, (string) PasskeyRecords::handle('ada', 'user'));
+            self::fail('only a passkey being added is ever kept for the first time');
+        } catch (WebauthnException) {
+            self::assertSame(0, $store->count('ada', 'user'));
+            self::assertNull($store->found($soft->credential()));
+        }
+
+        self::assertNotNull($this->second->addPasskey('ada', 'user', $soft->create((string) $this->passkeys->offer('ada', 'user', 'ada@example.com'))), 'its person may still add it again');
+    }
+
+    #[Test]
+    public function aPasskeyProvesWhoeverHoldsItInTheStoreWhateverItsRecordSays(): void
+    {
+        $soft = $this->holder('ada');
+        $this->connection->affectingStatement('UPDATE iam_passkeys SET identity_key = ?, identity_id = ? WHERE live_key = ?', [hash('sha256', "user\0bob"), 'bob', hash('sha256', $soft->credential())]);
+        $this->browser();
+
+        $entered = $this->engine()->attempt(new PasskeyCredentials($soft->get($this->passkeys->ask())));
+
+        self::assertSame('bob', $entered->identity?->id(), 'so rows carried over from another system keep working under the identity they are given');
+    }
+
+    #[Test]
+    public function aPasskeyAloneWhileASignInWaitsInTheSameBrowserNeedsTheWaitingOneDroppedFirst(): void
+    {
+        $soft = $this->holder('ada');
+        $this->browser();
+        $engine = $this->engine();
+        $engine->attempt(new PasswordCredentials('ada@example.com', 'pw'));
+
+        self::assertSame('passkey_failed', $engine->attempt(new PasskeyCredentials($soft->get($this->passkeys->ask())))->reason, 'while a sign-in waits, an answer is its second step\'s');
+        self::assertNotNull($this->waiting->get());
+
+        $this->waiting->clear();
+
+        self::assertTrue($engine->attempt(new PasskeyCredentials($soft->get($this->passkeys->ask())))->isAuthenticated());
+    }
+
+    #[Test]
+    public function anAppAndPasskeysKeepTheSecondStepOnTogether(): void
+    {
+        $this->holder('ada');
+        $passkey = $this->passkeys->held('ada', 'user')[0]->id;
+        $there = $this->sessions->open('ada', 'user', new Device(self::ELSEWHERE, '203.0.113.9', 'A phone', '', ''), 'token-there', 'password', 7200);
+        $here = $this->sessions->open('ada', 'user', new Device(self::HERE, '198.51.100.7', 'A browser', '', ''), 'token-here', 'password', 7200);
+        $this->scope->acting($here, null);
+
+        $this->second->begin('ada', 'user');
+        $secret = $this->second->waiting('ada', 'user')?->reveal() ?? '';
+        $codes = $this->second->turnOn('ada', 'user', new OtpFactory()->totp(AppSecret::fromBase32($secret))->at($this->clock->at));
+
+        self::assertSame([], $codes, 'the step was on already: the codes are not made again');
+        self::assertNotNull($this->sessions->stands($there, 'ada', 'user'), 'and nobody is signed out');
+        self::assertSame([true, 1, 10], [$this->second->state('ada', 'user')->app(), $this->second->state('ada', 'user')->passkeys, $this->second->state('ada', 'user')->codes]);
+
+        self::assertFalse($this->second->removeApp('ada', 'user'), 'a passkey is left: still on');
+        self::assertTrue($this->second->on('ada', 'user'));
+        self::assertSame(10, $this->second->state('ada', 'user')->codes);
+        self::assertNotNull($this->sessions->stands($there, 'ada', 'user'));
+
+        $this->clock->pass(60);
+        $this->second->begin('ada', 'user');
+        $secret = $this->second->waiting('ada', 'user')?->reveal() ?? '';
+        $this->second->turnOn('ada', 'user', new OtpFactory()->totp(AppSecret::fromBase32($secret))->at($this->clock->at));
+        $this->otherWaysIn = false;
+
+        self::assertSame(PasskeyRemoval::LastWayIn, $this->second->removePasskey('ada', 'user', $passkey), 'an app is a second step, not a way in');
+
+        $this->otherWaysIn = true;
+
+        self::assertSame(PasskeyRemoval::Removed, $this->second->removePasskey('ada', 'user', $passkey), 'the app is left: still on');
+        self::assertTrue($this->second->on('ada', 'user'));
+        self::assertSame(10, $this->second->state('ada', 'user')->codes);
+        self::assertNotNull($this->sessions->stands($there, 'ada', 'user'));
+        self::assertTrue($this->second->removeApp('ada', 'user'), 'now nothing is left');
+        self::assertNull($this->sessions->stands($there, 'ada', 'user'));
     }
 
     #[Test]
@@ -389,12 +504,14 @@ final class PasskeysTest extends TestCase
     {
         $session = new ArraySession();
         $store = new DatabasePasskeyStore($this->connection, $this->config);
+        $records = new PasskeyRecords($store, $this->clock);
         $otherWaysIn = &$this->otherWaysIn;
         $entries = [TracerInterface::class => $this->tracer, EventDispatcherInterface::class => $this->events];
 
         $this->passkeys = new Passkeys(
             $store,
-            new WebauthnService($this->library, $this->webauthn, new PasskeyRecords($store, $this->clock), new SessionCeremonyStore($session, $this->webauthn, $this->clock)),
+            new WebauthnService($this->library, $this->webauthn, $records, new SessionCeremonyStore($session, $this->webauthn, $this->clock)),
+            $records,
             new PasskeyChallenges($session, $this->webauthn, $this->clock),
             new ArrayContainer($entries),
         );

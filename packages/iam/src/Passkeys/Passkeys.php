@@ -34,13 +34,15 @@ final readonly class Passkeys
 
     /**
      * @param PasskeyStoreInterface $store
-     * @param WebauthnService $webauthn Its records must be kept in the same store (PasskeyRecords)
+     * @param WebauthnService $webauthn
+     * @param PasskeyRecords $records The same one the WebAuthn service keeps its records in
      * @param PasskeyChallenges $challenges
      * @param ContainerInterface|null $container Asked for a tracer and an event dispatcher when they are bound
      */
     public function __construct(
         private PasskeyStoreInterface $store,
         private WebauthnService $webauthn,
+        private PasskeyRecords $records,
         private PasskeyChallenges $challenges,
         private ContainerInterface|null $container,
     ) {}
@@ -91,16 +93,19 @@ final readonly class Passkeys
             return $this->refused($identityId, $asked === null ? 'nothing_asked' : 'not_what_was_asked');
         }
 
+        $this->records->adding($handle);
+
         try {
-            $record = json_decode($this->webauthn->finishRegistration(new WebauthnUser($handle, $identityId), $answer), true);
+            $this->webauthn->finishRegistration(new WebauthnUser($handle, $identityId), $answer);
         } catch (DuplicateCredentialException) {
             return $this->refused($identityId, 'already_held');
         } catch (WebauthnException) {
             return $this->refused($identityId, 'answer_does_not_stand');
+        } finally {
+            $this->records->adding(null);
         }
 
-        $credential = is_array($record) && is_string($record['publicKeyCredentialId'] ?? null) ? $record['publicKeyCredentialId'] : self::credential($answer);
-        $kept = $this->store->found($credential) ?? $this->store->found(self::credential($answer));
+        $kept = $this->store->found(self::credential($answer));
 
         if ($kept === null || $kept['identityId'] !== $identityId || $kept['identityType'] !== $identityType) {
             return $this->refused($identityId, 'not_kept');
@@ -213,10 +218,15 @@ final readonly class Passkeys
         return $tracer instanceof TracerInterface ? $tracer : null;
     }
 
+    /**
+     * The credential an answer is signed by. An answer that names another one names none.
+     */
     private static function credential(#[SensitiveParameter] string $answer): string
     {
         $credential = json_decode($answer, true);
+        $raw = is_array($credential) && is_string($credential['rawId'] ?? null) ? rtrim($credential['rawId'], '=') : '';
+        $named = is_array($credential) && is_string($credential['id'] ?? null) ? rtrim($credential['id'], '=') : '';
 
-        return is_array($credential) && is_string($credential['id'] ?? null) ? $credential['id'] : '';
+        return $raw !== '' && hash_equals($raw, $named) ? $raw : '';
     }
 }

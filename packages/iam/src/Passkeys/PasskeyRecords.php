@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * What phpdot/webauthn keeps its credential records in: the passkey store. A user handle is
  * the identity's type and id, so a record is always somebody's; the holder of a credential is
- * read from its row, never from what an answer claims.
+ * read from its row, never from what an answer claims. A record is kept for the first time
+ * only while its identity is adding a passkey: an answer never brings a removed one back.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -20,21 +21,34 @@ use PHPdot\WebAuthn\Base64Url;
 use PHPdot\WebAuthn\Contract\CredentialRecordRepositoryInterface;
 use PHPdot\WebAuthn\Exception\CounterRegressedException;
 use PHPdot\WebAuthn\Exception\DuplicateCredentialException;
+use PHPdot\WebAuthn\Exception\UnknownCredentialException;
 use Psr\Clock\ClockInterface;
 use Throwable;
 
 #[Scoped]
 #[Binds(CredentialRecordRepositoryInterface::class)]
-final readonly class PasskeyRecords implements CredentialRecordRepositoryInterface
+final class PasskeyRecords implements CredentialRecordRepositoryInterface
 {
     public const string NAME = 'Passkey';
 
     private const int LONGEST = 64;
 
+    private string|null $adding = null;
+
     public function __construct(
-        private PasskeyStoreInterface $store,
-        private ClockInterface $clock,
+        private readonly PasskeyStoreInterface $store,
+        private readonly ClockInterface $clock,
     ) {}
+
+    /**
+     * Says whose passkey is being added from now on; null when nobody's is.
+     *
+     * @param string|null $userHandle The identity's handle
+     */
+    public function adding(string|null $userHandle): void
+    {
+        $this->adding = $userHandle;
+    }
 
     /**
      * @return string|null The identity's user handle; null when its type and id do not fit in one
@@ -77,9 +91,13 @@ final readonly class PasskeyRecords implements CredentialRecordRepositoryInterfa
             return;
         }
 
-        $identity = self::identity($userHandle);
+        $identity = $this->adding !== null && hash_equals($this->adding, $userHandle) ? self::identity($userHandle) : null;
 
-        if ($identity === null || $this->store->add($identity['id'], $identity['type'], $credentialId, $recordJson, $counter, self::NAME, $now) === null) {
+        if ($identity === null) {
+            throw UnknownCredentialException::for($credentialId);
+        }
+
+        if ($this->store->add($identity['id'], $identity['type'], $credentialId, $recordJson, $counter, self::NAME, $now) === null) {
             throw DuplicateCredentialException::for($credentialId);
         }
     }

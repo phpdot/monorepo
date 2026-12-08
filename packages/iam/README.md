@@ -260,8 +260,12 @@ $engine->attempt(new PasskeyCredentials($browserAnswer));                // Stag
 - **The last way in:** bind `SecondStep\Contract\OtherWaysInInterface` to say whether an identity can still sign
   in without a passkey; while it says no, its last passkey is not removed (`PasskeyRemoval::LastWayIn`). Unbound,
   nothing is asked.
+- While a sign-in waits in a browser, a passkey answer is taken as its second step. To sign in with a passkey
+  alone instead, clear the pending store first.
 - **A counter that goes back** refuses the answer, keeps nothing and dispatches `Passkeys\Event\PasskeyCounterWentBack`.
-- Records are kept by `Passkeys\PasskeyRecords`, bound as webauthn's `CredentialRecordRepositoryInterface`. The
+- Records are kept by `Passkeys\PasskeyRecords`, bound as webauthn's `CredentialRecordRepositoryInterface`; do not
+  register webauthn's own `WebauthnStage` beside `PasskeyStage`. A record is kept for the first time only while
+  its identity adds a passkey, so an answer never brings a removed passkey back. The
   user handle is the identity's type and id, so keep personal data out of identity ids; together they must fit
   in 64 bytes.
 - Needs `phpdot/webauthn`, a session, and for the ready store `phpdot/database`.
