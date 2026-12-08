@@ -79,6 +79,15 @@ final class LocaleMiddlewareTest extends TestCase
     }
 
     #[Test]
+    public function aSupportedRegionalCodeIsGivenAsItIsListed(): void
+    {
+        $request = new ServerRequest('GET', '/', ['Accept-Language' => 'pt']);
+
+        self::assertSame(['pt_BR'], $this->told(['en', 'pt_BR'], [new AcceptLanguage()], $request));
+        self::assertSame(['pt_BR'], $this->told(['en', 'pt_BR'], [new FixedLocale('pt-PT')]));
+    }
+
+    #[Test]
     public function aProjectResolverAheadOfTheHeaderDecides(): void
     {
         $request = new ServerRequest('GET', '/', ['Accept-Language' => 'ar']);

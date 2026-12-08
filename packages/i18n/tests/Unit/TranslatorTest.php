@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PHPdot\I18n\Tests\Unit;
 
+use PHPdot\Container\Attribute\Scoped;
+use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
 use PHPdot\I18n\I18nConfig;
 use PHPdot\I18n\Loader\LoaderInterface;
@@ -12,6 +14,7 @@ use PHPdot\I18n\Tests\Fixtures\ArrayCache;
 use PHPdot\I18n\Translator;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 final class TranslatorTest extends TestCase
 {
@@ -45,6 +48,26 @@ final class TranslatorTest extends TestCase
     }
 
     // --- contract ---
+
+    #[Test]
+    public function isLocaleAwareSoAMiddlewareCanSetItsLanguageWithoutKnowingIt(): void
+    {
+        $translator = $this->createTranslator();
+
+        self::assertInstanceOf(LocaleAwareInterface::class, $translator);
+
+        $translator->setLocale($translator->getSupported()[0]);
+
+        self::assertSame($translator->getSupported()[0], $translator->getLanguage());
+    }
+
+    #[Test]
+    public function isPerRequestAndInheritedByChildCoroutines(): void
+    {
+        $attributes = new ReflectionClass(Translator::class)->getAttributes(Scoped::class);
+
+        self::assertTrue(($attributes[0] ?? null)?->newInstance()->inherit);
+    }
 
     #[Test]
     public function implementsMessageTranslatorInterface(): void

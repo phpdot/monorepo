@@ -36,10 +36,12 @@ final readonly class LocaleMiddleware implements MiddlewareInterface
         $supported = $this->translator->getSupported();
 
         foreach ($this->resolvers as $resolver) {
-            $found = $resolver instanceof AcceptLanguage
-                ? $resolver->preferred($request, $supported)
-                : $resolver->resolve($request);
-            $language = $found === null ? null : $this->supported($found, $supported);
+            if ($resolver instanceof AcceptLanguage) {
+                $language = $resolver->preferred($request, $supported);
+            } else {
+                $found = $resolver->resolve($request);
+                $language = $found === null ? null : $this->supported($found, $supported);
+            }
 
             if ($language !== null) {
                 $this->translator->setLocale($language);
@@ -65,7 +67,7 @@ final readonly class LocaleMiddleware implements MiddlewareInterface
         $language = strtolower(preg_split('/[-_]/', $found, 2)[0] ?? $found);
 
         foreach ($supported as $candidate) {
-            if (strtolower($candidate) === $language) {
+            if (strtolower(preg_split('/[-_]/', $candidate, 2)[0] ?? $candidate) === $language) {
                 return $candidate;
             }
         }
