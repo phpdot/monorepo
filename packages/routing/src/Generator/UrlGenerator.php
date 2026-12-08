@@ -5,7 +5,9 @@ declare(strict_types=1);
 /**
  * URL Generator
  *
- * Generates URL paths from named routes with parameter substitution.
+ * Generates URLs from named routes with parameter substitution. A link is a full
+ * URL whenever the host is known: the route's own host, else the default base URL.
+ * The host is configuration; it never comes from a request.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -14,6 +16,7 @@ declare(strict_types=1);
 namespace PHPdot\Routing\Generator;
 
 use PHPdot\Routing\Exception\RoutingException;
+use PHPdot\Routing\Route\Route;
 use PHPdot\Routing\Route\RouteCollection;
 use PHPdot\Routing\Utils\Path;
 
@@ -29,14 +32,16 @@ final class UrlGenerator
      *
      * @param RouteCollection $routes Collection of registered routes
      * @param string $basePath Deployment prefix, '' or '/prefix' (no trailing slash)
+     * @param string $baseUrl Origin of routes that name no host, such as 'https://example.com'; '' when unknown
      */
     public function __construct(
         private readonly RouteCollection $routes,
         private readonly string $basePath = '',
+        private readonly string $baseUrl = '',
     ) {}
 
     /**
-     * Generate a URL path from a named route.
+     * Generate the URL of a named route: absolute when its host is known, a path otherwise.
      *
      * @param string $name Route name
      * @param array<string, string|int> $parameters Route parameter values
@@ -44,15 +49,74 @@ final class UrlGenerator
      *
      * @throws RoutingException If route name not found or required parameter missing
      *
-     * @return string Generated URL path with optional query string
+     * @return string Generated URL with optional query string
      */
     public function generate(string $name, array $parameters = [], array $query = []): string
     {
-        $route = $this->routes->findByName($name);
-        if ($route === null) {
-            throw new RoutingException("Route '{$name}' not found.");
+        $route = $this->named($name);
+        $url = $this->originOf($route) . $this->pathOf($route, $name, $parameters);
+
+        return $query === [] ? $url : $url . '?' . http_build_query($query);
+    }
+
+    /**
+     * Generate a URL path without host or query string.
+     *
+     * @param string $name Route name
+     * @param array<string, string|int> $parameters Route parameter values
+     *
+     * @throws RoutingException If route name not found or required parameter missing
+     *
+     * @return string Generated URL path
+     */
+    public function path(string $name, array $parameters = []): string
+    {
+        return $this->pathOf($this->named($name), $name, $parameters);
+    }
+
+    /**
+     * Whether a string is a bare host with an optional port, as a Host header carries it.
+     */
+    public static function isHost(string $host): bool
+    {
+        return preg_match('/^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/D', $host) === 1;
+    }
+
+    /**
+     * @throws RoutingException If no route has the name
+     */
+    private function named(string $name): Route
+    {
+        return $this->routes->findByName($name) ?? throw new RoutingException("Route '{$name}' not found.");
+    }
+
+    /**
+     * The origin a route is linked on: its first host over https, else the default base URL.
+     *
+     * @throws RoutingException If the route's host is not a bare host
+     */
+    private function originOf(Route $route): string
+    {
+        $host = $route->getHosts()[0] ?? null;
+
+        if ($host === null) {
+            return $this->baseUrl;
         }
 
+        if (!self::isHost($host)) {
+            throw new RoutingException("'{$host}' cannot be linked to: a route host is a host name with an optional port.");
+        }
+
+        return 'https://' . $host;
+    }
+
+    /**
+     * @param array<string, string|int> $parameters Route parameter values
+     *
+     * @throws RoutingException If a required parameter is missing
+     */
+    private function pathOf(Route $route, string $name, array $parameters): string
+    {
         $segments = $route->getSegments();
         $path = [];
 
@@ -81,28 +145,7 @@ final class UrlGenerator
             throw new RoutingException("Missing required parameter '{$paramName}' for route '{$name}'.");
         }
 
-        $url = Path::deployed($this->basePath, $path);
-
-        if ($query !== []) {
-            $url .= '?' . http_build_query($query);
-        }
-
-        return $url;
-    }
-
-    /**
-     * Generate a URL path without query string.
-     *
-     * @param string $name Route name
-     * @param array<string, string|int> $parameters Route parameter values
-     *
-     * @throws RoutingException If route name not found or required parameter missing
-     *
-     * @return string Generated URL path
-     */
-    public function path(string $name, array $parameters = []): string
-    {
-        return $this->generate($name, $parameters);
+        return Path::deployed($this->basePath, $path);
     }
 
     /**

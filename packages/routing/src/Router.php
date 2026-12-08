@@ -89,6 +89,8 @@ class Router implements RequestHandlerInterface
 
     private string $basePath = '';
 
+    private string $baseUrl = '';
+
     /**
      * Wire the router to its container and PSR-17 response factory.
      *
@@ -134,6 +136,35 @@ class Router implements RequestHandlerInterface
     public function getBasePath(): string
     {
         return $this->basePath;
+    }
+
+    /**
+     * Set the origin that routes without a host of their own are linked on, such as
+     * 'https://example.com'. With it every generated link is a full URL. It is
+     * configuration: the host of a link is never taken from a request, whose Host
+     * header belongs to whoever sent it.
+     *
+     * @param string $baseUrl Scheme and host, with an optional port; no path
+     *
+     * @throws RoutingException If the value is anything but an http or https origin
+     */
+    public function setBaseUrl(string $baseUrl): self
+    {
+        $origin = rtrim($baseUrl, '/');
+        $matched = preg_match('#^https?://(.+)$#D', $origin, $parts);
+
+        if ($matched !== 1 || !UrlGenerator::isHost($parts[1])) {
+            throw new RoutingException("'{$baseUrl}' cannot be the base URL: it must be a scheme and a host, such as 'https://example.com'.");
+        }
+
+        $this->baseUrl = $origin;
+
+        return $this;
+    }
+
+    public function getBaseUrl(): string
+    {
+        return $this->baseUrl;
     }
 
     /**
@@ -434,7 +465,7 @@ class Router implements RequestHandlerInterface
      */
     public function getUrlGenerator(): UrlGenerator
     {
-        return new UrlGenerator($this->routes, $this->basePath);
+        return new UrlGenerator($this->routes, $this->basePath, $this->baseUrl);
     }
 
     /**

@@ -63,6 +63,26 @@ $router->group('/admin', function (RouteGroup $group) {
 `UrlGenerator` builds URLs for named routes in reverse, and PSR-15 middleware runs as a pipeline around
 the matched handler.
 
+### Absolute URLs
+
+Tell the router where the application lives and every generated link is a full URL:
+
+```php
+use PHPdot\Routing\Route\RouteScope;
+
+$router->setBaseUrl('https://example.com');
+$router->addScope(new RouteScope('apps')->host('apps.example.com'));
+
+$router->url('mail.open', ['id' => 5]);   // https://example.com/mail/5
+$router->url('apps:inbox');               // https://apps.example.com/inbox  (a route in the apps scope)
+```
+
+A route with a host of its own — from its scope or `->host()` — is linked on that host over `https` (the
+first one when it has several). Every other route is linked on the base URL. With neither, `url()` returns
+a path. The host is configuration only: it is never read from a request, whose `Host` header is chosen by
+whoever sent it — a password-reset link built from it would point wherever an attacker liked.
+`getUrlGenerator()->path()` returns the path alone.
+
 ## Architecture
 
 Registered routes are compiled by `RouteCompiler` into segment sequences and inserted into a trie. On
