@@ -10,6 +10,7 @@ PSR-15 pipeline.
 | `TraceparentMiddleware` | Owns the W3C trace context: continues the trace the caller sent in `traceparent`/`tracestate`, or starts one, runs the rest of the pipeline inside its root span, and names that span in the response's `traceparent`. |
 | `StaticFiles` | Serves mapped folders and single files from disk with per-folder headers, ETag/304, `nosniff`, and a plain 404 for anything else under them. |
 | `CsrfMiddleware` | Refuses every request that is not `GET`, `HEAD` or `OPTIONS` unless it carries the CSRF token of its session; throws `CsrfTokenMismatch` (403) for the error handler to render. |
+| `JsonRedirects` | Answers a request that accepts JSON with `{"redirect": "<Location>"}` (200) in place of a redirect, keeping its cookies, so a script is told where to go instead of silently following. |
 | `Security\SecurityHeaders` | Adds the security headers (CSP, HSTS, frame, sniffing, referrer, opener, resource and permissions policies, `no-store`) to every response, secure by default and never overwriting a header already set. |
 | `JsonBodyMiddleware` | Decodes `application/json` request bodies into the request's parsed body; rejects malformed JSON with 400. |
 | `AjaxMiddleware` | Restricts a route to script-issued requests; a browser navigating to it gets a 404. A convenience, not a security control — the signals are client-supplied. |
@@ -222,6 +223,28 @@ one; give it the same resolution the application uses, for example `new Request(
 phpdot/http. A closure that fails or answers nothing never costs the request its line. Fields: `http.method`,
 `url.host`, `url.path`, `url.query`, `http.status_code`, `http.server.duration_ms`, `client.address`,
 `user.id`, `user.agent`, `http.referer`, `http.response.bytes`.
+
+### JsonRedirects
+
+A script's `fetch` follows a redirect on its own and is handed the page behind it — HTML where it expected
+JSON, for example the sign-in page after a session expired. For a request whose `Accept` names
+`application/json`, a `3xx` response with a `Location` becomes:
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"redirect":"/login"}
+```
+
+```php
+use PHPdot\HttpMiddleware\JsonRedirects;
+
+new JsonRedirects($responseFactory, $streamFactory);
+```
+
+Every `Set-Cookie` of the redirect is kept. A script that asks for a page is redirected as usual, and a
+`304` is left alone. `JsonRedirects::wantsJson($request)` answers the same question for a controller.
 
 ## Testing
 
