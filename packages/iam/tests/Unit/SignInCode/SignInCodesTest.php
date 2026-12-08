@@ -202,6 +202,24 @@ final class SignInCodesTest extends TestCase
     }
 
     #[Test]
+    public function startingOverInTheSameBrowserNeedsTheWaitingSignInDroppedFirstAndMailsAFreshCode(): void
+    {
+        $waiting = $this->waiting();
+        $earlier = $this->right();
+
+        self::assertSame('unexpected_factor', $waiting['engine']->attempt(new PasswordCredentials('ada@example.com', 'pw'))->reason, 'a waiting sign-in takes only its own step');
+
+        $this->clock->pass(5);
+        $waiting['store']->clear();
+        $again = $waiting['engine']->attempt(new PasswordCredentials('ada@example.com', 'pw'))->pendingAuth();
+
+        self::assertNotNull($again);
+        self::assertTrue($this->codes->send($again));
+        self::assertSame('code_wrong', $waiting['engine']->attempt(new SignInCodeCredentials($earlier))->reason, 'the earlier code ended with the earlier sign-in');
+        self::assertTrue($waiting['engine']->attempt(new SignInCodeCredentials($this->right()))->isAuthenticated());
+    }
+
+    #[Test]
     public function aCodeThatWasNotDeliveredIsDroppedAndTheEarlierOneStaysGood(): void
     {
         $waiting = $this->waiting();

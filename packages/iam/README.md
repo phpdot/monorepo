@@ -249,7 +249,8 @@ $engine->attempt(new SignInCodeCredentials($typed));   // Stages\EmailCodeStage
   made from its row's id with a `SignerInterface`; the code itself is stored nowhere.
 - **Answers are counted for the identity**, from any browser: `signInCodeAttempts` (5) in the window and
   `signInCodeDailyAttempts` (20) in a day. Past either mark no answer is read. A right answer gives its attempt back.
-- A stage answers `code_wrong`, or `code_expired` when the answer was not read; start the sign-in over then.
+- A stage answers `code_wrong`, or `code_expired` when the answer was not read. To start over in the same browser,
+  clear the pending store first: while a sign-in waits, the engine takes only its next step.
 
 ## Storage contract
 

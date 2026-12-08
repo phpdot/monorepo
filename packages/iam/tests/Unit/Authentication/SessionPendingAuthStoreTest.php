@@ -121,7 +121,7 @@ final class SessionPendingAuthStoreTest extends TestCase
 
         self::assertSame(1_800_000_000.123456, $store->get()?->began);
 
-        foreach (['soon', -1.0, []] as $unreadable) {
+        foreach (['soon', '-1.000000', '1e9', 1800000000.5, []] as $unreadable) {
             $session->set('_pending_auth.began', $unreadable);
 
             self::assertNull($store->get());
@@ -134,6 +134,31 @@ final class SessionPendingAuthStoreTest extends TestCase
         $store->clear();
 
         self::assertFalse($session->has('_pending_auth.began'));
+    }
+
+    #[Test]
+    public function whenTheSignInBeganSurvivesEveryWayASessionIsWritten(): void
+    {
+        $began = (float) '1800000000.123456';
+        $precision = ini_get('serialize_precision');
+
+        foreach (['-1', '17', '10'] as $setting) {
+            ini_set('serialize_precision', $setting);
+
+            foreach ([
+                'json' => static fn(mixed $value): mixed => json_decode(json_encode($value, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR),
+                'php' => static fn(mixed $value): mixed => unserialize(serialize($value), ['allowed_classes' => false]),
+            ] as $name => $written) {
+                $session = new ArraySession();
+                $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
+                $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, began: $began));
+                $session->set('_pending_auth.began', $written($session->get('_pending_auth.began')));
+
+                self::assertSame($began, $store->get()?->began, "{$name}, serialize_precision {$setting}");
+            }
+        }
+
+        ini_set('serialize_precision', $precision === false ? '-1' : $precision);
     }
 
     #[Test]

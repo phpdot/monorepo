@@ -277,6 +277,25 @@ abstract class RememberTestCase extends TestCase
     }
 
     #[Test]
+    public function signingEveryOtherDeviceOutForgetsThemAndKeepsTheBrowserItWasDoneFrom(): void
+    {
+        $here = $this->sessions->open('ada', 'user', new Device(self::LAPTOP, '198.51.100.7', 'A laptop', '', ''), 'token-here', 'password', 7200);
+        $this->known->remember('ada', 'user', self::LAPTOP);
+        $this->known->remember('ada', 'user', self::PHONE);
+        $this->known->remember('bob', 'user', self::PHONE);
+
+        $this->devices->signOutAll('ada', 'user', $here, null, 'password_changed');
+
+        self::assertTrue($this->known->knows('ada', 'user', self::LAPTOP));
+        self::assertFalse($this->known->knows('ada', 'user', self::PHONE), 'a device left behind by a new password is asked for a code again');
+        self::assertTrue($this->known->knows('bob', 'user', self::PHONE), 'nobody else is forgotten');
+
+        $this->devices->signOutAll('ada', 'user', null, null, 'account_closed');
+
+        self::assertFalse($this->known->knows('ada', 'user', self::LAPTOP));
+    }
+
+    #[Test]
     public function aBrowserIsKnownOnceRememberedAndItsFreshIdCarriesEverybodyElseAlong(): void
     {
         self::assertFalse($this->known->knows('ada', 'user', self::LAPTOP));

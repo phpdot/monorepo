@@ -68,7 +68,7 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
         $this->session->set(self::PROVEN_KEY, $pending->provenFactors);
         $this->session->set(self::TRIES_KEY, $pending->tries);
         $this->session->set(self::ACCOUNT_KEY, $pending->account);
-        $this->session->set(self::BEGAN_KEY, $pending->began);
+        $this->session->set(self::BEGAN_KEY, sprintf('%.6F', $pending->began));
 
         if ($pending->expiresAt !== null) {
             $this->session->set(self::EXPIRES_KEY, $pending->expiresAt->format(DateTimeInterface::ATOM));
@@ -112,9 +112,9 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
             return null;
         }
 
-        $began = $this->session->has(self::BEGAN_KEY) ? $this->session->get(self::BEGAN_KEY) : 0.0;
+        $began = $this->session->has(self::BEGAN_KEY) ? $this->session->get(self::BEGAN_KEY) : '0';
 
-        if ((!is_float($began) && !is_int($began)) || $began < 0) {
+        if (!is_string($began) || preg_match('/^[0-9]{1,12}(\.[0-9]{1,6})?$/D', $began) !== 1) {
             return null;
         }
 
