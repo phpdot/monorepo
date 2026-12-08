@@ -34,6 +34,7 @@ parameters:
         - packages/logs/src
         - packages/mail/src
         - packages/imap/src
+        - packages/jwt/src
         - packages/mail-parser/src
         - packages/mcp/src
         - packages/mongodb/src

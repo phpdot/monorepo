@@ -1,0 +1,65 @@
+{
+    "name": "phpdot/jwt",
+    "description": "Signed tokens on firebase/php-jwt: key sets that follow an issuer's rotation, claims checks, an algorithm allow-list per key, signing and JWKS publishing.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Omar Hamdan",
+            "email": "omar@phpdot.com"
+        }
+    ],
+    "keywords": [
+        "jwt",
+        "jwks",
+        "jws",
+        "openid-connect",
+        "token",
+        "phpdot"
+    ],
+    "require": {
+        "php": ">=8.5",
+        "ext-openssl": "*",
+        "ext-sodium": "*",
+        "firebase/php-jwt": "^7.2",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^2.0",
+        "psr/simple-cache": "^3.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "nyholm/psr7": "^1.8",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPdot\\Jwt\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPdot\\Jwt\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=256M",
+        "cs-fix": "php-cs-fixer fix",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "check": [
+            "@test",
+            "@analyse",
+            "@cs-check"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "support": {
+        "source": "https://github.com/phpdot/jwt",
+        "issues": "https://github.com/phpdot/monorepo/issues"
+    }
+}

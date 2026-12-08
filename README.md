@@ -32,6 +32,7 @@ The 42 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/http-middleware`](packages/http-middleware) | PSR-15 middlewares for PHPdot. |
 | [`phpdot/iam`](packages/iam) | Identity and access management for the PHPdot ecosystem — staged policy-driven authentication, typed permissions, and policy-class authorization. No policy engine, no DSL. |
 | [`phpdot/i18n`](packages/i18n) | Internationalization with ICU MessageFormat, pluggable loaders, PSR-16 caching. |
+| [`phpdot/jwt`](packages/jwt) | Signed tokens on firebase/php-jwt: key sets that follow rotation, claims checks, an algorithm allow-list per key, signing and JWKS publishing. |
 | [`phpdot/logs`](packages/logs) | Tracer, span, and pending-log core implementing the contracts observability boundary. |
 | [`phpdot/mail`](packages/mail) | Coroutine-safe transactional email for the PHPdot ecosystem: a fluent, immutable message builder over any symfony/mailer transport. |
 | [`phpdot/mcp`](packages/mcp) | Model Context Protocol server for the PHPdot ecosystem — attribute-discovered tools, permission-filtered exposure per actor, Streamable HTTP through the official SDK, sessions shared across Swoole workers. |
