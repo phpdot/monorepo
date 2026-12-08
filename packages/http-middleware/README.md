@@ -151,6 +151,10 @@ It builds no response. A refused request throws `Exception\CsrfTokenMismatch`, w
 handler, and behind the session middleware and the body parser. A request refused for carrying no token
 mints none, so it leaves no session behind.
 
+`translations/en/http.php` holds the English text of the refusal under its error code
+(`http.errors.csrf_token_mismatch`). With `phpdot/package` the translator reads it by itself, and an
+application replaces it by defining the same key.
+
 ### SecurityHeaders
 
 Every header is on by default; each has a named method to change it, or switch it off with `false`:
