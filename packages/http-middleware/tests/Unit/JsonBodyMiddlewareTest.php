@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPdot\HttpMiddleware\Tests\Unit;
 
 use PHPdot\Http\Factory\ResponseFactory;
+use PHPdot\HttpMiddleware\Exception\MalformedJsonBody;
 use PHPdot\HttpMiddleware\JsonBodyMiddleware;
 use PHPdot\HttpMiddleware\Tests\Support\SpyHandler;
 use PHPUnit\Framework\TestCase;
@@ -18,7 +19,7 @@ final class JsonBodyMiddlewareTest extends TestCase
     protected function setUp(): void
     {
         $this->psr17 = new ResponseFactory();
-        $this->middleware = new JsonBodyMiddleware($this->psr17, $this->psr17);
+        $this->middleware = new JsonBodyMiddleware();
     }
 
     public function testParsesValidJsonObjectIntoParsedBody(): void
@@ -41,13 +42,18 @@ final class JsonBodyMiddlewareTest extends TestCase
         self::assertSame(['ok' => true], $spy->received->getParsedBody());
     }
 
-    public function testMalformedJsonReturns400AndDoesNotCallHandler(): void
+    public function testMalformedJsonIsRefusedAsABadRequestAndDoesNotCallHandler(): void
     {
         $spy = new SpyHandler($this->psr17);
 
-        $response = $this->middleware->process($this->jsonRequest('application/json', '{"name":'), $spy);
+        try {
+            $this->middleware->process($this->jsonRequest('application/json', '{"name":'), $spy);
+            self::fail('The body must be refused.');
+        } catch (MalformedJsonBody $refusal) {
+            self::assertSame(400, $refusal->getStatusCode());
+            self::assertSame('malformed_json_body', $refusal->getErrorCode());
+        }
 
-        self::assertSame(400, $response->getStatusCode());
         self::assertNull($spy->received, 'the handler must not run when the body is malformed');
     }
 

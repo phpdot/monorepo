@@ -13,7 +13,7 @@ PSR-15 pipeline.
 | `JsonRedirects` | Answers a request that accepts JSON with `{"redirect": "<Location>"}` (200) in place of a redirect, keeping its cookies, so a script is told where to go instead of silently following. |
 | `LocaleMiddleware` | Sets the language of the request from a chain of resolvers: the first one that finds a supported language wins. Ships `Locale\AcceptLanguage`, which reads the browser's header with its quality values. |
 | `Security\SecurityHeaders` | Adds the security headers (CSP, HSTS, frame, sniffing, referrer, opener, resource and permissions policies, `no-store`) to every response, secure by default and never overwriting a header already set. |
-| `JsonBodyMiddleware` | Decodes `application/json` request bodies into the request's parsed body; rejects malformed JSON with 400. |
+| `JsonBodyMiddleware` | Decodes `application/json` request bodies into the request's parsed body; refuses malformed JSON by throwing `MalformedJsonBody` (400). |
 | `AjaxMiddleware` | Restricts a route to script-issued requests; a browser navigating to it gets a 404. A convenience, not a security control — the signals are client-supplied. |
 
 ## Table of Contents
@@ -57,7 +57,7 @@ use PHPdot\HttpMiddleware\JsonBodyMiddleware;
 use PHPdot\HttpMiddleware\Pipeline;
 
 $pipeline = new Pipeline(
-    [new JsonBodyMiddleware($responseFactory, $streamFactory)],
+    [new JsonBodyMiddleware()],
     $appHandler,
 );
 
@@ -71,15 +71,16 @@ nest: a `Pipeline` is a valid final handler for another `Pipeline`.
 ### JsonBodyMiddleware
 
 For requests with a `application/json` content type, it decodes the body and exposes it via
-`getParsedBody()`; a malformed body returns a `400` with a JSON error, and non-JSON or empty bodies pass
-straight through. Construct it with your PSR-17 response and stream factories and add it to the pipeline:
+`getParsedBody()`; non-JSON or empty bodies pass straight through. It builds no response: a malformed body
+throws `Exception\MalformedJsonBody` (`getStatusCode()` 400, `getErrorCode()` `malformed_json_body`), so
+place it behind the error handler, which renders the refusal in the application's one error shape:
 
 ```php
 use PHPdot\HttpMiddleware\JsonBodyMiddleware;
 use PHPdot\HttpMiddleware\Pipeline;
 
 $pipeline = new Pipeline(
-    [new JsonBodyMiddleware($responseFactory, $streamFactory)],
+    [new JsonBodyMiddleware()],
     $appHandler,
 );
 ```
