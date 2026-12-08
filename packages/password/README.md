@@ -21,6 +21,9 @@ finding out whether it is known from a breach — without the password ever leav
 | `ext-mbstring` | `*` |
 | `phpdot/contracts` | `^0.7` |
 | `psr/container` | `^2.0` |
+| `psr/http-client` | `^1.0` |
+| `psr/http-factory` | `^1.0` |
+| `psr/http-message` | `^2.0` |
 
 ## Installation
 
@@ -105,9 +108,21 @@ service is down.
 password's SHA-1 are given to a `Contract\RangeSource`, and the match is made locally against
 the rows that come back. A row with a count of zero is padding and matches nothing.
 
-**This package ships no network source yet.** `Breach\NoRangeSource` is bound by default: every
-range is empty, nothing leaves the server, and no password is found breached. Bind a
-`RangeSource` that asks a range service over HTTPS to switch the rule on.
+`Breach\NoRangeSource` is bound by default: every range is empty, nothing leaves the server, and
+no password is found breached. To switch the rule on, bind `Contract\RangeSource` to
+`Breach\HttpRangeSource` and name the service in the configuration:
+
+```php
+// config/password.php
+return [
+    'breachUrl' => 'https://ranges.example.test/range/',   // https only; the prefix is appended
+    'breachUserAgent' => 'my-app',                          // how the application names itself; optional
+];
+```
+
+`HttpRangeSource` asks through any PSR-18 client (the client decides the timeout — keep it short)
+and asks for padded answers. A status other than 200, a failing client or an oversized answer all
+mean "could not ask", which never stops a sign-up.
 
 `Breach\FakeBreachLookup` is for tests.
 

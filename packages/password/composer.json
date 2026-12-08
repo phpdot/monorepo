@@ -22,10 +22,14 @@
         "ext-intl": "*",
         "ext-mbstring": "*",
         "phpdot/contracts": "^0.7",
-        "psr/container": "^2.0"
+        "psr/container": "^2.0",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^2.0"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
+        "nyholm/psr7": "^1.8",
         "phpdot/container": "^0.7",
         "phpdot/error": "^0.7",
         "phpdot/validator": "^0.7",

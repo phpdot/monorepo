@@ -39,6 +39,8 @@ final readonly class PasswordConfig
      * @param int $maxBytes The most bytes a password may have
      * @param array<array-key, mixed> $siteWords Words of the site itself, which no password may be built on
      * @param bool $bareHashesKeyed What a stored hash that names no pepper is: false, made without a pepper; true, made with pepper 1 before ids were written
+     * @param string $breachUrl Where HttpRangeSource asks for a range of breached-password hashes, by k-anonymity; nothing is asked when empty
+     * @param string $breachUserAgent How HttpRangeSource names the application to that service; nothing is sent when empty
      *
      * @throws PasswordException When a value cannot be used
      */
@@ -55,7 +57,17 @@ final readonly class PasswordConfig
         public int $maxBytes = 1024,
         array $siteWords = [],
         public bool $bareHashesKeyed = false,
+        public string $breachUrl = '',
+        public string $breachUserAgent = '',
     ) {
+        if ($breachUrl !== '' && (!str_starts_with($breachUrl, 'https://') || filter_var($breachUrl, FILTER_VALIDATE_URL) === false || str_contains($breachUrl, '?') || str_contains($breachUrl, '#'))) {
+            throw PasswordException::invalidConfiguration('breachUrl', 'it is an https address without a query, to which the five-character prefix is appended');
+        }
+
+        if (preg_match('/^[\x21-\x7E][\x20-\x7E]{0,199}$/D', $breachUserAgent) !== 1 && $breachUserAgent !== '') {
+            throw PasswordException::invalidConfiguration('breachUserAgent', 'it is a short line of plain characters');
+        }
+
         if ($pepperId < 1 || $pepperId > 99999) {
             throw PasswordException::invalidConfiguration('pepperId', 'it is a number from 1 to 99999');
         }
