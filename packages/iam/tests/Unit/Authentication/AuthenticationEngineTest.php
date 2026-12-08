@@ -543,6 +543,53 @@ final class AuthenticationEngineTest extends TestCase
     }
 
     #[Test]
+    public function aCutOffMadeWhileTheFirstProofWasBeingCheckedStillEndsTheSignIn(): void
+    {
+        $alice = new UserIdentity('alice');
+        $clock = new TickingClock();
+        $cutoff = new CacheSignInCutoff(new ArrayCache(static fn(): int => $clock->at), $clock, new IamConfig());
+        $slowPassword = new FakeStage('password', PasswordCredentials::class, static function () use ($clock, $cutoff, $alice): AuthenticationResult {
+            $clock->pass(1);
+            $cutoff->mark('alice', 'user');
+            $clock->pass(1);
+
+            return AuthenticationResult::authenticated($alice);
+        });
+        $store = new MemoryPendingAuthStore();
+        $engine = new AuthenticationEngine([$slowPassword, $this->otpStage($alice)], $this->policy(new RequirementSet([new Requirement('otp')])), $store, $clock, 300, new NullThrottle(), 1, $cutoff);
+        $asked = $clock->at;
+
+        self::assertTrue($engine->attempt(new PasswordCredentials('alice', 'the old password'))->isPending());
+        self::assertSame((float) $asked, $store->get()?->began, 'the sign-in began when it was asked, not when the check came back');
+        self::assertSame('pending_cut_off', $engine->attempt(new OtpCredentials('code'))->reason, 'the password it proved was changed under it');
+    }
+
+    #[Test]
+    public function aCutOffMadeWhileTheLastStepWasBeingCheckedStillEndsTheSignIn(): void
+    {
+        $alice = new UserIdentity('alice');
+        $clock = new TickingClock();
+        $cutoff = new CacheSignInCutoff(new ArrayCache(static fn(): int => $clock->at), $clock, new IamConfig());
+        $slowOtp = new FakeStage('otp', OtpCredentials::class, static function () use ($clock, $cutoff, $alice): AuthenticationResult {
+            $clock->pass(1);
+            $cutoff->mark('alice', 'user');
+
+            return AuthenticationResult::authenticated($alice);
+        });
+        $store = new MemoryPendingAuthStore();
+        $throttle = new CountingThrottle();
+        $engine = new AuthenticationEngine([$this->passwordStage($alice), $slowOtp], $this->policy(new RequirementSet([new Requirement('otp')])), $store, $clock, 300, $throttle, 1, $cutoff);
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        $result = $engine->attempt(new OtpCredentials('code'));
+
+        self::assertSame('pending_cut_off', $result->reason);
+        self::assertNull($result->identity);
+        self::assertNull($store->get());
+        self::assertSame([], $throttle->cleared, 'nothing is forgiven for a sign-in that did not happen');
+    }
+
+    #[Test]
     public function withoutACutOffNothingIsAskedAndAStepKeepsWhenTheSignInBegan(): void
     {
         $alice = new UserIdentity('alice');

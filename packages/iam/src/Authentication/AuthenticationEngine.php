@@ -69,7 +69,7 @@ final readonly class AuthenticationEngine
             return AuthenticationResult::failed('inconsistent_pending');
         }
 
-        if ($pending !== null && $this->cutoff !== null && $this->cutoff->before((string) ($pending->identity->id() ?? ''), $pending->identity->type(), $pending->began)) {
+        if ($pending !== null && $this->cutOff($pending)) {
             $this->store->clear();
 
             return AuthenticationResult::failed('pending_cut_off');
@@ -134,6 +134,8 @@ final readonly class AuthenticationEngine
             return AuthenticationResult::failed('no_supporting_stage');
         }
 
+        $began = (float) $this->clock->now()->format('U.u');
+
         $result = $stage($credentials);
         if (!$result->isAuthenticated() || $result->identity === null) {
             return $result->isFailed() ? $result : AuthenticationResult::failed('identification_failed');
@@ -163,7 +165,7 @@ final readonly class AuthenticationEngine
             [$stage->factor()],
             0,
             $account,
-            (float) $this->clock->now()->format('U.u'),
+            $began,
         );
         $this->store->put($pending);
 
@@ -218,6 +220,12 @@ final readonly class AuthenticationEngine
             $this->store->clear();
 
             return AuthenticationResult::failed('factor_identity_mismatch');
+        }
+
+        if ($this->cutOff($pending)) {
+            $this->store->clear();
+
+            return AuthenticationResult::failed('pending_cut_off');
         }
 
         $merged = array_merge($pending->attributes, $attributes);
@@ -294,6 +302,14 @@ final readonly class AuthenticationEngine
         }
 
         return $found;
+    }
+
+    /**
+     * Whether the identity was marked since the waiting sign-in began.
+     */
+    private function cutOff(PendingAuth $pending): bool
+    {
+        return $this->cutoff !== null && $this->cutoff->before((string) ($pending->identity->id() ?? ''), $pending->identity->type(), $pending->began);
     }
 
     private function sameIdentity(IdentityInterface $a, IdentityInterface $b): bool

@@ -170,7 +170,7 @@ $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed')
 ## Signing in
 
 ```php
-$engine = new AuthenticationEngine($stages, $policy, $pendingStore, $clock, pendingTtl: 300, throttle: $throttle, pendingTries: 5);
+$engine = new AuthenticationEngine($stages, $policy, $pendingStore, $clock, pendingTtl: 300, throttle: $throttle, pendingTries: 5, cutoff: $cutoff);
 
 $result = $engine->attempt(new PasswordCredentials($email, $password));
 // authenticated → $signIn->enter($result->identity, 'password')
@@ -190,7 +190,8 @@ $result = $engine->attempt(new PasswordCredentials($email, $password));
   its steps, forgives the account; a right password alone does not. It needs the client's address: put
   `DeviceMiddleware` in the pipeline and configure the trusted proxies, or every request shares one counter and
   `signin.no_client_address` is logged.
-- **The cut-off:** give the engine a `SignInCutoffInterface` (`Authentication\CacheSignInCutoff`, on any PSR-16
+- **The cut-off — pass it whenever a sign-in can wait for a step.** It is optional only so an engine with a single
+  step needs no cache. Give the engine a `SignInCutoffInterface` (`Authentication\CacheSignInCutoff`, on any PSR-16
   cache) and a sign-in that is waiting for a step is ended, unread, once the identity was marked after it began.
   `SignedInDevices::signOutAll()` makes the mark; call `mark()` yourself wherever what a waiting sign-in proved
   stops being true, such as a changed password. A mark is kept for `cutoffSeconds` (900).
