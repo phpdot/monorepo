@@ -618,6 +618,49 @@ final class AuthenticationEngineTest extends TestCase
     }
 
     #[Test]
+    public function aStepWaitsAsLongAsItsRequirementSaysAndOtherwiseAsLongAsTheEngineDoes(): void
+    {
+        $alice = new UserIdentity('alice');
+        $clock = new TickingClock();
+        $store = new MemoryPendingAuthStore();
+        $policy = new FakePolicy();
+        $policy->next = new RequirementSet([new Requirement('otp')->within(600), new Requirement('email')]);
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->checkingOtpStage($alice), $this->emailStage($alice)],
+            policy: $policy,
+            store: $store,
+            clock: $clock,
+            pendingTtl: 300,
+            pendingTries: 3,
+        );
+        $began = $clock->at;
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        self::assertSame($began + 600, $store->get()?->expiresAt?->getTimestamp(), 'the first step says ten minutes');
+
+        $clock->pass(100);
+        $engine->attempt(new OtpCredentials('wrong'));
+        self::assertSame($began + 600, $store->get()?->expiresAt?->getTimestamp(), 'a wrong answer buys no time');
+
+        $clock->pass(400);
+        self::assertTrue($engine->attempt(new OtpCredentials('correct'))->isPending(), 'still inside its ten minutes');
+        self::assertSame($began + 600, $store->get()?->expiresAt?->getTimestamp(), 'the next step says nothing: the sign-in keeps the end it had');
+
+        $policy->next = new RequirementSet([new Requirement('otp')->within(600), new Requirement('email')->within(60)]);
+        $store->clear();
+        $again = $clock->at;
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        $clock->pass(30);
+        $engine->attempt(new OtpCredentials('correct'));
+
+        self::assertSame($again + 30 + 60, $store->get()?->expiresAt?->getTimestamp(), 'a step that says how long starts its own wait when it is reached');
+
+        $clock->pass(60);
+
+        self::assertSame('pending_expired', $engine->attempt(new EmailCredentials('token'))->reason);
+    }
+
+    #[Test]
     public function withMoreTriesAWrongProofKeepsThePendingSignInUntilTheLastOne(): void
     {
         $alice = new UserIdentity('alice');

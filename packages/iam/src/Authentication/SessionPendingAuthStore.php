@@ -171,14 +171,14 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
     }
 
     /**
-     * @return list<array{factor: string, params: array<string, mixed>, alternatives: list<string>}>
+     * @return list<array{factor: string, params: array<string, mixed>, alternatives: list<string>, seconds: int|null}>
      */
     private function encode(RequirementSet $requirements): array
     {
         $encoded = [];
 
         foreach ($requirements->requirements as $requirement) {
-            $encoded[] = ['factor' => $requirement->factor, 'params' => $requirement->params, 'alternatives' => $requirement->alternatives];
+            $encoded[] = ['factor' => $requirement->factor, 'params' => $requirement->params, 'alternatives' => $requirement->alternatives, 'seconds' => $requirement->seconds];
         }
 
         return $encoded;
@@ -208,8 +208,14 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
                 return RequirementSet::none();
             }
 
+            $seconds = $item['seconds'] ?? null;
+
+            if ($seconds !== null && !is_int($seconds)) {
+                return RequirementSet::none();
+            }
+
             try {
-                $requirements[] = new Requirement($factor, $this->stringKeyed($item['params'] ?? null), $alternatives);
+                $requirements[] = new Requirement($factor, $this->stringKeyed($item['params'] ?? null), $alternatives, $seconds);
             } catch (InvalidRequirementException) {
                 return RequirementSet::none();
             }

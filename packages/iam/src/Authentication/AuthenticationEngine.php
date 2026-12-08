@@ -40,7 +40,7 @@ final readonly class AuthenticationEngine
     /**
      * @param list<AuthenticationStageInterface> $stages
      * @param ClockInterface $clock Reads the wall clock for pending-auth expiry
-     * @param int $pendingTtl Seconds a half-finished login may live before it expires closed
+     * @param int $pendingTtl Seconds a half-finished login may live before it expires closed, when its requirement does not say
      * @param LoginThrottleInterface $throttle Consulted around every attempt
      * @param int $pendingTries Wrong proofs one pending sign-in may take; the last one ends it. 1: the first does
      * @param SignInCutoffInterface|null $cutoff Asked whether a waiting sign-in was voided since it began; none: never asked
@@ -161,7 +161,7 @@ final readonly class AuthenticationEngine
             $requirements,
             0,
             $attributes,
-            $this->clock->now()->modify(sprintf('+%d seconds', $this->pendingTtl)),
+            $this->clock->now()->modify(sprintf('+%d seconds', $requirements->at(0)->seconds ?? $this->pendingTtl)),
             [$stage->factor()],
             0,
             $account,
@@ -262,7 +262,7 @@ final readonly class AuthenticationEngine
             new RequirementSet($remaining),
             0,
             $merged,
-            $pending->expiresAt,
+            $remaining[0]->seconds === null ? $pending->expiresAt : $this->clock->now()->modify(sprintf('+%d seconds', $remaining[0]->seconds)),
             $proven,
             $pending->tries,
             $pending->account,

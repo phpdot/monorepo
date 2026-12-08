@@ -182,6 +182,8 @@ $result = $engine->attempt(new PasswordCredentials($email, $password));
 - **The policy says what a sign-in needs.** A requirement names one factor, or several of which any one will do:
   `Requirement::anyOf('totp', 'backup')`. The policy is asked again after every step and is told which factors
   were proven.
+- **How long a sign-in waits** for a step is `pendingTtl`, unless its requirement says:
+  `Requirement::anyOf('totp', 'backup')->within(300)`. The wait starts when the step is reached.
 - **`pendingTries`** is how many wrong proofs one waiting sign-in takes; the last one ends it and the sign-in starts
   over. The default is 1.
 - **`Authentication\SignInThrottle`** is the ready `LoginThrottleInterface` (needs `phpdot/rate-limit`). Every

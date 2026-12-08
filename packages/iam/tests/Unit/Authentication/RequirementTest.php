@@ -44,6 +44,28 @@ final class RequirementTest extends TestCase
     }
 
     #[Test]
+    public function aRequirementMaySayHowLongASignInWaitsForIt(): void
+    {
+        self::assertNull(new Requirement('otp')->seconds);
+        self::assertNull(Requirement::anyOf('totp', 'backup')->seconds);
+
+        $waited = Requirement::anyOf('totp', 'backup')->within(300);
+
+        self::assertSame(300, $waited->seconds);
+        self::assertSame(['totp', 'backup'], $waited->factors());
+        self::assertSame(['digits' => 6], new Requirement('otp', ['digits' => 6])->within(60)->params);
+
+        foreach ([0, -5] as $never) {
+            try {
+                new Requirement('otp')->within($never);
+                self::fail('a sign-in cannot wait no time at all');
+            } catch (InvalidRequirementException) {
+                self::addToAssertionCount(1);
+            }
+        }
+    }
+
+    #[Test]
     public function aFactorIsNamedOnceAndIsNeverEmpty(): void
     {
         foreach ([

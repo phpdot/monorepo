@@ -81,6 +81,16 @@ final class SessionPendingAuthStoreTest extends TestCase
 
         self::assertSame(['otp'], $store->get()?->current()->factors(), 'a sign-in begun before alternatives existed');
 
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([Requirement::anyOf('totp', 'backup')->within(300), new Requirement('email')]), 0));
+
+        self::assertSame([300, null], [$store->get()?->requirements->at(0)->seconds, $store->get()?->requirements->at(1)->seconds]);
+
+        foreach ([0, -1, '300', 2.5] as $unreadable) {
+            $session->set('_pending_auth.requirements', [['factor' => 'otp', 'params' => [], 'seconds' => $unreadable]]);
+
+            self::assertNull($store->get(), 'never read as a different wait');
+        }
+
         foreach (['passkey', ['passkey', 7], ['otp'], ['passkey', '']] as $unreadable) {
             $session->set('_pending_auth.requirements', [['factor' => 'otp', 'params' => [], 'alternatives' => $unreadable]]);
 
