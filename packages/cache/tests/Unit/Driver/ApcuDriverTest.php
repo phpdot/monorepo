@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPdot\Cache\Tests\Unit\Driver;
 
 use PHPdot\Cache\Driver\ApcuDriver;
+use PHPdot\Cache\Exception\InvalidNamespaceException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -75,6 +76,27 @@ final class ApcuDriverTest extends TestCase
         self::assertTrue($this->driver->clear());
         self::assertNull($this->driver->get('a'));
         self::assertNull($this->driver->get('b'));
+    }
+
+    #[Test]
+    public function clearLeavesEntriesOutsideThePrefixAlone(): void
+    {
+        $this->driver->set('key', 'value');
+        apcu_store('someone-else', 'kept');
+        apcu_store('testing:near', 'kept');
+
+        self::assertTrue($this->driver->clear());
+        self::assertNull($this->driver->get('key'));
+        self::assertSame('kept', apcu_fetch('someone-else'));
+        self::assertSame('kept', apcu_fetch('testing:near'));
+    }
+
+    #[Test]
+    public function anEmptyPrefixIsRefused(): void
+    {
+        $this->expectException(InvalidNamespaceException::class);
+
+        new ApcuDriver('');
     }
 
     #[Test]

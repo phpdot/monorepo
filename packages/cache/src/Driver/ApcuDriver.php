@@ -11,18 +11,26 @@ declare(strict_types=1);
 
 namespace PHPdot\Cache\Driver;
 
+use APCUIterator;
 use PHPdot\Cache\DriverInterface;
+use PHPdot\Cache\Exception\InvalidNamespaceException;
 
 final class ApcuDriver implements DriverInterface
 {
     /**
      * Create the APCu-backed cache driver.
      *
-     * @param string $prefix Key prefix for namespacing.
+     * @param string $prefix Key prefix the cache owns; clear() removes every entry under it.
+     *
+     * @throws InvalidNamespaceException When the prefix is empty.
      */
     public function __construct(
-        private readonly string $prefix = '',
-    ) {}
+        private readonly string $prefix,
+    ) {
+        if ($prefix === '') {
+            throw InvalidNamespaceException::emptyPrefix();
+        }
+    }
 
     /**
      * {@inheritDoc}
@@ -56,7 +64,9 @@ final class ApcuDriver implements DriverInterface
      */
     public function clear(): bool
     {
-        return \apcu_clear_cache();
+        \apcu_delete(new APCUIterator('/^' . \preg_quote($this->prefix, '/') . '/'));
+
+        return true;
     }
 
     /**

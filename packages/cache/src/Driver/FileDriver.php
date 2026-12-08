@@ -12,20 +12,32 @@ declare(strict_types=1);
 namespace PHPdot\Cache\Driver;
 
 use PHPdot\Cache\DriverInterface;
-use PHPdot\Cache\Serializer;
+use PHPdot\Cache\Exception\InvalidNamespaceException;
+use PHPdot\Cache\Payload;
+use PHPdot\Contracts\Crypt\SignerInterface;
 
 final class FileDriver implements DriverInterface
 {
+    private readonly Payload $payload;
+
     /**
-     * Create the filesystem cache driver rooted at the given directory.
+     * Create the file-backed cache driver.
      *
-     * @param string $directory Base directory for cache files.
-     * @param Serializer $serializer Value serializer.
+     * @param string $directory Directory the cache owns; clear() removes everything in it.
+     * @param SignerInterface|null $signer Signs every value for its key when given, so a file written by anyone else is a miss.
+     *
+     * @throws InvalidNamespaceException When the directory is empty.
      */
     public function __construct(
         private readonly string $directory,
-        private readonly Serializer $serializer = new Serializer(),
-    ) {}
+        SignerInterface|null $signer = null,
+    ) {
+        if ($directory === '') {
+            throw InvalidNamespaceException::emptyDirectory();
+        }
+
+        $this->payload = new Payload($signer);
+    }
 
     /**
      * {@inheritDoc}
@@ -61,7 +73,7 @@ final class FileDriver implements DriverInterface
             return null;
         }
 
-        return $this->serializer->unserialize(\substr($contents, 8));
+        return $this->payload->open($key, \substr($contents, 8));
     }
 
     /**
@@ -69,6 +81,12 @@ final class FileDriver implements DriverInterface
      */
     public function set(string $key, mixed $value, int $ttl = 0): bool
     {
+        $sealed = $this->payload->seal($key, $value);
+
+        if ($sealed === null) {
+            return false;
+        }
+
         $path = $this->path($key);
         $dir = \dirname($path);
 
@@ -77,7 +95,7 @@ final class FileDriver implements DriverInterface
         }
 
         $expiry = $ttl > 0 ? \time() + $ttl : 0;
-        $data = \pack('J', $expiry) . $this->serializer->serialize($value);
+        $data = \pack('J', $expiry) . $sealed;
 
         return \file_put_contents($path, $data, \LOCK_EX) !== false;
     }
@@ -115,38 +133,7 @@ final class FileDriver implements DriverInterface
      */
     public function has(string $key): bool
     {
-        $path = $this->path($key);
-
-        if (!\is_file($path)) {
-            return false;
-        }
-
-        $handle = \fopen($path, 'rb');
-
-        if ($handle === false) {
-            return false;
-        }
-
-        $header = \fread($handle, 8);
-        \fclose($handle);
-
-        if ($header === false || \strlen($header) < 8) {
-            return false;
-        }
-
-        $expiry = \unpack('Jexpiry', $header);
-
-        if ($expiry === false) {
-            return false;
-        }
-
-        if ($expiry['expiry'] > 0 && \time() >= $expiry['expiry']) {
-            $this->delete($key);
-
-            return false;
-        }
-
-        return true;
+        return $this->get($key) !== null;
     }
 
     /**

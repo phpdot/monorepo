@@ -46,16 +46,66 @@ final class SerializerTest extends TestCase
     }
 
     #[Test]
-    public function serializesAndUnserializesObject(): void
+    public function anObjectComesBackAsThePlainDataItExposes(): void
     {
         $obj = new \stdClass();
         $obj->name = 'test';
         $obj->value = 123;
 
         $data = $this->serializer->serialize($obj);
-        $result = $this->serializer->unserialize($data);
 
-        self::assertEquals($obj, $result);
+        self::assertSame('{"name":"test","value":123}', $data);
+        self::assertSame(['name' => 'test', 'value' => 123], $this->serializer->unserialize($data));
+    }
+
+    #[Test]
+    public function phpSerializationIsNeverReadBack(): void
+    {
+        self::assertNull($this->serializer->unserialize(serialize(new \stdClass())));
+        self::assertNull($this->serializer->unserialize('O:8:"stdClass":0:{}'));
+        self::assertNull($this->serializer->unserialize(''));
+    }
+
+    #[Test]
+    public function aValueThatCannotBeJsonIsNotEncoded(): void
+    {
+        self::assertNull($this->serializer->serialize("\xB1\x31"));
+    }
+
+    #[Test]
+    public function aValueNestedDeeperThanCanBeReadBackIsNotEncoded(): void
+    {
+        $deep = 'leaf';
+
+        for ($level = 0; $level < 70; $level++) {
+            $deep = [$deep];
+        }
+
+        self::assertNull($this->serializer->serialize($deep));
+    }
+
+    #[Test]
+    public function theDeepestValueThatIsEncodedIsReadBack(): void
+    {
+        $deep = 'leaf';
+        $deepest = null;
+
+        for ($level = 0; $level < 70; $level++) {
+            $deep = [$deep];
+
+            if ($this->serializer->serialize($deep) !== null) {
+                $deepest = $deep;
+            }
+        }
+
+        self::assertIsArray($deepest);
+        self::assertSame($deepest, $this->serializer->unserialize((string) $this->serializer->serialize($deepest)));
+    }
+
+    #[Test]
+    public function aFloatKeepsBeingAFloat(): void
+    {
+        self::assertSame(1.0, $this->serializer->unserialize((string) $this->serializer->serialize(1.0)));
     }
 
     #[Test]

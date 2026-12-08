@@ -20,10 +20,10 @@ pattern. Standalone.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
+| `phpdot/contracts` | `^0.7` |
 | `psr/simple-cache` | `^3.0` |
 | ext-redis | for `RedisDriver` |
 | ext-apcu | for `ApcuDriver` |
-| ext-igbinary | optional — faster serialization |
 
 ## Installation
 
@@ -70,6 +70,32 @@ $cache = new Store(new NullDriver());
 // Same API, different backend
 ```
 
+`RedisDriver` and `ApcuDriver` need a prefix and `FileDriver` a directory: `clear()` removes what sits under
+it and nothing else, and an empty one throws `InvalidNamespaceException`.
+
+### Stored as JSON, optionally signed
+
+`RedisDriver` and `FileDriver` store JSON, and read back only JSON: scalars, null and arrays. Anything else
+found in the store, such as PHP-serialized data, is a miss, so nobody who can write to Redis or to the cache
+directory can make the application build an object. Cache data, not objects: an object is stored as the plain
+data it exposes and comes back as an array, and a value JSON cannot hold (a binary string) makes `set()`
+return `false`.
+
+Give a driver a signer and every value is signed for the key it is kept under:
+
+```php
+use PHPdot\Contracts\Crypt\SignerInterface;
+
+$cache = new Store(new RedisDriver($redis, prefix: 'app:cache:', signer: $signer));  // SignerInterface
+$cache = new Store(new FileDriver('/var/cache/app', signer: $signer));
+```
+
+A value that is unsigned, signed with another key, or copied from another key or prefix is then a miss, so
+someone who can write to the store cannot change what the application reads.
+
+Give `RedisDriver` a client whose own serializer is off (`Redis::OPT_SERIALIZER`, off by default): with it
+on, phpredis unserializes a value before the driver sees it.
+
 ### Batch operations
 
 ```php
@@ -107,8 +133,8 @@ $cache = new Store(new MongoDriver($collection));
 
 | Driver | Backend | Serialization | Shared | Use case |
 |--------|---------|---------------|--------|----------|
-| `RedisDriver` | ext-redis | igbinary/serialize | Yes | Production, distributed |
-| `FileDriver` | Filesystem | igbinary/serialize | Yes (disk) | Single server, no Redis |
+| `RedisDriver` | ext-redis | JSON, optionally signed | Yes | Production, distributed |
+| `FileDriver` | Filesystem | JSON, optionally signed | Yes (disk) | Single server, no Redis |
 | `ArrayDriver` | PHP array | None | No (per-worker) | Testing, short-lived |
 | `ApcuDriver` | ext-apcu | None (SHM) | Yes (per-server) | Single server, fast reads |
 | `NullDriver` | None | None | N/A | Testing, disabled cache |
