@@ -84,6 +84,15 @@ $users->update()
 $users->delete()->filter(['status' => 'banned'])->execute();
 ```
 
+`find()->windowPaginate()` walks a list from a document the reader already holds — `before`, `after` or
+`around` its `_id` — and answers a `WindowPaginator` (phpdot/contracts): the documents in reading order, at
+most `perPage`, with `more_before` and `more_after`. The list is ordered by `sort` and then by `_id`; the walk
+is bounded by the cursor document's own typed values. Index `{sort: 1, _id: 1}` for any `sort` but `_id`.
+
+```php
+$window = $messages->find()->filter(['space_id' => $spaceId])->windowPaginate(perPage: 50, before: $oldestShownId);
+```
+
 ### Documents
 
 `findOne()` and cursors yield `Document` objects — field access, dot-path reads, type conversions, and

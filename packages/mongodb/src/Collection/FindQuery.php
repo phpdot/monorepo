@@ -11,9 +11,13 @@ declare(strict_types=1);
 
 namespace PHPdot\MongoDB\Collection;
 
+use InvalidArgumentException;
+use LogicException;
+use MongoDB\BSON\ObjectId;
 use MongoDB\Driver\Session;
 use PHPdot\Contracts\Pagination\CursorPaginator;
 use PHPdot\Contracts\Pagination\Paginator;
+use PHPdot\Contracts\Pagination\WindowPaginator;
 use PHPdot\MongoDB\Document\Cursor;
 use PHPdot\MongoDB\Document\Document;
 use PHPdot\MongoDB\Exception\InvalidCursorException;
@@ -452,6 +456,108 @@ final class FindQuery
     }
 
     /**
+     * Execute the query as a window: one unbroken stretch, walked from a document the reader already holds.
+     *
+     * `before` walks back from a document, `after` walks on from one, `around` puts one in the middle; with none,
+     * the window opens at the list's first documents, or at its last with `fromEnd`. The list is ordered by `sort`
+     * in `direction`, then by `_id` among equals; a missing or null sort value is the smallest, as MongoDB already
+     * sorts it. One extra document each way says whether the list goes on — never a count — and `items` hold AT MOST
+     * `perPage` documents, in reading order however they were walked.
+     *
+     * A cursor is a document's `_id` as a string: 24 hex characters are read as an ObjectId, anything else as a
+     * string id. The document of `before`/`after` is read by its `_id` WITHOUT this query's filter, and the walk is
+     * bounded by that document's OWN typed values, never by a value the client sent; a document edited out of the
+     * filter keeps its place, and only one that no longer exists throws. When `sort` is `_id` no read runs, and a
+     * deleted document is still a cursor. `around` a document that is not in this list is an empty window.
+     *
+     * Index `{sort: direction, _id: direction}` for any `sort` other than `_id`: the `_id` tiebreak is not free
+     * on an index led by `sort` alone.
+     *
+     * @param int $perPage The most documents one window holds
+     * @param string|null $before Walk back from the document with this `_id`
+     * @param string|null $after Walk on from the document with this `_id`
+     * @param string|null $around Center the window on the document with this `_id`
+     * @param string $sort The field the list is ordered by
+     * @param int $direction The list's reading direction: 1 ascending, -1 descending
+     * @param bool $fromEnd With no cursor, open at the list's last documents instead of its first
+     *
+     * @throws InvalidArgumentException If more than one cursor is given, perPage is below one, or direction is not 1 or -1
+     * @throws LogicException If the query already carries a sort, limit or skip
+     * @throws InvalidCursorException If the document of `before` or `after` no longer exists
+     *
+     * @return WindowPaginator<Document>
+     */
+    public function windowPaginate(
+        int $perPage = 15,
+        null|string $before = null,
+        null|string $after = null,
+        null|string $around = null,
+        string $sort = '_id',
+        int $direction = 1,
+        bool $fromEnd = false,
+    ): WindowPaginator {
+        if (count(array_filter([$before, $after, $around], static fn(null|string $one): bool => $one !== null)) > 1) {
+            throw new InvalidArgumentException('A window walks from one cursor: give before, after or around, not more than one.');
+        }
+
+        if ($perPage < 1) {
+            throw new InvalidArgumentException('Per-page must be at least 1, got ' . $perPage);
+        }
+
+        if ($direction !== 1 && $direction !== -1) {
+            throw new InvalidArgumentException('Direction must be 1 or -1, got ' . $direction);
+        }
+
+        if (isset($this->options['sort']) || isset($this->options['limit']) || isset($this->options['skip'])) {
+            throw new LogicException('windowPaginate() sets the sort and the limit itself: the query must carry no sort, limit or skip.');
+        }
+
+        $forward = $direction === 1;
+
+        if ($around !== null) {
+            return $this->windowAround($sort, $forward, self::windowKey($around), $perPage);
+        }
+
+        $cursor = $before ?? $after;
+
+        if ($cursor === null) {
+            if ($fromEnd) {
+                [$documents, $more] = $this->windowWalk($sort, !$forward, null, $perPage);
+
+                return new WindowPaginator(array_reverse($documents), $perPage, $more, false);
+            }
+
+            [$documents, $more] = $this->windowWalk($sort, $forward, null, $perPage);
+
+            return new WindowPaginator($documents, $perPage, false, $more);
+        }
+
+        $key = self::windowKey($cursor);
+
+        if ($sort === '_id') {
+            $from = ['sort' => $key, 'key' => $key];
+        } else {
+            $held = $this->collection->executeFindQuery(['_id' => $key], ['limit' => 1])->first();
+
+            if ($held === null) {
+                throw new InvalidCursorException('The window cursor names a document that no longer exists.');
+            }
+
+            $from = ['sort' => self::windowValue($held->getRaw(), $sort), 'key' => $key];
+        }
+
+        if ($after !== null) {
+            [$documents, $more] = $this->windowWalk($sort, $forward, $from, $perPage);
+
+            return new WindowPaginator($documents, $perPage, true, $more);
+        }
+
+        [$documents, $more] = $this->windowWalk($sort, !$forward, $from, $perPage);
+
+        return new WindowPaginator(array_reverse($documents), $perPage, $more, true);
+    }
+
+    /**
      * Get the compiled filter array (for debugging).
      *
      * @return array<string, mixed>
@@ -625,5 +731,113 @@ final class FindQuery
         }
 
         return CursorCodec::encode([$raw[$field], $raw['_id']]);
+    }
+
+    /**
+     * A window with one document of THIS list in the middle: two walks from it, each with its own extra document.
+     *
+     * @return WindowPaginator<Document>
+     */
+    private function windowAround(string $sort, bool $forward, mixed $key, int $perPage): WindowPaginator
+    {
+        $held = $this->collection->executeFindQuery($this->windowFilter(['_id' => $key]), ['limit' => 1])->first();
+
+        if ($held === null) {
+            return new WindowPaginator([], $perPage, false, false);
+        }
+
+        $from = ['sort' => $sort === '_id' ? $key : self::windowValue($held->getRaw(), $sort), 'key' => $key];
+        $back = intdiv($perPage - 1, 2);
+        [$earlier, $moreBefore] = $this->windowWalk($sort, !$forward, $from, $back);
+        [$later, $moreAfter] = $this->windowWalk($sort, $forward, $from, $perPage - 1 - $back);
+
+        return new WindowPaginator([...array_reverse($earlier), $held, ...$later], $perPage, $moreBefore, $moreAfter);
+    }
+
+    /**
+     * Up to `count` documents past a document, toward larger or smaller sort values, and whether one more lies beyond.
+     *
+     * @param array{sort: mixed, key: mixed}|null $from
+     *
+     * @return array{0: list<Document>, 1: bool}
+     */
+    private function windowWalk(string $sort, bool $larger, null|array $from, int $count): array
+    {
+        $order = $larger ? 1 : -1;
+        $options = $this->options;
+        $options['sort'] = $sort === '_id' ? ['_id' => $order] : [$sort => $order, '_id' => $order];
+        $options['limit'] = $count + 1;
+
+        $filter = $from === null ? $this->filter : $this->windowFilter(self::windowBound($sort, $larger, $from));
+        $documents = $this->collection->executeFindQuery($filter, $options)->toArray();
+        $more = count($documents) > $count;
+
+        return [$more ? array_slice($documents, 0, $count) : $documents, $more];
+    }
+
+    /**
+     * This query's filter AND one more condition.
+     *
+     * @param array<string, mixed> $condition
+     *
+     * @return array<string, mixed>
+     */
+    private function windowFilter(array $condition): array
+    {
+        return $this->filter === [] ? $condition : ['$and' => [$this->filter, $condition]];
+    }
+
+    /**
+     * The condition for documents past `from`, by sort value and then by `_id`, with a missing or null value smallest.
+     *
+     * @param array{sort: mixed, key: mixed} $from
+     *
+     * @return array<string, mixed>
+     */
+    private static function windowBound(string $sort, bool $larger, array $from): array
+    {
+        $past = $larger ? '$gt' : '$lt';
+
+        if ($sort === '_id') {
+            return ['_id' => [$past => $from['key']]];
+        }
+
+        if ($from['sort'] === null) {
+            return $larger
+                ? ['$or' => [[$sort => ['$ne' => null]], [$sort => null, '_id' => ['$gt' => $from['key']]]]]
+                : [$sort => null, '_id' => ['$lt' => $from['key']]];
+        }
+
+        return $larger
+            ? ['$or' => [[$sort => ['$gt' => $from['sort']]], [$sort => $from['sort'], '_id' => ['$gt' => $from['key']]]]]
+            : ['$or' => [[$sort => ['$lt' => $from['sort']]], [$sort => null], [$sort => $from['sort'], '_id' => ['$lt' => $from['key']]]]];
+    }
+
+    /**
+     * A cursor string as the `_id` it names: an ObjectId when it is one, the string itself otherwise.
+     */
+    private static function windowKey(string $cursor): mixed
+    {
+        return preg_match('/^[0-9a-f]{24}$/i', $cursor) === 1 ? new ObjectId($cursor) : $cursor;
+    }
+
+    /**
+     * A field's typed value in a raw document, following a dotted path; null when it is missing.
+     *
+     * @param array<string, mixed> $raw
+     */
+    private static function windowValue(array $raw, string $path): mixed
+    {
+        $value = $raw;
+
+        foreach (explode('.', $path) as $segment) {
+            if (!is_array($value) || !array_key_exists($segment, $value)) {
+                return null;
+            }
+
+            $value = $value[$segment];
+        }
+
+        return $value;
     }
 }
