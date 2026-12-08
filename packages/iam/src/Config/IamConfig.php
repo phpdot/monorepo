@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Settings of the HTTP edge of identity and of usernames.
+ * Settings of the HTTP edge of identity, of usernames, and of devices and sessions.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -29,6 +29,13 @@ final readonly class IamConfig
      * @param string $usernamePrefix What every generated username starts with; a name that starts with it is nobody's to choose
      * @param int $usernameRandomLength How many random characters follow the prefix
      * @param array<array-key, mixed> $reservedUsernames Names nobody may take, such as the words the site's own addresses use; hyphens are ignored when comparing
+     * @param string $deviceCookie The name of the signed device cookie
+     * @param int $deviceCookieDays How long the device cookie lives
+     * @param string $cityHeader The header in which a trusted proxy names the visitor's city; none is read when empty
+     * @param string $countryHeader The header in which a trusted proxy names the visitor's country; none is read when empty
+     * @param string $tablePrefix What the names of iam's own tables start with
+     * @param int $sessionLifetimeDays The longest a sign-in lasts, however active it is
+     * @param int $sessionTouchSeconds A session's last activity is written at most this often
      *
      * @throws InvalidArgumentException When a value cannot be used
      */
@@ -39,7 +46,28 @@ final readonly class IamConfig
         public string $usernamePrefix = 'u-',
         public int $usernameRandomLength = 8,
         array $reservedUsernames = [],
+        public string $deviceCookie = '__Host-device',
+        public int $deviceCookieDays = 400,
+        public string $cityHeader = '',
+        public string $countryHeader = '',
+        public string $tablePrefix = 'iam_',
+        public int $sessionLifetimeDays = 30,
+        public int $sessionTouchSeconds = 300,
     ) {
+        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $deviceCookie) !== 1 || $deviceCookieDays < 1 || $deviceCookieDays > 400) {
+            throw new InvalidArgumentException('iam: the device cookie has a plain name and lives 1 to 400 days.');
+        }
+
+        foreach ([$cityHeader, $countryHeader] as $header) {
+            if ($header !== '' && preg_match('/^[A-Za-z0-9-]{1,64}$/D', $header) !== 1) {
+                throw new InvalidArgumentException('iam: a place header is a plain header name.');
+            }
+        }
+
+        if (preg_match('/^([A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*$/D', $tablePrefix) !== 1 || $sessionLifetimeDays < 1 || $sessionTouchSeconds < 0) {
+            throw new InvalidArgumentException('iam: the table prefix is a plain name, a sign-in lasts at least a day, and the touch interval is not negative.');
+        }
+
         if ($usernameShortest < 2 || $usernameLongest < $usernameShortest) {
             throw new InvalidArgumentException('iam: a username is at least 2 characters, and the longest is not shorter than the shortest.');
         }

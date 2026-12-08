@@ -37,6 +37,8 @@
         "friendsofphp/php-cs-fixer": "^3.94",
         "nyholm/psr7": "^1.8",
         "phpdot/container": "^0.7",
+        "phpdot/crypto": "^0.7",
+        "phpdot/database": "^0.7",
         "phpdot/http": "^0.7",
         "phpdot/routing": "^0.7",
         "phpstan/phpstan": "^2.0",
@@ -45,6 +47,8 @@
     },
     "suggest": {
         "phpdot/container": "Autowires the container-attribute services and #[Config] DTOs declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
+        "phpdot/crypto": "The SignerInterface that signs the device cookie; any implementation of the contract works.",
+        "phpdot/database": "The ready DatabaseSessionRegistry and iam:install; another SessionRegistryInterface works without it.",
         "phpdot/http": "PSR-7/17 message plumbing for hosts wiring the authorization edge as middleware.",
         "phpdot/password": "The password hasher the password stage asks for (PasswordHasherInterface of phpdot/contracts); any implementation of the contract works.",
         "phpdot/routing": "The router RequireSignedIn asks for the sign-in address (Http\\RequireSignedIn).",
