@@ -21,12 +21,15 @@ driver-specific grammars.
 |---|---|
 | PHP | `>= 8.5` |
 | `doctrine/dbal` | `^4.4` |
+| `phpdot/console` | `^0.7` |
 | `phpdot/contracts` | `^0.7` |
+| `phpdot/path` | `^0.7` |
 | `psr/log` | `^3.0` |
+| `symfony/console` | `^8.0` |
 
-Bring the PDO driver for your engine (`pdo_mysql`, `pdo_pgsql`, or `pdo_sqlite`). `phpdot/container` is a
-dev-only suggestion — the `#[Config('database')]` attribute on `DatabaseConfig` is inert until a phpdot
-application reflects it, so standalone consumers do not need it.
+Bring the PDO driver for your engine (`pdo_mysql`, `pdo_pgsql`, or `pdo_sqlite`). `phpdot/console` and
+`phpdot/path` serve the `database:migrate` command, and `phpdot/path` brings `phpdot/container` with it. The
+`#[Config('database')]` attribute on `DatabaseConfig` stays inert until a phpdot application reflects it.
 
 ## Installation
 
@@ -121,6 +124,26 @@ $migrator->run(__DIR__ . '/migrations');
 $migrator->rollback(__DIR__ . '/migrations');
 $migrator->pretend(__DIR__ . '/migrations');  // dry run, returns the SQL
 ```
+
+Migration files sit flat under the root or in year and month folders, and are run oldest name first
+whichever folder holds them, so one `run()` is one batch:
+
+```
+database/migrations/2026/11/2026_11_12_000001_a_person_signs_in.php
+database/migrations/2026/12/2026_12_01_000001_a_person_holds_a_session.php
+```
+
+The layout is always checked, and a tree that breaks it throws a `MigrationException` before anything runs:
+every name starts with a date (`YYYY_MM_DD_HHMMSS_snake_name.php`), a file in `YYYY/MM/` carries that year and
+month, a folder under the root is a year and holds only month folders, and no name exists twice.
+
+`MigrationCreator::create()` writes a new migration file and returns its path. The name is converted to snake
+case (`CreateUsersTable`, `create users table` and `create-users-table` all become `create_users_table`); a name
+that cannot become one, or that another migration under the path already carries, throws a `MigrationException`.
+
+`database:migrate` runs the pending migrations under the `database` path of the `phpdot/path` registry
+(`{database}/migrations`); `--status` lists every migration with its batch, and `--pretend` prints the SQL
+without changing anything.
 
 ### Transactions
 
