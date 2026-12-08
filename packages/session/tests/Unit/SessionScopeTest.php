@@ -97,6 +97,14 @@ final class SessionScopeTest extends TestCase
         self::assertCount(1, $attributes);
     }
 
+    #[Test]
+    public function aChildExecutionUnitInheritsTheScope(): void
+    {
+        $attributes = new ReflectionClass(SessionScope::class)->getAttributes(Scoped::class);
+
+        self::assertTrue(($attributes[0] ?? null)?->newInstance()->inherit);
+    }
+
     private function session(): Session
     {
         $manager = new SessionManager(new ArrayHandler(), new SessionConfig(secure: false, gcProbability: 0));

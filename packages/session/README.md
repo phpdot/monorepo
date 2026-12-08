@@ -68,7 +68,7 @@ $session->keep(['success']);         // extend specific keys
 
 `SessionMiddleware` attaches the session to the request, which container-resolved services never see.
 `SessionBridgeMiddleware`, placed right after it, copies that session into `SessionScope` — a per-request
-holder declared `#[Scoped]`:
+holder declared `#[Scoped(inherit: true)]`, so a coroutine started inside the request reads the same session:
 
 ```php
 use PHPdot\Session\SessionScope;

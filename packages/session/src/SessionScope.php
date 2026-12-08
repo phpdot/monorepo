@@ -15,7 +15,7 @@ use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Session\SessionInterface;
 use PHPdot\Session\Exception\SessionException;
 
-#[Scoped]
+#[Scoped(inherit: true)]
 final class SessionScope
 {
     private SessionInterface|null $session = null;
