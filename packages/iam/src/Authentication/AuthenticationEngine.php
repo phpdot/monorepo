@@ -31,6 +31,7 @@ use PHPdot\Iam\Authentication\Contract\IdentifiesAccountInterface;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
 use PHPdot\Iam\Authentication\Contract\NamesNoAccountInterface;
 use PHPdot\Iam\Authentication\Contract\PendingAuthStoreInterface;
+use PHPdot\Iam\Authentication\Contract\ProvenElsewhereInterface;
 use PHPdot\Iam\Authentication\Contract\SignInCutoffInterface;
 use PHPdot\Iam\Clock\SystemClock;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
@@ -74,6 +75,10 @@ final readonly class AuthenticationEngine
             $this->store->clear();
 
             return AuthenticationResult::failed('pending_cut_off');
+        }
+
+        if ($pending === null && $credentials instanceof ProvenElsewhereInterface) {
+            return $this->begin($credentials, $attributes, '');
         }
 
         $throttleKey = match (true) {

@@ -10,6 +10,7 @@ use PHPdot\Iam\Authentication\CacheSignInCutoff;
 use PHPdot\Iam\Authentication\Contract\CredentialsInterface;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
 use PHPdot\Iam\Authentication\Contract\NamesNoAccountInterface;
+use PHPdot\Iam\Authentication\Contract\ProvenElsewhereInterface;
 use PHPdot\Iam\Authentication\NullThrottle;
 use PHPdot\Iam\Authentication\PasswordCredentials;
 use PHPdot\Iam\Authentication\PendingAuth;
@@ -633,6 +634,41 @@ final class AuthenticationEngineTest extends TestCase
         $throttle->closed = true;
 
         self::assertSame('throttled', $engine->attempt($nameless)->reason);
+    }
+
+    #[Test]
+    public function credentialsProvenElsewhereAreNotThrottledButTheStepsAfterThemAre(): void
+    {
+        $alice = new UserIdentity('alice');
+        $throttle = new CountingThrottle();
+        $throttle->closed = true;
+        $vouched = new class implements CredentialsInterface, ProvenElsewhereInterface {};
+        $known = true;
+        $stage = new FakeStage('provider', $vouched::class, static function () use ($alice, &$known): AuthenticationResult {
+            return $known ? AuthenticationResult::authenticated($alice) : AuthenticationResult::failed('provider_unknown');
+        });
+        $store = new MemoryPendingAuthStore();
+        $policy = $this->policy(RequirementSet::none());
+        $engine = $this->engine(stages: [$stage, $this->otpStage($alice)], policy: $policy, store: $store, throttle: $throttle);
+
+        self::assertTrue($engine->attempt($vouched)->isAuthenticated(), 'a closed throttle does not stop what another party already proved');
+
+        $known = false;
+
+        self::assertSame('provider_unknown', $engine->attempt($vouched)->reason);
+        self::assertSame([[], []], [$throttle->failures, $throttle->cleared], 'and nothing is counted or forgiven for it');
+
+        $known = true;
+        $policy->next = new RequirementSet([new Requirement('otp')]);
+
+        self::assertTrue($engine->attempt($vouched)->isPending());
+        self::assertSame('', $store->get()?->account);
+        self::assertSame('throttled', $engine->attempt(new OtpCredentials('123456'))->reason, 'the step that follows is an ordinary attempt');
+
+        $throttle->closed = false;
+
+        self::assertTrue($engine->attempt(new OtpCredentials('123456'))->isAuthenticated());
+        self::assertSame(['pending:user:alice'], $throttle->cleared);
     }
 
     #[Test]
