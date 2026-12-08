@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * The HTTP edge: who is signed in on this request, who is let through, and where a person may be sent back to.
+ *
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
+namespace PHPdot\Iam\Tests\Unit\Http;
+
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
+use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Http\Factory\ResponseFactory;
+use PHPdot\Iam\Authentication\DefaultIdentityReconstructor;
+use PHPdot\Iam\Authentication\SessionAuthenticator;
+use PHPdot\Iam\Config\IamConfig;
+use PHPdot\Iam\Exception\NotSignedIn;
+use PHPdot\Iam\Http\IdentityMiddleware;
+use PHPdot\Iam\Http\RequireSignedIn;
+use PHPdot\Iam\Http\SafeReturn;
+use PHPdot\Iam\Identities\IdentityContext;
+use PHPdot\Iam\Identities\Types\UserIdentity;
+use PHPdot\Iam\Tests\Support\ArrayContainer;
+use PHPdot\Iam\Tests\Support\RecordingTracer;
+use PHPdot\Iam\Tests\Unit\Authentication\ArraySession;
+use PHPdot\Iam\Tests\Unit\Authentication\MemoryPendingAuthStore;
+use PHPdot\Routing\Router;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+final class SignedInEdgeTest extends TestCase
+{
+    #[Test]
+    public function theSignedInIdentityOfTheRequestIsPutOnTheContext(): void
+    {
+        $session = new ArraySession();
+        $authenticator = new SessionAuthenticator($session, new DefaultIdentityReconstructor(), new MemoryPendingAuthStore());
+        $context = new IdentityContext();
+        $middleware = new IdentityMiddleware($authenticator, $context);
+
+        $middleware->process(new ServerRequest('GET', 'https://app.test/'), self::handler());
+        self::assertNull($context->current());
+
+        $authenticator->authenticate(new UserIdentity('alice'));
+        $middleware->process(new ServerRequest('GET', 'https://app.test/'), self::handler());
+        self::assertSame('alice', $context->current()?->id());
+
+        $authenticator->deauthenticate();
+        $middleware->process(new ServerRequest('GET', 'https://app.test/'), self::handler());
+        self::assertNull($context->current(), 'the context never keeps an identity the request does not have');
+    }
+
+    #[Test]
+    public function aSignedInPersonGoesThrough(): void
+    {
+        $context = new IdentityContext();
+        $context->setCurrent(new UserIdentity('alice'));
+
+        self::assertSame(204, self::guard($context)->process(new ServerRequest('POST', 'https://app.test/mail/5'), self::handler())->getStatusCode());
+    }
+
+    #[Test]
+    public function aPageRequestIsSentToTheSignInPageWithTheAddressToComeBackTo(): void
+    {
+        $tracer = new RecordingTracer();
+        $response = self::guard(new IdentityContext(), $tracer)->process(new ServerRequest('GET', 'https://attacker.test/mail/5?tab=2'), self::handler());
+
+        self::assertSame(303, $response->getStatusCode());
+        self::assertSame('https://app.test/signin?return=%2Fmail%2F5', $response->getHeaderLine('Location'), 'the host is the configured one, never the request\'s');
+        self::assertSame([['channel' => 'auth', 'level' => 'info', 'message' => 'access.signin_required', 'context' => ['method' => 'GET', 'path' => '/mail/5']]], $tracer->logs);
+    }
+
+    #[Test]
+    public function anAddressThatDoesNotStayInsideTheSiteIsNotCarried(): void
+    {
+        $response = self::guard(new IdentityContext())->process(new ServerRequest('GET', 'https://app.test/%2F%2Fevil.test/x'), self::handler());
+
+        self::assertSame('https://app.test/signin', $response->getHeaderLine('Location'));
+    }
+
+    #[Test]
+    public function anythingButAPageRequestIsRefusedWith401(): void
+    {
+        foreach (['POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as $method) {
+            try {
+                self::guard(new IdentityContext())->process(new ServerRequest($method, 'https://app.test/mail/5'), self::handler());
+                self::fail("{$method} went through");
+            } catch (NotSignedIn $refused) {
+                self::assertSame([401, 'not_signed_in'], [$refused->getStatusCode(), $refused->getErrorCode()]);
+            }
+        }
+    }
+
+    #[Test]
+    public function onlyAPlainPathInsideTheSiteIsASafeReturn(): void
+    {
+        foreach (['/', '/mail/5', '/a-b_c.d~e/f', '/' . str_repeat('a', 400)] as $inside) {
+            self::assertSame($inside, SafeReturn::inside($inside));
+        }
+
+        foreach (['', 'mail', '//evil.test', '/\\evil.test', 'https://evil.test/', '/mail?next=//evil.test', '/mail#x', '/a b', "/mail\n", '/%2f%2fevil.test', '/' . str_repeat('a', 401), null, 5, ['/mail']] as $outside) {
+            self::assertNull(SafeReturn::inside($outside), json_encode($outside) . ' was taken as inside');
+        }
+    }
+
+    private static function guard(IdentityContext $context, RecordingTracer|null $tracer = null): RequireSignedIn
+    {
+        $router = new Router(new ArrayContainer([]), new ResponseFactory());
+        $router->setBaseUrl('https://app.test');
+        $router->get('/signin', static fn(): ResponseInterface => new Response())->name('auth.signin');
+
+        return new RequireSignedIn($context, new Psr17Factory(), new IamConfig(), new ArrayContainer([Router::class => $router] + ($tracer === null ? [] : [TracerInterface::class => $tracer])));
+    }
+
+    private static function handler(): RequestHandlerInterface
+    {
+        return new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response(204);
+            }
+        };
+    }
+}

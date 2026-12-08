@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Tests\Unit\Authentication;
 
+use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Iam\Authentication\Contract\IdentityReconstructorInterface;
 use PHPdot\Iam\Authentication\Contract\IdentityRevalidatorInterface;
 use PHPdot\Iam\Authentication\DefaultIdentityReconstructor;
 use PHPdot\Iam\Authentication\PendingAuth;
@@ -13,6 +15,8 @@ use PHPdot\Iam\Authentication\SessionAuthenticator;
 use PHPdot\Iam\Authentication\TrustingRevalidator;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Identities\Types\UserIdentity;
+use PHPdot\Iam\Tests\Support\ArrayContainer;
+use PHPdot\Iam\Tests\Support\RecordingTracer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -115,6 +119,73 @@ final class SessionAuthenticatorTest extends TestCase
         );
 
         self::assertNull($authenticator->current(), 'a disabled identity reads back as logged out');
+    }
+
+    #[Test]
+    public function anIdentityTheRevalidatorRefusesIsSignedOutThereAndThen(): void
+    {
+        $session = new ArraySession();
+        $session->set('_auth.id', 'alice');
+        $session->set('_auth.type', 'user');
+        $session->set('cart', ['book']);
+        $pending = new MemoryPendingAuthStore();
+        $pending->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0));
+        $tracer = new RecordingTracer();
+        $refusing = new class implements IdentityRevalidatorInterface {
+            public int $asked = 0;
+
+            public function revalidate(IdentityInterface $identity): bool
+            {
+                ++$this->asked;
+
+                return false;
+            }
+        };
+        $authenticator = new SessionAuthenticator($session, new DefaultIdentityReconstructor(), $pending, $refusing, new ArrayContainer([TracerInterface::class => $tracer]));
+
+        self::assertNull($authenticator->current());
+        self::assertFalse($session->has('_auth.id'), 'the sign-in is ended, not merely unread');
+        self::assertFalse($session->has('_auth.type'));
+        self::assertSame(1, $session->invalidations());
+        self::assertNull($pending->get());
+        self::assertSame([['channel' => 'auth', 'level' => 'notice', 'message' => 'session.ended', 'context' => ['reason' => 'identity_revoked']]], $tracer->logs);
+
+        self::assertNull($authenticator->current());
+        self::assertSame(1, $refusing->asked, 'nothing is left to ask about');
+        self::assertCount(1, $tracer->logs, 'said once');
+    }
+
+    #[Test]
+    public function anIdentityThatNoLongerExistsIsSignedOutTheSameWay(): void
+    {
+        $session = new ArraySession();
+        $session->set('_auth.id', 'alice');
+        $session->set('_auth.type', 'user');
+        $gone = new class implements IdentityReconstructorInterface {
+            public function reconstruct(int|string|null $id, string $type): null|IdentityInterface
+            {
+                return null;
+            }
+        };
+        $authenticator = new SessionAuthenticator($session, $gone, new MemoryPendingAuthStore());
+
+        self::assertNull($authenticator->current());
+        self::assertFalse($session->has('_auth.id'));
+        self::assertSame(1, $session->invalidations(), 'and without a tracer nothing breaks');
+    }
+
+    #[Test]
+    public function aSessionThatNeverHeldAnIdentityIsLeftAlone(): void
+    {
+        $session = new ArraySession();
+        $session->set('cart', ['book']);
+        $tracer = new RecordingTracer();
+        $authenticator = new SessionAuthenticator($session, new DefaultIdentityReconstructor(), new MemoryPendingAuthStore(), new TrustingRevalidator(), new ArrayContainer([TracerInterface::class => $tracer]));
+
+        self::assertNull($authenticator->current());
+        self::assertSame(0, $session->invalidations());
+        self::assertSame(['book'], $session->get('cart'));
+        self::assertSame([], $tracer->logs);
     }
 
     #[Test]

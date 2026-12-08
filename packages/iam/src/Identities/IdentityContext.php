@@ -21,7 +21,7 @@ use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Iam\Identities\Contract\Context\RequestDetailsInterface;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 
-#[Scoped]
+#[Scoped(inherit: true)]
 final class IdentityContext
 {
     private null|IdentityInterface $current = null;

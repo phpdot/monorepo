@@ -30,6 +30,10 @@ you wrote.
 | `phpdot/contracts` | `^0.7` |
 | `psr/clock` | `^1.0` |
 | `psr/container` | `^2.0` |
+| `psr/http-factory` | `^1.0` |
+| `psr/http-message` | `^2.0` |
+| `psr/http-server-handler` | `^1.0` |
+| `psr/http-server-middleware` | `^1.0` |
 | `symfony/console` | `^8.0` |
 
 `phpdot/container` is a dev-only suggestion for the binding attributes; `phpdot/http` and
@@ -89,6 +93,24 @@ The `iam:*` CLI (over `phpdot/console`) administers the result: `iam:permission:
 `iam:role:revoke`, `iam:role:list`, `iam:assign`, `iam:unassign`, `iam:has`, and `iam:why`. Every
 command addresses roles and mirrored permissions by id; the list commands take `--q`, `--page`
 and `--limit`.
+
+### The HTTP edge
+
+```php
+use PHPdot\Iam\Http\IdentityMiddleware;   // puts the signed-in identity on IdentityContext
+use PHPdot\Iam\Http\RequireSignedIn;      // lets only signed-in people through
+use PHPdot\Iam\Http\SafeReturn;
+
+$next = SafeReturn::inside($query['return'] ?? null) ?? '/';
+```
+
+- A session whose identity no longer exists, or that the revalidator refuses, is ended the
+  moment `SessionAuthenticator::current()` reads it: the keys are removed, the session is
+  invalidated, and `session.ended` (`identity_revoked`) is noted on the `auth` channel.
+- `RequireSignedIn` answers a `GET` with a 303 to the sign-in route (`iam.signInRoute`,
+  default `auth.signin`) carrying `?return=` when the path is safe; any other method throws
+  `Exception\NotSignedIn`, which the error handler renders as 401. It needs `phpdot/routing`.
+- `SafeReturn::inside()` accepts a plain path inside the site and nothing else.
 
 ## Storage contract
 
