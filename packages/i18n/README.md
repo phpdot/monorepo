@@ -22,6 +22,8 @@ contract.
 | PHP | `>= 8.5` |
 | `ext-intl` | `*` |
 | `phpdot/contracts` | `^0.7` |
+| `psr/http-factory` | `^1.0` |
+| `psr/http-message` | `^2.0` |
 | `psr/simple-cache` | `^3.0` |
 
 `phpdot/container` is a dev-only suggestion — the `#[Config('i18n')]` / binding attributes are inert
@@ -78,6 +80,27 @@ app overrides a catalog it ships with. `JsonLoader` reads the same shape from `.
 `ChainLoader` layers loaders of *different* kinds (say PHP files plus database overrides). Every
 template is ICU MessageFormat — interpolation, `plural`, and `select` all share one syntax — and
 `ICUValidator` can check a template before it ships.
+
+### Messages for the browser
+
+With phpdot/routing installed, `Http\MessagesCatalog` serves one language's messages as a script the page
+loads before its own, without `defer`:
+
+```twig
+<script src="{{ url('phpdot:i18n', {lang: locale()}) }}"></script>
+```
+
+```js
+window.phpdot.i18n   // {"messages.welcome": "Welcome!", ...}
+```
+
+The address is `/i18n/{lang}-{hash}.js`. The language is in the address, so one address always means the
+same words; the hash is of the content, so the script is served `immutable` and changes address only when
+the words do. The messages are the requested language laid over the default language, so a key missing
+from a translation shows the default text. A regional tag is reduced to its language (`ar_JO` → `ar`). An
+unsupported language, or an older hash from a page opened before a deploy, gets a script served with
+`no-store`. Add `vendor/phpdot/i18n/src/Http` to the directories given to `RouteDiscovery::mount()`, or
+call `new MessagesCatalog($responseFactory, $streamFactory, $loader, $config)->routes($router)`.
 
 ## Architecture
 
