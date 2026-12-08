@@ -24,12 +24,13 @@ declare(strict_types=1);
 namespace PHPdot\I18n;
 
 use PHPdot\Container\Attribute\Scoped;
+use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
 use PHPdot\I18n\Loader\LoaderInterface;
 use Psr\SimpleCache\CacheInterface;
 
-#[Scoped]
-final class Translator implements MessageTranslatorInterface
+#[Scoped(inherit: true)]
+final class Translator implements MessageTranslatorInterface, LocaleAwareInterface
 {
     private string $locale;
     private string $language;

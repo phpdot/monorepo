@@ -11,6 +11,7 @@ PSR-15 pipeline.
 | `StaticFiles` | Serves mapped folders and single files from disk with per-folder headers, ETag/304, `nosniff`, and a plain 404 for anything else under them. |
 | `CsrfMiddleware` | Refuses every request that is not `GET`, `HEAD` or `OPTIONS` unless it carries the CSRF token of its session; throws `CsrfTokenMismatch` (403) for the error handler to render. |
 | `JsonRedirects` | Answers a request that accepts JSON with `{"redirect": "<Location>"}` (200) in place of a redirect, keeping its cookies, so a script is told where to go instead of silently following. |
+| `LocaleMiddleware` | Sets the language of the request from a chain of resolvers: the first one that finds a supported language wins. Ships `Locale\AcceptLanguage`, which reads the browser's header with its quality values. |
 | `Security\SecurityHeaders` | Adds the security headers (CSP, HSTS, frame, sniffing, referrer, opener, resource and permissions policies, `no-store`) to every response, secure by default and never overwriting a header already set. |
 | `JsonBodyMiddleware` | Decodes `application/json` request bodies into the request's parsed body; rejects malformed JSON with 400. |
 | `AjaxMiddleware` | Restricts a route to script-issued requests; a browser navigating to it gets a 404. A convenience, not a security control — the signals are client-supplied. |
@@ -245,6 +246,30 @@ new JsonRedirects($responseFactory, $streamFactory);
 
 Every `Set-Cookie` of the redirect is kept. A script that asks for a page is redirected as usual, and a
 `304` is left alone. `JsonRedirects::wantsJson($request)` answers the same question for a controller.
+
+### LocaleMiddleware
+
+```php
+use PHPdot\HttpMiddleware\Locale\AcceptLanguage;
+use PHPdot\HttpMiddleware\LocaleMiddleware;
+
+new LocaleMiddleware($translator, [
+    new UserPreference($identity),   // yours: any PHPdot\Contracts\I18n\LocaleResolverInterface
+    new AcceptLanguage(),
+]);
+```
+
+`$translator` is any `PHPdot\Contracts\I18n\LocaleAwareInterface`. Resolvers are asked in the order written
+and return what they found, untouched (`ar`, `ar-JO`, `fr_FR`) or `null`. The middleware reduces a finding to
+its language and checks it against `getSupported()`; an unsupported one moves on to the next resolver. The
+first supported language is given to `setLocale()`, once. When no resolver finds one, nothing is set and the
+default stays.
+
+`AcceptLanguage` is read against the supported list: `fr-FR, ar;q=0.9, en;q=0.8` picks `ar` when French is
+not supported. Quality values order the choice, `q=0` refuses a language, a regional tag falls back to its
+language, and `*` accepts the first supported language the header does not name.
+
+A translator that lives per request must be resolved per request: wrap the middleware in `LazyMiddleware`.
 
 ## Testing
 
