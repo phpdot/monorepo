@@ -77,7 +77,10 @@ use PHPdot\WebAuthn\WebauthnEngine;
 use PHPdot\WebAuthn\WebauthnService;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerExceptionInterface;
+use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use RuntimeException;
 
 final class PasskeysTest extends TestCase
 {
@@ -495,6 +498,43 @@ final class PasskeysTest extends TestCase
         self::assertSame('passkey_failed', $engine->attempt(new PasskeyCredentials($soft->get($this->passkeys->ask('ada', 'user'))))->reason, 'the second step cannot prove a passkey it was given no service for');
         self::assertNull($this->second->addPasskey('ada', 'user', new SoftPasskey()->create((string) $this->passkeys->offer('ada', 'user', 'ada@example.com'))));
         self::assertSame(PasskeyRemoval::TurnedOff, $this->second->removePasskey('ada', 'user', $this->passkeys->held('ada', 'user')[0]->id), 'no OtherWaysInInterface is bound, so nothing is asked');
+    }
+
+    #[Test]
+    public function whereThePasskeyServiceIsListedButCannotBeBuiltThePasskeyAnswersNothingAndTheRestGoesOn(): void
+    {
+        $soft = $this->holder('ada');
+        $codes = $this->second->newCodes('ada', 'user') ?? [];
+        $unbuildable = new class implements ContainerInterface {
+            public function get(string $id): never
+            {
+                throw new class ("{$id} needs a package that is not installed.") extends RuntimeException implements ContainerExceptionInterface {};
+            }
+
+            public function has(string $id): bool
+            {
+                return $id === Passkeys::class;
+            }
+        };
+        $second = new SecondStep(
+            new DatabaseSecondFactorStore($this->connection, $this->config),
+            new DatabasePasskeyStore($this->connection, $this->config),
+            new AuthenticatorApp($this->config),
+            new BackupCodes($this->crypto, $this->config),
+            $this->crypto,
+            $this->limiter,
+            new SignedInDevices($this->sessions, new DatabaseRememberTokenStore($this->connection, $this->config), new DatabaseKnownDeviceStore($this->connection, $this->config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, $this->config)),
+            $this->scope,
+            $this->clock,
+            $this->config,
+            $unbuildable,
+        );
+
+        $answer = $second->answer('ada', 'user', SecondStep::PASSKEY, $soft->get($this->passkeys->ask('ada', 'user')));
+
+        self::assertFalse($answer->right, 'wrong, not an error');
+        self::assertNull($second->addPasskey('ada', 'user', new SoftPasskey()->create((string) $this->passkeys->offer('ada', 'user', 'ada@example.com'))));
+        self::assertTrue($second->answer('ada', 'user', SecondStep::BACKUP, $codes[0]->reveal())->right, 'a backup code still answers');
     }
 
     /**

@@ -28,6 +28,7 @@ use PHPdot\Iam\SecondStep\Event\SecondStepChanged;
 use PHPdot\Iam\SecondStep\Event\SecondStepClosed;
 use PHPdot\RateLimit\RateLimiter;
 use Psr\Clock\ClockInterface;
+use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use SensitiveParameter;
@@ -333,7 +334,17 @@ final readonly class SecondStep
 
     private function passkeyService(): Passkeys|null
     {
-        $service = $this->container !== null && $this->container->has(Passkeys::class) ? $this->container->get(Passkeys::class) : null;
+        if ($this->container === null || !$this->container->has(Passkeys::class)) {
+            return null;
+        }
+
+        try {
+            $service = $this->container->get(Passkeys::class);
+        } catch (ContainerExceptionInterface $unbuildable) {
+            $this->tracer()?->channel('auth')->error('second_step.passkeys_unavailable', ['reason' => $unbuildable::class]);
+
+            return null;
+        }
 
         return $service instanceof Passkeys ? $service : null;
     }
