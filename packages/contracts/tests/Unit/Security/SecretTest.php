@@ -41,6 +41,28 @@ final class SecretTest extends TestCase
     }
 
     #[Test]
+    public function exportedOrSerializedItNeverGivesItsValue(): void
+    {
+        $secret = new Secret('s3cr3t-token');
+
+        self::assertStringNotContainsString('s3cr3t-token', var_export($secret, true));
+        self::assertStringNotContainsString('s3cr3t-token', var_export(['inside' => ['an' => $secret]], true));
+
+        ob_start();
+        var_dump($secret);
+        self::assertStringNotContainsString('s3cr3t-token', (string) ob_get_clean());
+
+        try {
+            $stored = serialize($secret);
+        } catch (Throwable) {
+            $stored = '';
+        }
+
+        self::assertSame('', $stored, 'a secret is never written out whole');
+        self::assertSame('s3cr3t-token', (clone $secret)->reveal());
+    }
+
+    #[Test]
     public function aStackTraceNeverCarriesIt(): void
     {
         try {

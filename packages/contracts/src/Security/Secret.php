@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Contracts\Security;
 
+use Closure;
 use JsonSerializable;
 use SensitiveParameter;
 use Stringable;
@@ -20,17 +21,19 @@ final readonly class Secret implements Stringable, JsonSerializable
 {
     public const string REDACTED = '[redacted]';
 
-    public function __construct(
-        #[SensitiveParameter]
-        private string $value,
-    ) {}
+    private Closure $held;
+
+    public function __construct(#[SensitiveParameter] string $value)
+    {
+        $this->held = static fn(): string => $value;
+    }
 
     /**
      * The raw value, for the one place that sends, hashes or stores it.
      */
     public function reveal(): string
     {
-        return $this->value;
+        return ($this->held)();
     }
 
     /**
@@ -38,7 +41,7 @@ final readonly class Secret implements Stringable, JsonSerializable
      */
     public function equals(#[SensitiveParameter] self|string $other): bool
     {
-        return hash_equals($this->value, $other instanceof self ? $other->value : $other);
+        return hash_equals($this->reveal(), $other instanceof self ? $other->reveal() : $other);
     }
 
     public function __toString(): string
