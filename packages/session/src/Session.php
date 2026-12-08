@@ -308,6 +308,19 @@ final class Session implements SessionInterface
     }
 
     /**
+     * Whether the session holds nothing worth storing: no data, no flash and no token.
+     *
+     * @return bool
+     */
+    public function isEmpty(): bool
+    {
+        return $this->data === []
+            && $this->flashNew === []
+            && $this->flashOld === []
+            && ($this->token === null || $this->token === '');
+    }
+
+    /**
      * Remove old flash keys before saving.
      *
      * @return void
