@@ -7,8 +7,11 @@ namespace PHPdot\Iam\Tests\Integration;
 use PHPdot\Container\ContainerBuilder;
 
 use function PHPdot\Container\scoped;
+use function PHPdot\Container\singleton;
 
 use PHPdot\Container\Testing\TestContextProvider;
+use PHPdot\Database\Connection\Sqlite\SqliteConfig;
+use PHPdot\Database\DatabaseConnection;
 use PHPdot\Iam\Authorization\Contract\AssignmentRepositoryInterface;
 use PHPdot\Iam\Authorization\Contract\AuthorizerInterface;
 use PHPdot\Iam\Authorization\Contract\PermissionCatalogInterface;
@@ -24,10 +27,17 @@ use PHPdot\Iam\Authorization\RepositoryPermissionProvider;
 use PHPdot\Iam\Authorization\SeedAssignmentRepository;
 use PHPdot\Iam\Authorization\SeedPermissionRepository;
 use PHPdot\Iam\Authorization\SeedRoleRepository;
+use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Identities\IdentityContext;
 use PHPdot\Iam\Identities\Types\UserIdentity;
+use PHPdot\Iam\Passkeys\Contract\PasskeyStoreInterface;
+use PHPdot\Iam\Passkeys\DatabasePasskeyStore;
+use PHPdot\Iam\Passkeys\PasskeyRecords;
+use PHPdot\Iam\Tests\Support\TickingClock;
+use PHPdot\WebAuthn\Contract\CredentialRecordRepositoryInterface;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 
 /**
@@ -103,5 +113,27 @@ final class ContainerTest extends TestCase
             $container->get(RoleManagerInterface::class),
             'the manager is scoped per request, never captured for the worker\'s life',
         );
+    }
+
+    #[Test]
+    public function thePasskeyServiceAndTheWebauthnServiceKeepTheirRecordsInOneObject(): void
+    {
+        $container = (new ContainerBuilder())
+            ->withContextProvider(new TestContextProvider())
+            ->scanAttributesIn(\dirname(__DIR__, 2) . '/src')
+            ->addDefinitions([
+                DatabaseConnection::class => singleton(static fn(): DatabaseConnection => new DatabaseConnection(new SqliteConfig(database: ':memory:'))),
+                IamConfig::class => singleton(static fn(): IamConfig => new IamConfig()),
+                ClockInterface::class => singleton(static fn(): TickingClock => new TickingClock()),
+                PasskeyStoreInterface::class => scoped(static fn(ContainerInterface $c): mixed => $c->get(DatabasePasskeyStore::class)),
+                CredentialRecordRepositoryInterface::class => scoped(static fn(ContainerInterface $c): mixed => $c->get(PasskeyRecords::class)),
+            ])
+            ->build();
+
+        $records = $container->get(PasskeyRecords::class);
+
+        self::assertInstanceOf(PasskeyRecords::class, $records);
+        self::assertSame($records, $container->get(CredentialRecordRepositoryInterface::class), 'a passkey is kept only while the service says one is being added, so both must hold the same records: the alias a host makes from #[Binds] gives the one object of the request');
+        self::assertInstanceOf(DatabasePasskeyStore::class, $container->get(PasskeyStoreInterface::class));
     }
 }
