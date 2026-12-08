@@ -14,6 +14,7 @@ you wrote.
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Devices, sessions and remember-me](#devices-sessions-and-remember-me)
 - [Storage contract](#storage-contract)
 - [Architecture](#architecture)
 - [Testing](#testing)
@@ -126,6 +127,40 @@ Lengths, the prefix and the reserved words come from the `iam` configuration
 (`usernameShortest`, `usernameLongest`, `usernamePrefix`, `usernameRandomLength`,
 `reservedUsernames`). An application that keeps more reserved names binds
 `Identities\Contract\ReservedUsernamesInterface`.
+
+## Devices, sessions and remember-me
+
+`iam:install` creates three tables (`iam_sessions`, `iam_remember_tokens`, `iam_known_devices`; the prefix is the
+`tablePrefix` setting). The ready stores need `phpdot/database`; any other store implements the same contracts.
+
+```php
+// a sign-in completed: register it, remember the browser
+$sessionId = $registry->open($identity->id(), $identity->type(), $deviceScope->current(), $sessionToken, 'password', 86400);
+$cookie = $rememberMe->issue($identity->id(), $identity->type(), $deviceScope->current()->id, $sessionId);
+$response = $response->withAddedHeader('Set-Cookie', $rememberMe->header($cookie));
+
+// every request: does the session still stand?
+$due = $registry->stands($sessionId, $identity->id(), $identity->type());   // null: ended
+if ($due === true) {
+    $registry->seen($sessionId, 86400);
+}
+
+// "my devices"
+$signedInDevices->list($id, $type, $thisDevice);
+$signedInDevices->signOut($id, $type, $deviceId, 'signed_out_by_person');
+$signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed');
+```
+
+- The registry and the token store keep only hashes: a session token and a remember secret are never stored.
+- A remember cookie is spent on every use and replaced. One that comes back after `rememberGraceSeconds` is a copy:
+  `RememberMeMiddleware` signs its device out and dispatches `Remember\Event\RememberTokenReused`.
+- `RememberMeMiddleware` runs after the request's device is on `DeviceScope` and before `IdentityMiddleware`. It signs
+  a remembered browser in through `Remember\Contract\RememberedSignInInterface`, which the application's sign-in
+  flow implements.
+- `Sessions\SessionStanding` answers the realtime `SocketStandingInterface` from the registry; a socket names its
+  session in the identity attribute `session`.
+- The device cookie is signed with a `SignerInterface` (`Devices\DeviceCookie`); the place headers named in
+  `cityHeader` / `countryHeader` are to be believed only when the request came through a trusted proxy.
 
 ## Storage contract
 
