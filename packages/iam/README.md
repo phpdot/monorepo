@@ -329,6 +329,8 @@ $links->decline();
   from an answer the provider signed and you verified. The steps that follow (a second step) are throttled as always.
 - The policy may ask for a second step after the `provider` factor; the attributes of the first attempt are kept
   with the waiting sign-in, so the provider's code is still known when it finishes.
+- While a sign-in waits in a browser the engine takes only its next step: a provider arrival answers
+  `unexpected_factor`. Clear the pending store first to start over with the provider.
 - `SignInLinkStoreInterface` (`owner`, `attach`, `used`, `held`) has a ready `DatabaseSignInLinkStore`.
 
 ## Storage contract

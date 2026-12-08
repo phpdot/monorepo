@@ -326,7 +326,9 @@ final readonly class SecondStep
 
     private function proven(string $identityId, string $identityType, #[SensitiveParameter] string $answer): bool
     {
-        return $this->passkeyService()?->prove($identityId, $identityType, $answer) === ['id' => $identityId, 'type' => $identityType];
+        $proven = $this->passkeyService()?->prove($identityId, $identityType, $answer);
+
+        return $proven !== null && $proven['id'] === $identityId && $proven['type'] === $identityType;
     }
 
     private function passkeyService(): Passkeys|null

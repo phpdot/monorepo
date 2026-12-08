@@ -44,6 +44,7 @@
         "phpdot/http": "^0.7",
         "phpdot/rate-limit": "^0.7",
         "phpdot/routing": "^0.7",
+        "phpdot/session": "^0.7",
         "phpdot/totp": "^0.7",
         "phpdot/webauthn": "^0.7",
         "phpstan/phpstan": "^2.0",

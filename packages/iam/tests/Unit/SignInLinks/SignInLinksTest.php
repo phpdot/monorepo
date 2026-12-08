@@ -41,6 +41,8 @@ use PHPdot\Iam\Tests\Unit\Authentication\FakePolicy;
 use PHPdot\Iam\Tests\Unit\Authentication\FakeStage;
 use PHPdot\Iam\Tests\Unit\Authentication\MemoryPendingAuthStore;
 use PHPdot\Iam\Tests\Unit\Authentication\OtpCredentials;
+use PHPdot\Session\Session;
+use PHPdot\Session\SessionId;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -220,6 +222,43 @@ final class SignInLinksTest extends TestCase
     }
 
     #[Test]
+    public function theWaitingAccountOutlivesTheSessionRenewalOfTheSignInThatFollows(): void
+    {
+        $session = new Session(SessionId::generate(), $this->clock->at, $this->clock->at);
+        $links = new SignInLinks($this->store, $this->holderWith(static fn(string $email): array => ['type' => 'user', 'id' => 'ada']), $session, $this->clock, new IamConfig(), null);
+
+        self::assertTrue($links->wait('acme', 'subject-1', 'ada@example.com', 'Ada Example'));
+
+        $before = $session->id();
+        $session->regenerate();
+        $session->regenerateToken();
+
+        self::assertNotSame($before, $session->id());
+        self::assertSame('acme', $links->offer('ada', 'user')['provider'] ?? null, 'however the application orders what it answers about the holder');
+        self::assertTrue($links->connect('ada', 'user'));
+    }
+
+    #[Test]
+    public function aProviderArrivalWhileASignInWaitsIsNotItsAnswerAndCostsItNothing(): void
+    {
+        $this->store->attach('ada', 'user', 'acme', 'subject-1', null, '', null, $this->clock->at);
+        $this->throttle->closed = false;
+        $this->policy->next = new RequirementSet([new Requirement('otp')]);
+        $engine = $this->engine();
+        $engine->attempt(new OAuthCredentials('acme', 'subject-1'));
+        $tries = $this->waiting->get()?->tries;
+
+        $again = $engine->attempt(new OAuthCredentials('acme', 'subject-1'));
+
+        self::assertSame('unexpected_factor', $again->reason, 'a waiting sign-in takes only its own step');
+        self::assertSame($tries, $this->waiting->get()?->tries);
+
+        $this->waiting->clear();
+
+        self::assertTrue($engine->attempt(new OAuthCredentials('acme', 'subject-1'))->isPending(), 'dropped first, the arrival starts over');
+    }
+
+    #[Test]
     public function aPersonNoLongerAdmittedIsRefusedAndTheLinkIsNotStamped(): void
     {
         $this->store->attach('ada', 'user', 'acme', 'subject-1', null, '', null, $this->clock->at);
@@ -259,6 +298,24 @@ final class SignInLinksTest extends TestCase
             new IamConfig(),
             new ArrayContainer([TracerInterface::class => $this->tracer, EventDispatcherInterface::class => $this->events]),
         );
+    }
+
+    /**
+     * @param \Closure(string): (array{id: string, type: string}|null) $answer
+     */
+    private function holderWith(\Closure $answer): EmailHolderInterface
+    {
+        return new class ($answer) implements EmailHolderInterface {
+            /**
+             * @param \Closure(string): (array{id: string, type: string}|null) $answer
+             */
+            public function __construct(private \Closure $answer) {}
+
+            public function holder(string $email): array|null
+            {
+                return ($this->answer)($email);
+            }
+        };
     }
 
     private function identities(): IdentityReconstructorInterface

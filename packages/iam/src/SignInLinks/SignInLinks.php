@@ -82,8 +82,9 @@ final readonly class SignInLinks
     public function offer(string $identityId, string $identityType): array|null
     {
         $waiting = $this->waiting();
+        $holder = $waiting === null ? null : $this->holders->holder($waiting['email']);
 
-        if ($waiting === null || $this->holders->holder($waiting['email']) !== ['id' => $identityId, 'type' => $identityType]) {
+        if ($waiting === null || $holder === null || $holder['id'] !== $identityId || $holder['type'] !== $identityType) {
             $this->session->remove(self::WAITING);
 
             return null;
