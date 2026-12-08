@@ -208,7 +208,18 @@ final class PackageScanner
             package: $package,
             installHook: $installHook,
             paramDescriptions: $paramDescriptions,
+            inherit: $scope === Scope::SCOPED && $this->inherits($ref),
         );
+    }
+
+    /**
+     * @param ReflectionClass<object> $ref
+     */
+    private function inherits(ReflectionClass $ref): bool
+    {
+        $attributes = $ref->getAttributes(Scoped::class);
+
+        return $attributes !== [] && $attributes[0]->newInstance()->inherit;
     }
 
     /**

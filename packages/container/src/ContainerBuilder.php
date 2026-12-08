@@ -15,6 +15,7 @@ use Closure;
 use DI\Container;
 use DI\ContainerBuilder as PHPDIBuilder;
 use DI\FactoryInterface;
+use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Container\Definition\DefinitionCompiler;
 use PHPdot\Container\Definition\ScopedDefinition;
@@ -23,6 +24,7 @@ use PHPdot\Container\Scanner\AttributeScanner;
 use PHPdot\Container\Validation\ScopeValidator;
 use PHPdot\Contracts\Container\ContextProviderInterface;
 use Psr\Container\ContainerInterface;
+use ReflectionClass;
 
 final class ContainerBuilder
 {
@@ -196,6 +198,20 @@ final class ContainerBuilder
     }
 
     /**
+     * @param class-string $className
+     */
+    private function inherits(string $className, Scope $scope): bool
+    {
+        if ($scope !== Scope::SCOPED) {
+            return false;
+        }
+
+        $attributes = new ReflectionClass($className)->getAttributes(Scoped::class);
+
+        return $attributes !== [] && $attributes[0]->newInstance()->inherit;
+    }
+
+    /**
      * Scan classes in a directory for scope attributes.
      *
      * @param string $directory
@@ -209,7 +225,7 @@ final class ContainerBuilder
 
         $defs = [];
         foreach ($scoped as $className => $scope) {
-            $defs[$className] = new ScopedDefinition($scope);
+            $defs[$className] = new ScopedDefinition($scope, inherit: $this->inherits($className, $scope));
         }
 
         if ($defs !== []) {
@@ -377,6 +393,7 @@ final class ContainerBuilder
                 $definition->factory,
                 $definition->implementation,
                 $definition->onDestroy,
+                $definition->inherit,
             );
         }
 

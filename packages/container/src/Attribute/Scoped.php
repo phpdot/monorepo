@@ -14,4 +14,12 @@ namespace PHPdot\Container\Attribute;
 use Attribute;
 
 #[Attribute(Attribute::TARGET_CLASS)]
-final class Scoped {}
+final class Scoped
+{
+    /**
+     * @param bool $inherit Whether a child execution unit reads the instance its nearest living ancestor holds.
+     */
+    public function __construct(
+        public readonly bool $inherit = false,
+    ) {}
+}

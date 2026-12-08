@@ -158,7 +158,7 @@ final class DefinitionGenerator
     private function generateClass(ScannedClass $scanned, Scope $classScope): string
     {
         $fqcn = $this->fqcn($scanned->class);
-        $scope = $this->scopeString($classScope);
+        $scope = $this->scopeString($classScope) . ($scanned->inherit ? ', inherit: true' : '');
 
         if ($scanned->configName !== null) {
             return <<<PHP
@@ -214,7 +214,7 @@ final class DefinitionGenerator
     {
         $ifqcn = $this->fqcn($interface);
         $cfqcn = $this->fqcn($scanned->class);
-        $scope = $this->scopeString($classScope);
+        $scope = $this->scopeString($classScope) . ($scanned->inherit ? ', inherit: true' : '');
 
         return <<<PHP
 

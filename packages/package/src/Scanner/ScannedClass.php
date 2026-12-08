@@ -26,6 +26,7 @@ final readonly class ScannedClass
      * @param string $package Composer package name
      * @param array<string, string> $paramDescriptions Parameter name => PHPDoc description
      * @param bool $installHook Whether the class is an #[InstallHook] handler
+     * @param bool $inherit Whether #[Scoped] asks child execution units to read the ancestor's instance
      */
     public function __construct(
         public string $class,
@@ -36,5 +37,6 @@ final readonly class ScannedClass
         public string $package,
         public array $paramDescriptions = [],
         public bool $installHook = false,
+        public bool $inherit = false,
     ) {}
 }

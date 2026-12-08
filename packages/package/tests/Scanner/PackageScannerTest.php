@@ -10,6 +10,7 @@ use PHPdot\Package\Scanner\PackageScanner;
 use PHPdot\Package\Scanner\ScanResult;
 use PHPdot\Package\Tests\Fixtures\AbstractService;
 use PHPdot\Package\Tests\Fixtures\BuiltinFirstService;
+use PHPdot\Package\Tests\Fixtures\InheritedService;
 use PHPdot\Package\Tests\Fixtures\InstallHookWithoutHandler;
 use PHPdot\Package\Tests\Fixtures\IntersectionService;
 use PHPdot\Package\Tests\Fixtures\NoAttributeClass;
@@ -53,6 +54,20 @@ final class PackageScannerTest extends TestCase
 
         self::assertNotNull($found);
         self::assertSame(Scope::SCOPED, $found->scope);
+    }
+
+    #[Test]
+    public function readsInheritFromTheScopedAttribute(): void
+    {
+        $results = $this->scanner->scanDirectory($this->fixturesDir, 'PHPdot\\Package\\Tests\\Fixtures\\', 'test/pkg');
+        $marked = $this->findByClass($results, InheritedService::class);
+        $plain = $this->findByClass($results, SampleService::class);
+
+        self::assertNotNull($marked);
+        self::assertNotNull($plain);
+        self::assertSame(Scope::SCOPED, $marked->scope);
+        self::assertTrue($marked->inherit);
+        self::assertFalse($plain->inherit);
     }
 
     #[Test]
