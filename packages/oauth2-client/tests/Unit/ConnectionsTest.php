@@ -175,6 +175,30 @@ final class ConnectionsTest extends TestCase
     }
 
     #[Test]
+    public function aTokenThatLivesLessThanTheRefreshWindowIsRenewedOncePerHalfLifeNotOnEveryPass(): void
+    {
+        $id = $this->connect(expiresIn: 300);
+
+        for ($i = 0; $i < 40; $i++) {
+            $this->provider->refreshes[] = new Answer(200, ['access_token' => "short-{$i}", 'expires_in' => 300]);
+        }
+
+        $refresher = $this->refresher();
+
+        self::assertSame(1, $refresher->pass(self::NOW + 1), 'due at once: it has less than the window left');
+        self::assertCount(1, $this->provider->posted, 'and not again within the same pass');
+
+        for ($second = 2; $second <= 150; $second += 5) {
+            self::assertSame(0, $refresher->pass(self::NOW + $second));
+        }
+
+        self::assertCount(1, $this->provider->posted, 'left alone for half its life');
+        self::assertSame(1, $refresher->pass(self::NOW + 152));
+        self::assertSame('short-1', $this->connections->accessToken($id, self::NOW + 153)->reveal());
+        self::assertCount(2, $this->provider->posted);
+    }
+
+    #[Test]
     public function aConnectionTheProviderNoLongerHonoursIsMarkedBrokenAndAnnouncedOnce(): void
     {
         $id = $this->connect();

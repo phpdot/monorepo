@@ -41,7 +41,9 @@ interface ConnectionStore
     public function claim(int $expiringBefore, int $leaseUntil, int $now): Connection|null;
 
     /**
-     * Writes the renewed tokens and lets go of the connection, in one write.
+     * Writes the renewed tokens and lets go of the connection, in one write. The connection
+     * is then left alone until the given time, so a token that lives less than the refresh
+     * window is not renewed again at once.
      *
      * @param string $id
      * @param int $leaseUntil The lease the caller holds; nothing is written when it is no longer the one on the connection
@@ -49,8 +51,9 @@ interface ConnectionStore
      * @param string|null $refreshToken Sealed; the one already kept stays when null
      * @param int|null $expiresAt
      * @param int $now
+     * @param int $aloneUntil
      */
-    public function refreshed(string $id, int $leaseUntil, string $accessToken, string|null $refreshToken, int|null $expiresAt, int $now): bool;
+    public function refreshed(string $id, int $leaseUntil, string $accessToken, string|null $refreshToken, int|null $expiresAt, int $now, int $aloneUntil = 0): bool;
 
     /**
      * Records a refresh that failed. A broken connection is never claimed again; another is

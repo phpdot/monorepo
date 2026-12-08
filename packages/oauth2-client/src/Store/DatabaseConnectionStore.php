@@ -126,11 +126,11 @@ final readonly class DatabaseConnectionStore implements ConnectionStore
         return null;
     }
 
-    public function refreshed(string $id, int $leaseUntil, string $accessToken, string|null $refreshToken, int|null $expiresAt, int $now): bool
+    public function refreshed(string $id, int $leaseUntil, string $accessToken, string|null $refreshToken, int|null $expiresAt, int $now, int $aloneUntil = 0): bool
     {
         return $this->connection->affectingStatement(
-            "UPDATE {$this->config->table} SET access_token = ?, refresh_token = COALESCE(?, refresh_token), expires_at = ?, lease_until = 0, last_error = NULL, refreshed_at = ? WHERE id = ? AND lease_until = ? AND status = 'active'",
-            [$accessToken, $refreshToken, $expiresAt, $now, $id, $leaseUntil],
+            "UPDATE {$this->config->table} SET access_token = ?, refresh_token = COALESCE(?, refresh_token), expires_at = ?, lease_until = ?, last_error = NULL, refreshed_at = ? WHERE id = ? AND lease_until = ? AND status = 'active'",
+            [$accessToken, $refreshToken, $expiresAt, $aloneUntil, $now, $id, $leaseUntil],
         ) === 1;
     }
 

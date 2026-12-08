@@ -126,7 +126,9 @@ php bin/console oauth:refresh    # the daemon; several may run
   id: a sealed token copied into another row does not open there.
 - **Only the daemon refreshes.** It renews every token with less than `refreshAhead` seconds
   left (600), holding the connection with a lease that one refresher at a time can win, so a
-  provider that replaces the refresh token on every use never sees an old one.
+  provider that replaces the refresh token on every use never sees an old one. A renewed
+  token is left alone for half its life, so one that lives less than the window is not
+  renewed on every pass.
 - `accessToken()` throws `TokenExpired` when the token ran out and has not been renewed yet,
   and `ConnectionUnavailable` when the connection is broken, revoked or unknown.
 - A provider answering `invalid_grant` marks the connection `broken` and dispatches

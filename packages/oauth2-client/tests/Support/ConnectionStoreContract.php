@@ -134,8 +134,10 @@ abstract class ConnectionStoreContract extends TestCase
 
         $store->claim(self::NOW + 9000, $lease + 5, self::NOW + 2);
 
-        self::assertTrue($store->refreshed('c1', $lease + 5, 'sealed-access-3', null, self::NOW + 7200, self::NOW + 3));
+        self::assertTrue($store->refreshed('c1', $lease + 5, 'sealed-access-3', null, self::NOW + 200, self::NOW + 3, self::NOW + 100));
         self::assertSame('sealed-refresh-2', $store->find('c1')?->refreshToken, 'a provider that returns no new refresh token leaves the kept one');
+        self::assertNull($store->claim(self::NOW + 9000, $lease + 6, self::NOW + 100), 'left alone until the time it was given, though it is due');
+        self::assertSame('c1', $store->claim(self::NOW + 9000, $lease + 7, self::NOW + 101)?->id);
     }
 
     #[Test]

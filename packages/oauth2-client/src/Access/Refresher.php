@@ -116,6 +116,7 @@ final readonly class Refresher
             $tokens->refresh === null ? null : $this->cipher->encrypt($tokens->refresh->reveal(), Connections::purpose($connection->id, 'refresh')),
             $tokens->expiresAt,
             $now,
+            $tokens->expiresAt === null ? 0 : $now + intdiv(max(0, $tokens->expiresAt - $now), 2),
         );
     }
 

@@ -65,7 +65,7 @@ final class InMemoryConnectionStore implements ConnectionStore
         return $first === null ? null : $this->connections[$first->id] = self::with($first, leaseUntil: $leaseUntil);
     }
 
-    public function refreshed(string $id, int $leaseUntil, string $accessToken, string|null $refreshToken, int|null $expiresAt, int $now): bool
+    public function refreshed(string $id, int $leaseUntil, string $accessToken, string|null $refreshToken, int|null $expiresAt, int $now, int $aloneUntil = 0): bool
     {
         $held = $this->held($id, $leaseUntil);
 
@@ -73,7 +73,7 @@ final class InMemoryConnectionStore implements ConnectionStore
             return false;
         }
 
-        $this->connections[$id] = new Connection($held->id, $held->owner, $held->provider, $held->accountId, $held->scopes, $accessToken, $refreshToken ?? $held->refreshToken, $expiresAt, refreshedAt: $now);
+        $this->connections[$id] = new Connection($held->id, $held->owner, $held->provider, $held->accountId, $held->scopes, $accessToken, $refreshToken ?? $held->refreshToken, $expiresAt, leaseUntil: $aloneUntil, refreshedAt: $now);
 
         return true;
     }
