@@ -12,6 +12,7 @@ use PHPdot\Session\Session;
 use PHPdot\Session\SessionConfig;
 use PHPdot\Session\SessionManager;
 use PHPdot\Session\Tests\Stubs\StubRequestHandler;
+use PHPdot\Session\Tests\Stubs\TouchingRequestHandler;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -53,6 +54,13 @@ final class SessionMiddlewareTest extends TestCase
         return new StubRequestHandler($factory->createResponse(200));
     }
 
+    private function createTouchingHandler(): TouchingRequestHandler
+    {
+        return new TouchingRequestHandler(200, static function (Session $session): void {
+            $session->set('seen', true);
+        });
+    }
+
     #[Test]
     public function attachesSessionToRequestAttribute(): void
     {
@@ -67,7 +75,7 @@ final class SessionMiddlewareTest extends TestCase
     #[Test]
     public function setsSetCookieHeaderOnResponse(): void
     {
-        $stub = $this->createStubHandler();
+        $stub = $this->createTouchingHandler();
 
         $response = $this->middleware->process($this->createRequest(), $stub);
 
@@ -246,7 +254,7 @@ final class SessionMiddlewareTest extends TestCase
     #[Test]
     public function cookieNameMatchesConfig(): void
     {
-        $stub = $this->createStubHandler();
+        $stub = $this->createTouchingHandler();
 
         $response = $this->middleware->process($this->createRequest(), $stub);
 
@@ -270,7 +278,7 @@ final class SessionMiddlewareTest extends TestCase
         $manager = new SessionManager($this->handler, $config);
         $middleware = new SessionMiddleware($manager);
 
-        $stub = $this->createStubHandler();
+        $stub = $this->createTouchingHandler();
         $response = $middleware->process(
             (new ServerRequest('GET', '/'))->withCookieParams([]),
             $stub,
@@ -290,33 +298,20 @@ final class SessionMiddlewareTest extends TestCase
     public function regeneratedSessionGetsNewCookieValue(): void
     {
         $initial = $this->manager->start(null);
+        $initial->set('user_id', 42);
         $this->manager->save($initial);
         $originalId = $initial->id();
 
-        $stub = $this->createStubHandler();
-        $request = $this->createRequest($originalId);
+        $response = $this->middleware->process(
+            $this->createRequest($originalId),
+            new TouchingRequestHandler(200, static function (Session $session): void {
+                $session->regenerate();
+            }),
+        );
 
-        $factory = new ResponseFactory();
-        $innerHandler = new StubRequestHandler($factory->createResponse(200));
-
-        $response = $this->middleware->process($request, new class ($factory->createResponse(200)) implements \Psr\Http\Server\RequestHandlerInterface {
-            public function __construct(private readonly \Psr\Http\Message\ResponseInterface $response) {}
-
-            public function handle(\Psr\Http\Message\ServerRequestInterface $request): \Psr\Http\Message\ResponseInterface
-            {
-                $session = $request->getAttribute(SessionMiddleware::ATTRIBUTE);
-
-                if ($session instanceof Session) {
-                    $session->regenerate();
-                }
-
-                return $this->response;
-            }
-        });
-
-        $cookie = $response->getHeader('Set-Cookie')[0] ?? '';
-
-        self::assertStringNotContainsString($originalId, $cookie);
+        self::assertSame(1, preg_match('/^test_session=([^;]+)/', $response->getHeaderLine('Set-Cookie'), $found));
+        self::assertNotSame($originalId, $found[1] ?? '');
+        self::assertTrue($this->handler->exists($found[1] ?? ''));
     }
 
     #[Test]

@@ -85,6 +85,10 @@ shared `/tmp`. On multi-user hosts prefer a directory owned by the application u
 the payload via the configured handler and serializer. On the way out it writes the session cookie
 (honouring the `SessionConfig` flags). Flash data and CSRF live in the `Session` value itself.
 
+A session born on the request that ends it with no data, no flash and no CSRF token is neither saved nor sent
+a cookie, whatever the response status: a visitor, or a flood of requests, that never needs a session leaves
+nothing in the store. A page that renders a form asks for the token, so its session is kept.
+
 ```mermaid
 graph TD
     MW["SessionMiddleware<br/><br/>PSR-15: start on the way in,<br/>write cookie on the way out"]

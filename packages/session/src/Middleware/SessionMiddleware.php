@@ -11,6 +11,10 @@ declare(strict_types=1);
  * 4. Processes the request through the pipeline
  * 5. Saves the session and attaches the Set-Cookie header
  *
+ * A session born on this request (no cookie came in, or its id is not the
+ * cookie's) that holds no data, no flash and no token is neither saved nor
+ * sent: a visitor who never needs a session leaves nothing in the store.
+ *
  * Session state commits only when the handler produces a response. When it
  * throws, no Set-Cookie header can reach the client, so destroying the old id
  * or saving under a regenerated one would silently log the user out — the
@@ -70,6 +74,10 @@ final class SessionMiddleware implements MiddlewareInterface
 
         if ($session->isDestroyed() && $previousId !== null) {
             $this->manager->destroy($previousId);
+        }
+
+        if ($session->id() !== $previousId && $session->isEmpty()) {
+            return $response;
         }
 
         $this->manager->save($session);
