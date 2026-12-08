@@ -166,11 +166,13 @@ final class SecondStepSignInTest extends TestCase
     {
         $store = new MemoryPendingAuthStore();
         $engine = $this->engine($store);
-        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        $engine->attempt(new PasswordCredentials('alice', 'pw'), ['shown' => 'ada@work.example.com']);
         $engine->attempt(new TotpCredentials('000000'));
         $engine->attempt(new BackupCodeCredentials('aaaaa-aaaaa'));
 
+        self::assertSame(['shown' => 'ada@work.example.com'], $store->get()?->attributes, 'the waiting sign-in keeps what it was begun with');
         self::assertTrue($engine->attempt(new TotpCredentials($this->code()))->isAuthenticated());
+        self::assertSame('nothing_pending', $engine->attempt(new TotpCredentials($this->code()))->reason, 'a sign-in that finished answers nothing more');
         self::assertSame(3, $this->second->left('alice', 'user'), 'the two wrong answers stay counted for the person');
     }
 

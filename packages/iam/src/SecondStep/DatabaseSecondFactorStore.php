@@ -59,7 +59,11 @@ final readonly class DatabaseSecondFactorStore implements SecondFactorStoreInter
 
                 return true;
             });
-        } catch (QueryException) {
+        } catch (QueryException $failure) {
+            if ($this->connection->selectOne("SELECT id FROM {$this->apps} WHERE live_key = ?", [$key]) === null) {
+                throw $failure;
+            }
+
             return false;
         }
     }

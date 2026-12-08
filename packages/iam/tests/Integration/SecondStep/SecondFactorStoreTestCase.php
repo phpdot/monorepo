@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Tests\Integration\SecondStep;
 
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Database\Exception\QueryException;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\SecondStep\DatabaseSecondFactorStore;
 use PHPdot\Iam\Storage\IamSchema;
@@ -108,6 +109,44 @@ abstract class SecondFactorStoreTestCase extends TestCase
         self::assertNull($this->store->sealed('ada', 'user', false));
         self::assertFalse($this->store->begin('ada', 'user', 'sealed-3', self::NOW + 3), 'an app is already on');
         self::assertSame('sealed-2', $this->store->sealed('ada', 'user', true));
+    }
+
+    #[Test]
+    public function theDatabaseItselfAllowsOneLivingAppPerIdentity(): void
+    {
+        $connection = $this->connection;
+        self::assertNotNull($connection);
+
+        $this->store->begin('ada', 'user', 'sealed-1', self::NOW);
+        $key = $connection->selectOne('SELECT live_key FROM iam_test_totp')['live_key'] ?? null;
+
+        self::assertSame(hash('sha256', "user\0ada"), $key);
+
+        try {
+            $connection->affectingStatement(
+                'INSERT INTO iam_test_totp (id, identity_id, identity_type, live_key, secret, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                [str_repeat('a', 32), 'ada', 'user', $key, 'sealed-2', self::NOW],
+            );
+            self::fail('two requests beginning at once would both have kept an app');
+        } catch (QueryException) {
+            self::assertSame('sealed-1', $this->store->sealed('ada', 'user', false));
+        }
+
+        $this->store->remove('ada', 'user', self::NOW);
+        $this->store->begin('ada', 'user', 'sealed-3', self::NOW);
+        $this->store->remove('ada', 'user', self::NOW);
+
+        self::assertSame(2, $this->rows('iam_test_totp', 'live_key IS NULL'), 'removed apps stay on record, and never collide');
+    }
+
+    #[Test]
+    public function aBrokenDatabaseIsNeverReportedAsAnAppAlreadyOn(): void
+    {
+        $this->connection?->schema()->dropIfExists('iam_test_totp');
+
+        $this->expectException(QueryException::class);
+
+        $this->store->begin('ada', 'user', 'sealed-1', self::NOW);
     }
 
     #[Test]
