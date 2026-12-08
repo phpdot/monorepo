@@ -22,6 +22,7 @@ parameters:
         - packages/env/src
         - packages/error/src
         - packages/event/src
+        - packages/event-outbox/src
         - packages/error-handler/src
         - packages/filesystem/src
         - packages/http/src

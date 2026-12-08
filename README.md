@@ -24,6 +24,7 @@ The 42 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/error`](packages/error) | Structured error codes with context, translatable messages, and uniform output across every channel. |
 | [`phpdot/error-handler`](packages/error-handler) | Modern error handler with debug pages, RFC 9457 JSON errors, customizable renderers, solution providers, and PSR-15 middleware. |
 | [`phpdot/event`](packages/event) | PSR-14 event dispatcher with attribute-based listener discovery, async dispatch, ordering, and persistence abstraction. |
+| [`phpdot/event-outbox`](packages/event-outbox) | Reliable background listeners for phpdot/event: publications recorded in the caller's transaction, relayed, and run once with retries. |
 | [`phpdot/filesystem`](packages/filesystem) | Coroutine-safe, PSR-native file storage for the PHPdot ecosystem: local and S3-compatible (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces) over a PSR-18 + SigV4 client, with typed streams, resumable chunked uploads and first-class progress. |
 | [`phpdot/http`](packages/http) | PSR-7 HTTP messages, responses, and uploads for modern PHP. |
 | [`phpdot/http-middleware`](packages/http-middleware) | PSR-15 middlewares for PHPdot. |

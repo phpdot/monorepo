@@ -1,0 +1,69 @@
+{
+    "name": "phpdot/event-outbox",
+    "description": "Reliable background listeners for phpdot/event: publications recorded in the caller's transaction, relayed, and run once with retries.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Omar Hamdan",
+            "email": "omar@phpdot.com"
+        }
+    ],
+    "keywords": [
+        "outbox",
+        "transactional-outbox",
+        "events",
+        "async",
+        "retry",
+        "phpdot"
+    ],
+    "require": {
+        "php": ">=8.5",
+        "ext-mbstring": "*",
+        "phpdot/console": "^0.7",
+        "phpdot/contracts": "^0.7",
+        "phpdot/database": "^0.7",
+        "phpdot/event": "^0.7",
+        "psr/container": "^2.0",
+        "symfony/console": "^8.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/container": "^0.7",
+        "phpdot/logs": "^0.7",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "phpdot/container": "Autowires the container-attribute services and #[Config] DTOs declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed)."
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPdot\\EventOutbox\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPdot\\EventOutbox\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=256M",
+        "cs-fix": "php-cs-fixer fix",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "check": [
+            "@test",
+            "@analyse",
+            "@cs-check"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "support": {
+        "source": "https://github.com/phpdot/event-outbox",
+        "issues": "https://github.com/phpdot/monorepo/issues"
+    }
+}
