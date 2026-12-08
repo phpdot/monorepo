@@ -90,7 +90,7 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
             $this->scope->set(new Device($remembered->deviceId, $here->ip, $here->agent, $here->city, $here->country));
         }
 
-        $entered = $remembered === null || $remembered->copied ? null : $this->signIn->enter($remembered);
+        $entered = $remembered === null || $remembered->copied ? null : $this->signIn->reenter($remembered);
 
         if ($remembered !== null && $entered === null) {
             $this->remember->end($cookie);

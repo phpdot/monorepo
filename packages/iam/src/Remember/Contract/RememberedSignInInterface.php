@@ -27,5 +27,5 @@ interface RememberedSignInInterface
      *
      * @return string|null The newly registered session's id; null when the person is refused
      */
-    public function enter(Redemption $remembered): string|null;
+    public function reenter(Redemption $remembered): string|null;
 }

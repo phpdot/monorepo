@@ -38,6 +38,7 @@ final readonly class IamConfig
      * @param int $sessionTouchSeconds A session's last activity is written at most this often
      * @param string $rememberCookie The name of the cookie that signs a remembered browser back in; it lives as long as a sign-in may
      * @param int $rememberGraceSeconds How long after a remember cookie was spent it may come once more without being taken for a copy
+     * @param int $sessionSeconds How long a registered session stands without activity
      * @param string $signOutRoute The name of the sign-out route; a remembered browser posting to it is not signed back in first. None when empty
      *
      * @throws InvalidArgumentException When a value cannot be used
@@ -59,7 +60,12 @@ final readonly class IamConfig
         public string $rememberCookie = '__Host-remember',
         public int $rememberGraceSeconds = 60,
         public string $signOutRoute = '',
+        public int $sessionSeconds = 7200,
     ) {
+        if ($sessionSeconds < 1) {
+            throw new InvalidArgumentException('iam: a session lasts at least a second without activity.');
+        }
+
         if (preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $rememberCookie) !== 1 || $rememberCookie === $deviceCookie || $rememberGraceSeconds < 0) {
             throw new InvalidArgumentException('iam: the remember cookie has a plain name of its own, and its grace is not negative.');
         }

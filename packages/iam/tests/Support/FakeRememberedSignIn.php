@@ -36,7 +36,7 @@ final class FakeRememberedSignIn implements RememberedSignInInterface
         return $this->current;
     }
 
-    public function enter(Redemption $remembered): string|null
+    public function reenter(Redemption $remembered): string|null
     {
         $this->asked[] = $remembered;
 
