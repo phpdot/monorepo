@@ -41,6 +41,7 @@
         "phpdot/crypto": "^0.7",
         "phpdot/database": "^0.7",
         "phpdot/http": "^0.7",
+        "phpdot/rate-limit": "^0.7",
         "phpdot/routing": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
@@ -52,6 +53,7 @@
         "phpdot/database": "The ready DatabaseSessionRegistry and iam:install; another SessionRegistryInterface works without it.",
         "phpdot/http": "PSR-7/17 message plumbing for hosts wiring the authorization edge as middleware.",
         "phpdot/password": "The password hasher the password stage asks for (PasswordHasherInterface of phpdot/contracts); any implementation of the contract works.",
+        "phpdot/rate-limit": "The ready SignInThrottle counts on its atomic limiter; another LoginThrottleInterface works without it.",
         "phpdot/routing": "The router RequireSignedIn asks for the sign-in address (Http\\RequireSignedIn).",
         "phpdot/session": "Session-backed authenticator and pending-auth store (SessionAuthenticator, SessionPendingAuthStore) over any SessionInterface implementation."
     },

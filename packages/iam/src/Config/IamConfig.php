@@ -39,6 +39,9 @@ final readonly class IamConfig
      * @param string $rememberCookie The name of the cookie that signs a remembered browser back in; it lives as long as a sign-in may
      * @param int $rememberGraceSeconds How long after a remember cookie was spent it may come once more without being taken for a copy
      * @param int $sessionSeconds How long a registered session stands without activity
+     * @param int $throttleAccountAttempts Sign-in attempts one address may make at one account in a window
+     * @param int $throttleAddressAttempts Sign-in attempts one address may make at all accounts together in a window
+     * @param int $throttleSeconds The length of the sign-in throttle's window
      * @param string $signOutRoute The name of the sign-out route; a remembered browser posting to it is not signed back in first. None when empty
      *
      * @throws InvalidArgumentException When a value cannot be used
@@ -61,7 +64,14 @@ final readonly class IamConfig
         public int $rememberGraceSeconds = 60,
         public string $signOutRoute = '',
         public int $sessionSeconds = 7200,
+        public int $throttleAccountAttempts = 5,
+        public int $throttleAddressAttempts = 20,
+        public int $throttleSeconds = 900,
     ) {
+        if ($throttleAccountAttempts < 1 || $throttleAddressAttempts < 1 || $throttleSeconds < 1) {
+            throw new InvalidArgumentException('iam: the sign-in throttle allows at least one attempt in a window of at least a second.');
+        }
+
         if ($sessionSeconds < 1) {
             throw new InvalidArgumentException('iam: a session lasts at least a second without activity.');
         }
