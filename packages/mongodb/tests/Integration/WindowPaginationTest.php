@@ -146,11 +146,41 @@ final class WindowPaginationTest extends TestCase
     }
 
     #[Test]
-    public function it_keeps_the_place_of_a_cursor_edited_out_of_the_list(): void
+    public function it_refuses_a_cursor_outside_the_list_exactly_like_one_that_is_gone(): void
     {
-        $window = $this->collection->find()->filter(['active' => true])->windowPaginate(2, after: 'r03', sort: 'rank');
+        $refusal = function (string $cursor, string $way): string {
+            try {
+                $this->collection->find()->filter(['active' => true])->windowPaginate(...['perPage' => 2, 'sort' => 'rank', $way => $cursor]);
+            } catch (InvalidCursorException $refused) {
+                return $refused::class . '|' . $refused->getMessage() . '|' . $refused->getCode();
+            }
 
-        self::assertSame(['r05', 'r09'], $this->ids($window));
+            self::fail("A cursor outside the list ({$cursor}) was walked from.");
+        };
+
+        foreach (['after', 'before'] as $way) {
+            self::assertSame($refusal('r99', $way), $refusal('r03', $way), 'a document the query does not hold, such as another tenant\'s');
+            self::assertSame($refusal('r99', $way), $refusal('r07', $way));
+        }
+    }
+
+    #[Test]
+    public function it_leaves_a_projected_out_field_out_of_every_document_the_centre_included(): void
+    {
+        foreach (['rank', '_id'] as $sort) {
+            $window = $this->collection->find()->projection(['active' => 1])->windowPaginate(3, around: 'r05', sort: $sort);
+
+            self::assertCount(3, $window->items);
+            self::assertContains('r05', $this->ids($window));
+
+            foreach ($window->items as $one) {
+                self::assertSame(['_id', 'active'], array_keys($one->getRaw()), $sort);
+            }
+        }
+
+        $ranked = $this->collection->find()->projection(['active' => 1])->windowPaginate(3, around: 'r05', sort: 'rank');
+
+        self::assertSame(['r03', 'r05', 'r09'], $this->ids($ranked), 'the hidden sort value still places the window');
     }
 
     #[Test]

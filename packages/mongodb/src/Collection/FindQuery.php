@@ -465,10 +465,12 @@ final class FindQuery
      * `perPage` documents, in reading order however they were walked.
      *
      * A cursor is a document's `_id` as a string: 24 hex characters are read as an ObjectId, anything else as a
-     * string id. The document of `before`/`after` is read by its `_id` WITHOUT this query's filter, and the walk is
-     * bounded by that document's OWN typed values, never by a value the client sent; a document edited out of the
-     * filter keeps its place, and only one that no longer exists throws. When `sort` is `_id` no read runs, and a
-     * deleted document is still a cursor. `around` a document that is not in this list is an empty window.
+     * string id. The document of `before`/`after` is read by its `_id` WITH this query's filter, and the walk is
+     * bounded by that document's OWN typed values, never by a value the client sent. One that is not in this list
+     * — deleted, filtered out, or another tenant's — throws the same InvalidCursorException, with nothing to tell
+     * the cases apart; the caller reloads the list from its start, or around a document it can see. When `sort`
+     * is `_id` no read runs, and a deleted document is still a cursor. `around` a document that is not in this
+     * list is an empty window. A projection holds for every document of the window.
      *
      * Index `{sort: direction, _id: direction}` for any `sort` other than `_id`: the `_id` tiebreak is not free
      * on an index led by `sort` alone.
@@ -483,7 +485,7 @@ final class FindQuery
      *
      * @throws InvalidArgumentException If more than one cursor is given, perPage is below one, or direction is not 1 or -1
      * @throws LogicException If the query already carries a sort, limit or skip
-     * @throws InvalidCursorException If the document of `before` or `after` no longer exists
+     * @throws InvalidCursorException If the document of `before` or `after` is not in this list
      *
      * @return WindowPaginator<Document>
      */
@@ -537,10 +539,10 @@ final class FindQuery
         if ($sort === '_id') {
             $from = ['sort' => $key, 'key' => $key];
         } else {
-            $held = $this->collection->executeFindQuery(['_id' => $key], ['limit' => 1])->first();
+            $held = $this->windowHeld($key, [$sort => 1]);
 
             if ($held === null) {
-                throw new InvalidCursorException('The window cursor names a document that no longer exists.');
+                throw new InvalidCursorException('The window cursor names no document of this list.');
             }
 
             $from = ['sort' => self::windowValue($held->getRaw(), $sort), 'key' => $key];
@@ -740,18 +742,32 @@ final class FindQuery
      */
     private function windowAround(string $sort, bool $forward, mixed $key, int $perPage): WindowPaginator
     {
-        $held = $this->collection->executeFindQuery($this->windowFilter(['_id' => $key]), ['limit' => 1])->first();
+        $options = $this->options;
+        $options['limit'] = 1;
+        $held = $this->collection->executeFindQuery($this->windowFilter(['_id' => $key]), $options)->first();
 
         if ($held === null) {
             return new WindowPaginator([], $perPage, false, false);
         }
 
-        $from = ['sort' => $sort === '_id' ? $key : self::windowValue($held->getRaw(), $sort), 'key' => $key];
+        $placed = isset($this->options['projection']) && $sort !== '_id' ? $this->windowHeld($key, [$sort => 1]) : $held;
+        $from = ['sort' => $sort === '_id' ? $key : self::windowValue($placed?->getRaw() ?? [], $sort), 'key' => $key];
         $back = intdiv($perPage - 1, 2);
         [$earlier, $moreBefore] = $this->windowWalk($sort, !$forward, $from, $back);
         [$later, $moreAfter] = $this->windowWalk($sort, $forward, $from, $perPage - 1 - $back);
 
         return new WindowPaginator([...array_reverse($earlier), $held, ...$later], $perPage, $moreBefore, $moreAfter);
+    }
+
+    /**
+     * The document of this list with one `_id`, read with a projection of the window's own; null when the list
+     * does not hold it.
+     *
+     * @param array<string, int> $projection
+     */
+    private function windowHeld(mixed $key, array $projection): null|Document
+    {
+        return $this->collection->executeFindQuery($this->windowFilter(['_id' => $key]), ['limit' => 1, 'projection' => $projection])->first();
     }
 
     /**
