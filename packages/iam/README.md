@@ -112,6 +112,20 @@ $next = SafeReturn::inside($query['return'] ?? null) ?? '/';
   `Exception\NotSignedIn`, which the error handler renders as 401. It needs `phpdot/routing`.
 - `SafeReturn::inside()` accepts a plain path inside the site and nothing else.
 
+### Usernames
+
+```php
+$usernames->shaped($name);      // lower-case letters, digits, hyphens; 3–39; no hyphen at either end
+$usernames->reserved($name);    // generated-looking, a reserved word (hyphens aside), or on the application's list
+$usernames->generated($name);   // born with the account, never chosen
+$usernames->random();           // "u-k7m3p9xq"
+```
+
+Lengths, the prefix and the reserved words come from the `iam` configuration
+(`usernameShortest`, `usernameLongest`, `usernamePrefix`, `usernameRandomLength`,
+`reservedUsernames`). An application that keeps more reserved names binds
+`Identities\Contract\ReservedUsernamesInterface`.
+
 ## Storage contract
 
 The package owns the engine; the host owns storage. Four repository contracts, the permission
