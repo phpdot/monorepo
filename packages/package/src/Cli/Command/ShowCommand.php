@@ -90,6 +90,9 @@ final class ShowCommand extends Command
         $this->renderConfigs($output, $info->configs);
         $this->renderBindings($output, $info->bindings);
         $this->renderDefinitions($output, $info->definitions);
+        $output->writeln('<info>Translations</info>');
+        $output->writeln('  translations: ' . ($info->translations ?? 'absent'));
+        $output->writeln('');
         $this->renderOverrideHints($output, $info->bindings);
 
         return Command::SUCCESS;

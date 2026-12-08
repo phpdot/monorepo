@@ -5,9 +5,10 @@ declare(strict_types=1);
 /**
  * Default loader — reads PHP files returning nested or flat translation arrays.
  *
- * Scans `<path>/<language>/*.php` for every path in `config.paths`. Keys are
- * prefixed by the filename and nested arrays flatten onto that with dots, so
- * `messages.php` gives `messages.welcome`. A later path wins a duplicate key.
+ * Scans `<path>/<language>/*.php` for the folders installed packages ship, then for
+ * every path in `config.paths`. Keys are prefixed by the filename and nested arrays
+ * flatten onto that with dots, so `messages.php` gives `messages.welcome`. A later
+ * path wins a duplicate key, so the application's text replaces a package's.
  * Files that don't return an array are skipped, to keep partial deploys safe.
  * Auto-bound to `LoaderInterface` via `#[Binds]`.
  *
@@ -28,10 +29,12 @@ final class PhpArrayLoader implements LoaderInterface
     /**
      * A loader that reads translations from per-language PHP array files.
      *
-     * @param I18nConfig $config Provides the base paths the PHP files are read from
+     * @param I18nConfig $config Provides the application's base paths the PHP files are read from
+     * @param list<string> $packagePaths The translation folders of installed packages, read first
      */
     public function __construct(
         private readonly I18nConfig $config,
+        private readonly array $packagePaths = [],
     ) {}
 
     /**
@@ -43,7 +46,7 @@ final class PhpArrayLoader implements LoaderInterface
     {
         $translations = [];
 
-        foreach ($this->config->paths as $path) {
+        foreach ([...$this->packagePaths, ...$this->config->paths] as $path) {
             $directory = $path . '/' . $language;
 
             if (!is_dir($directory)) {

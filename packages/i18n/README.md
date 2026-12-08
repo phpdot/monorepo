@@ -81,6 +81,19 @@ app overrides a catalog it ships with. `JsonLoader` reads the same shape from `.
 template is ICU MessageFormat — interpolation, `plural`, and `select` all share one syntax — and
 `ICUValidator` can check a template before it ships.
 
+### Messages shipped by packages
+
+`PhpArrayLoader` takes a second argument: folders to read before `paths`, each laid out the
+same way. They are meant for the messages installed packages ship; because `paths` is read
+last, the application's text replaces a package's for the same key.
+
+```php
+new PhpArrayLoader($config, ['/app/vendor/acme/cache/translations']);
+```
+
+With `phpdot/package` the container passes every installed package's `translations` folder
+there by itself.
+
 ### Messages for the browser
 
 With phpdot/routing installed, `Http\MessagesCatalog` serves one language's messages as a script the page

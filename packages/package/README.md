@@ -16,6 +16,7 @@ Scans vendor packages for container attributes (`#[Singleton]`, `#[Scoped]`, `#[
   - [Generated Definitions](#generated-definitions)
   - [Generated Manifest](#generated-manifest)
   - [Package Definitions: di.php](#package-definitions-diphp)
+  - [Package Translations](#package-translations)
   - [Overriding Defaults](#overriding-defaults)
   - [CLI Inspector](#cli-inspector)
   - [PackageManager](#packagemanager)
@@ -342,6 +343,34 @@ in `require`: without a container the file is never read.
 
 The manifest records each file relative to the vendor directory, with the ids it binds;
 `package:list` shows how many in its `di` column and `package:show <name>` lists them.
+
+### Package Translations
+
+A package ships the text of its own messages as `translations/<language>/*.php` at its root,
+each file returning an array; the file name is the first part of the key:
+
+```php
+// vendor/acme/cache/translations/en/cache.php
+return ['errors' => ['unreachable' => 'The cache cannot be reached.']];   // cache.errors.unreachable
+```
+
+The folder is recorded in the manifest when it is rebuilt, never searched for at boot.
+`PackageManager::translationPaths()` returns the folders, absolute, in package-name order. Where
+`phpdot/i18n` is installed the generated definitions build its `PhpArrayLoader` with them, ahead
+of the application's own `paths`, so an application replaces any package message by defining
+the same key. The translator package itself knows nothing of this one.
+
+| Condition | What happens |
+|---|---|
+| no `translations` folder | the package contributes no text |
+| the package lacks a language | it is passed over for that language |
+| two packages define the same key | the later package name wins |
+| the application defines the same key | the application wins |
+| the package does not list `phpdot/container` in `require` or `require-dev`, or is excluded | never read |
+| the folder is gone since the rebuild | `RuntimeException` from `translationPaths()`: rebuild the manifest |
+
+`package:list` marks such a package in its `Translations` column and `package:show <name>`
+prints the folder.
 
 ---
 

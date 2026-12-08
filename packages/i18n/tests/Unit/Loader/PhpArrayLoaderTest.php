@@ -27,6 +27,36 @@ final class PhpArrayLoaderTest extends TestCase
     }
 
     #[Test]
+    public function aMessageOnlyAPackageShipsIsRead(): void
+    {
+        $loader = new PhpArrayLoader(new I18nConfig(paths: []), [$this->basePath]);
+
+        self::assertSame('Goodbye!', $loader->loadAll('en')['messages.goodbye'] ?? null);
+    }
+
+    #[Test]
+    public function theProjectsTextWinsOverAPackages(): void
+    {
+        $override = __DIR__ . '/../../Fixtures/lang_override';
+
+        $projectLast = new PhpArrayLoader(new I18nConfig(paths: [$override]), [$this->basePath])->loadAll('en');
+        $packageHasIt = new PhpArrayLoader(new I18nConfig(paths: [$this->basePath]), [$override])->loadAll('en');
+
+        self::assertSame('Welcome back, {name}!', $projectLast['messages.welcome'] ?? null);
+        self::assertSame('Goodbye!', $projectLast['messages.goodbye'] ?? null, 'what the project does not say stays the package\'s');
+        self::assertSame('Welcome, {name}!', $packageHasIt['messages.welcome'] ?? null);
+        self::assertSame('Added by the later path', $packageHasIt['messages.only_here'] ?? null);
+    }
+
+    #[Test]
+    public function aPackageWithoutTheLanguageIsPassedOver(): void
+    {
+        $loader = new PhpArrayLoader(new I18nConfig(paths: [$this->basePath]), [__DIR__ . '/../../Fixtures/lang_override', '/nonexistent/translations']);
+
+        self::assertSame($this->createLoader()->loadAll('ar'), $loader->loadAll('ar'));
+    }
+
+    #[Test]
     public function loadsEnglishMessagesWithPrefixedKeys(): void
     {
         $loader = $this->createLoader();

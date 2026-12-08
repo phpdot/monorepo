@@ -17,6 +17,8 @@ use PHPdot\Package\Scanner\ScannedClass;
 
 final class DefinitionGenerator
 {
+    private const string TRANSLATION_LOADER = 'PHPdot\\I18n\\Loader\\PhpArrayLoader';
+
     /**
      * Generate the container definitions file from the scan result.
      *
@@ -56,6 +58,12 @@ final class DefinitionGenerator
         }
 
         $lines[] = $this->generateSelfBindings();
+
+        foreach ($classes as $scanned) {
+            if ($scanned->class === self::TRANSLATION_LOADER && $scanned->scope !== null) {
+                $lines[] = $this->generateTranslationLoader();
+            }
+        }
         $lines[] = "\n];\n";
 
         return implode('', $lines);
@@ -90,6 +98,35 @@ final class DefinitionGenerator
                 factory: static fn (ContainerInterface $c): \PHPdot\Package\Manifest
                     => $c->get(\PHPdot\Package\PackageManager::class)->manifest()
                         ?? new \PHPdot\Package\Manifest([], ''),
+            ),
+
+        PHP;
+    }
+
+    /**
+     * The translation loader, built with the translations folders the installed packages ship
+     * ahead of the application's own. Emitted only where that loader is installed, and after
+     * its attribute definition, which it replaces.
+     *
+     * @return string
+     */
+    private function generateTranslationLoader(): string
+    {
+        return <<<'PHP'
+
+            /**
+             * phpdot/package
+             * Package translations — each package's translations/<language>/*.php, read before
+             * the application's own folders, so the application's text wins.
+             */
+
+            \PHPdot\I18n\Loader\PhpArrayLoader::class => new ScopedDefinition(
+                scope: Scope::SINGLETON,
+                factory: static fn (ContainerInterface $c): \PHPdot\I18n\Loader\PhpArrayLoader
+                    => new \PHPdot\I18n\Loader\PhpArrayLoader(
+                        $c->get(\PHPdot\I18n\I18nConfig::class),
+                        $c->get(\PHPdot\Package\PackageManager::class)->translationPaths(),
+                    ),
             ),
 
         PHP;

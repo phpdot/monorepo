@@ -34,6 +34,8 @@ final class PackageScanner
      */
     private const string DI_FILE = 'di.php';
 
+    private const string TRANSLATIONS_DIR = 'translations';
+
     /**
      * Scan all installed packages for discoverable classes.
      *
@@ -71,6 +73,7 @@ final class PackageScanner
         $results = [];
         $packagesMeta = [];
         $diFiles = [];
+        $translations = [];
 
         foreach ($packages as $meta) {
             $name = $meta['name'] ?? null;
@@ -106,6 +109,10 @@ final class PackageScanner
                 $diFiles[$name] = $absolutePath . '/' . self::DI_FILE;
             }
 
+            if (is_dir($absolutePath . '/' . self::TRANSLATIONS_DIR)) {
+                $translations[$name] = $absolutePath . '/' . self::TRANSLATIONS_DIR;
+            }
+
             $autoload = $meta['autoload'] ?? [];
             if (!is_array($autoload)) {
                 continue;
@@ -133,8 +140,9 @@ final class PackageScanner
         }
 
         ksort($diFiles);
+        ksort($translations);
 
-        return new ScanResult($results, $packagesMeta, $diFiles);
+        return new ScanResult($results, $packagesMeta, $diFiles, $translations);
     }
 
     /**

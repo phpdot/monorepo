@@ -217,6 +217,32 @@ final class PackageManager
     }
 
     /**
+     * The translations folders the installed packages ship, absolute, in package-name order.
+     * A translation loader reads them before the application's own folders, so the
+     * application's text wins.
+     *
+     * @throws RuntimeException When a folder named by the manifest is gone
+     *
+     * @return list<string>
+     */
+    public function translationPaths(): array
+    {
+        $paths = [];
+
+        foreach ($this->manifestEntries('translations') as $package => $relative) {
+            $folder = realpath($this->vendorPath . '/' . $relative);
+
+            if ($folder === false || !is_dir($folder)) {
+                throw new RuntimeException("Package '{$package}' shipped translations at '{$this->vendorPath}/{$relative}' when the manifest was built and they are gone. Rebuild the manifest.");
+            }
+
+            $paths[] = $folder;
+        }
+
+        return $paths;
+    }
+
+    /**
      * Rebuild.
      *
      * @return RebuildResult
@@ -260,6 +286,7 @@ final class PackageManager
             $packages,
             $ownedConfigs,
             $di,
+            array_map($this->relativeToVendor(...), $scanResult->translations),
         );
         $this->writePhpdotFile(self::MANIFEST_FILE, $manifestContent);
 
@@ -447,7 +474,8 @@ final class PackageManager
          *         services: array<string, string>,
          *         bindings: array<string, string>,
          *         configs: array<string, string>,
-         *         di?: array{path: string, ids: list<string>}|null
+         *         di?: array{path: string, ids: list<string>}|null,
+         *         translations?: string|null
          *     }>
          *} $data
          */
@@ -465,6 +493,7 @@ final class PackageManager
                 configs: $info['configs'],
                 bindings: $info['bindings'],
                 definitions: isset($info['di']) ? $info['di']['ids'] : null,
+                translations: $info['translations'] ?? null,
             );
         }
 
@@ -577,6 +606,19 @@ final class PackageManager
      */
     private function manifestDiFiles(): array
     {
+        return $this->manifestEntries('di');
+    }
+
+    /**
+     * What the manifest records per package under one key (`di` or `translations`), by package,
+     * in package-name order, each a path relative to the vendor directory.
+     *
+     * @param string $key
+     *
+     * @return array<string, string>
+     */
+    private function manifestEntries(string $key): array
+    {
         $path = $this->manifestPath();
 
         if (!is_file($path)) {
@@ -588,7 +630,8 @@ final class PackageManager
         $files = [];
 
         foreach ($packages as $name => $info) {
-            $relative = is_array($info) && is_array($info['di'] ?? null) ? ($info['di']['path'] ?? null) : null;
+            $entry = is_array($info) ? ($info[$key] ?? null) : null;
+            $relative = is_array($entry) ? ($entry['path'] ?? null) : $entry;
 
             if (is_string($name) && is_string($relative)) {
                 $files[$name] = $relative;

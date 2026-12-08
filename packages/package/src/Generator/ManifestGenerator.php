@@ -23,6 +23,7 @@ final class ManifestGenerator
      * @param array<string, PackageMeta> $packages
      * @param list<string> $ownedConfigs Owned config file names, relative to the config directory
      * @param array<string, array{path: string, ids: list<string>}> $di Package name => its di.php, relative to the vendor directory, and the ids it binds
+     * @param array<string, string> $translations Package name => its translations folder, relative to the vendor directory
      *
      * @return string
      */
@@ -31,10 +32,11 @@ final class ManifestGenerator
         array $packages = [],
         array $ownedConfigs = [],
         array $di = [],
+        array $translations = [],
     ): string {
         $grouped = $this->groupByPackage($classes);
 
-        foreach (array_keys($di) as $packageName) {
+        foreach ([...array_keys($di), ...array_keys($translations)] as $packageName) {
             $grouped[$packageName] ??= [];
         }
         $timestamp = date('c');
@@ -50,7 +52,7 @@ final class ManifestGenerator
 
         foreach ($grouped as $packageName => $group) {
             $meta = $packages[$packageName] ?? null;
-            $lines[] = $this->generatePackageBlock($packageName, $group, $meta, $di[$packageName] ?? null);
+            $lines[] = $this->generatePackageBlock($packageName, $group, $meta, $di[$packageName] ?? null, $translations[$packageName] ?? null);
         }
 
         $lines[] = "\n    ],\n";
@@ -119,10 +121,11 @@ final class ManifestGenerator
      * @param string $packageName
      * @param ?PackageMeta $meta
      * @param array{path: string, ids: list<string>}|null $di The package's di.php, when it ships one
+     * @param string|null $translations The package's translations folder, when it ships one
      *
      * @return string
      */
-    private function generatePackageBlock(string $packageName, array $group, null|PackageMeta $meta, null|array $di = null): string
+    private function generatePackageBlock(string $packageName, array $group, null|PackageMeta $meta, null|array $di = null, null|string $translations = null): string
     {
         $lines = "\n        '{$packageName}' => [\n";
 
@@ -186,6 +189,8 @@ final class ManifestGenerator
             $lines .= "                ],\n";
             $lines .= "            ],\n";
         }
+
+        $lines .= "            'translations' => " . var_export($translations, true) . ",\n";
 
         $lines .= "        ],\n";
 

@@ -24,6 +24,7 @@ final readonly class PackageInfo
      * @param array<string, string> $configs class => config name
      * @param array<string, string> $bindings interface => implementation
      * @param list<string>|null $definitions The ids the package's di.php binds; null when it ships none
+     * @param string|null $translations The package's translations folder, relative to the vendor directory; null when it ships none
      */
     public function __construct(
         public string $name,
@@ -34,5 +35,6 @@ final readonly class PackageInfo
         public array $configs,
         public array $bindings,
         public null|array $definitions = null,
+        public null|string $translations = null,
     ) {}
 }
