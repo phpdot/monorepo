@@ -1579,7 +1579,7 @@ final class Request implements ServerRequestInterface
      *
      * @return bool True if the remote address matches a trusted proxy
      */
-    private function isTrustedProxy(): bool
+    public function isTrustedProxy(): bool
     {
         if ($this->config->trustedProxies === []) {
             return false;
