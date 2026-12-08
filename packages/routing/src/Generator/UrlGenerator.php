@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Routing\Generator;
 
+use Closure;
 use PHPdot\Routing\Exception\RoutingException;
 use PHPdot\Routing\Route\Route;
 use PHPdot\Routing\Route\RouteCollection;
@@ -132,6 +133,14 @@ final class UrlGenerator
 
             if (isset($parameters[$paramName])) {
                 $path[] = $this->encodeSegment((string) $parameters[$paramName], $parsed['wildcard']);
+                continue;
+            }
+
+            $default = $route->getDefaults()[$paramName] ?? null;
+
+            if ($default !== null) {
+                $path[] = $this->encodeSegment((string) ($default instanceof Closure ? $default($parameters) : $default), $parsed['wildcard']);
+
                 continue;
             }
 

@@ -83,6 +83,35 @@ a path. The host is configuration only: it is never read from a request, whose `
 whoever sent it — a password-reset link built from it would point wherever an attacker liked.
 `getUrlGenerator()->path()` returns the path alone.
 
+### Parameter defaults
+
+A parameter can be given a value to link with when the caller passes none — fixed, or computed from the
+parameters the caller did pass:
+
+```php
+$router->get('/docs/{version}/{page}', $handler)->name('docs')->default('version', 'v2');
+
+$router->url('docs', ['page' => 'intro']);   // /docs/v2/intro
+```
+
+### Routes for the browser
+
+`Catalog\RoutesCatalog` serves every route marked `->expose()` as a script the page loads before its own:
+
+```twig
+<script src="{{ url('phpdot:routes') }}"></script>
+```
+
+```js
+window.phpdot.routes   // {"mail.open": "https://example.com/mail/{id}", ...}
+```
+
+The address is `/routes-{hash}.js`, where the hash is of the content: it changes only when the routes do,
+so the script is served `immutable`. A page opened before a deploy still asks for the old address and gets
+the current script with `no-store`. Type constraints are removed from the placeholders (`{id:uuid}` →
+`{id}`). Add `vendor/phpdot/routing/src/Catalog` to the directories given to `RouteDiscovery::mount()`, or
+call `new RoutesCatalog($responseFactory, $streamFactory)->routes($router)`.
+
 ### CurrentRoute
 
 `PHPdot\Routing\CurrentRoute` tells any service which route the request is on, without the request in hand:

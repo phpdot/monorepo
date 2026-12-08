@@ -42,6 +42,11 @@ final class Route
      */
     private array $hosts = [];
 
+    /**
+     * @var array<string, string|int|(Closure(array<string, string|int>): (string|int))>
+     */
+    private array $defaults = [];
+
     private RouteScope|null $scope = null;
 
     private bool $exposed = false;
@@ -283,6 +288,32 @@ final class Route
         }
 
         return $this;
+    }
+
+    /**
+     * Give a parameter a value to link with when a caller passes none: a fixed value, or a
+     * closure that receives the parameters the caller did pass and returns the value.
+     *
+     * @param string $key Parameter name
+     * @param string|int|(Closure(array<string, string|int>): (string|int)) $value
+     *
+     * @return self Fluent return
+     */
+    public function default(string $key, string|int|Closure $value): self
+    {
+        $this->defaults[$key] = $value;
+
+        return $this;
+    }
+
+    /**
+     * Get the values parameters are linked with when a caller passes none.
+     *
+     * @return array<string, string|int|(Closure(array<string, string|int>): (string|int))>
+     */
+    public function getDefaults(): array
+    {
+        return $this->defaults;
     }
 
     /**

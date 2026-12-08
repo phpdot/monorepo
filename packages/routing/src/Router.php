@@ -528,7 +528,8 @@ class Router implements RequestHandlerInterface
     }
 
     /**
-     * Get named routes that have been marked as exposed.
+     * Get named routes that have been marked as exposed, each as the URL url() generates
+     * for it — absolute when its host is known — with its parameter placeholders left in.
      *
      * Assembled through the same Path::deployed() call url() uses, from the
      * same parsed segments, so a client building links from this map produces
@@ -542,10 +543,11 @@ class Router implements RequestHandlerInterface
     public function exposed(): array
     {
         $map = [];
+        $generator = $this->getUrlGenerator();
         foreach ($this->routes->getExposed() as $route) {
             $name = $route->getName();
             if ($name !== null) {
-                $map[$name] = Path::deployed($this->basePath, $route->getSegments());
+                $map[$name] = $generator->origin($route) . Path::deployed($this->basePath, $route->getSegments());
             }
         }
 
