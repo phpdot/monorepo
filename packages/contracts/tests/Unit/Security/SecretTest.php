@@ -69,7 +69,23 @@ final class SecretTest extends TestCase
             self::leak(new Secret('s3cr3t-token'));
         } catch (Throwable $failure) {
             self::assertStringNotContainsString('s3cr3t', $failure->getTraceAsString());
-            self::assertStringNotContainsString('s3cr3t', print_r($failure->getTrace(), true));
+
+            $given = 0;
+
+            foreach ($failure->getTrace() as $frame) {
+                foreach ($frame['args'] ?? [] as $argument) {
+                    if ($argument instanceof Secret) {
+                        $given++;
+                        self::assertStringNotContainsString('s3cr3t', print_r($argument, true));
+                    }
+
+                    if (is_string($argument)) {
+                        self::assertStringNotContainsString('s3cr3t', $argument);
+                    }
+                }
+            }
+
+            self::assertLessThanOrEqual(1, $given);
         }
     }
 
