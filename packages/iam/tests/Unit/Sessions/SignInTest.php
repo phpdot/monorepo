@@ -15,13 +15,16 @@ use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Database\Connection\Sqlite\SqliteConfig;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Iam\Authentication\Contract\IdentityReconstructorInterface;
+use PHPdot\Iam\Authentication\Contract\IdentityRevalidatorInterface;
 use PHPdot\Iam\Authentication\SessionAuthenticator;
+use PHPdot\Iam\Authentication\TrustingRevalidator;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
 use PHPdot\Iam\Devices\Device;
 use PHPdot\Iam\Devices\DeviceScope;
 use PHPdot\Iam\Devices\KnownDevices;
 use PHPdot\Iam\Devices\SignedInDevices;
+use PHPdot\Iam\Exception\SessionsNotChecked;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Identities\Types\UserIdentity;
 use PHPdot\Iam\Remember\DatabaseRememberTokenStore;
@@ -60,6 +63,10 @@ final class SignInTest extends TestCase
 
     private SignIn $signIn;
 
+    private IdentityReconstructorInterface $reconstructor;
+
+    private DatabaseRememberTokenStore $tokens;
+
     private SignedInDevices $devices;
 
     /**
@@ -97,7 +104,10 @@ final class SignInTest extends TestCase
                 return $type !== 'user' || in_array($id, $this->refused, true) ? null : new UserIdentity((string) $id);
             }
         };
-        $this->authenticator = new SessionAuthenticator($this->session, $reconstructor, new MemoryPendingAuthStore(), new StandingRevalidator($this->session, $this->registry, $config));
+        $this->reconstructor = $reconstructor;
+        $this->tokens = $tokens;
+        $revalidator = new StandingRevalidator($this->session, $this->registry, $config);
+        $this->authenticator = new SessionAuthenticator($this->session, $reconstructor, new MemoryPendingAuthStore(), $revalidator);
         $this->devices = new SignedInDevices($this->registry, $tokens, $store, $this->clock);
         $this->signIn = new SignIn(
             $this->session,
@@ -110,6 +120,7 @@ final class SignInTest extends TestCase
             $config,
             $tokens,
             $this->clock,
+            $revalidator,
             new ArrayContainer([TracerInterface::class => $this->tracer]),
         );
     }
@@ -274,6 +285,44 @@ final class SignInTest extends TestCase
         $this->signIn->leave();
 
         self::assertNull($this->signIn->current(), 'signing out twice is harmless');
+    }
+
+    #[Test]
+    public function noSessionIsRegisteredWhileNothingChecksThatSessionsStillStand(): void
+    {
+        $unchecked = new SignIn(
+            $this->session,
+            $this->authenticator,
+            $this->registry,
+            $this->devices,
+            $this->known,
+            $this->scope,
+            $this->reconstructor,
+            new IamConfig(),
+            $this->tokens,
+            $this->clock,
+            new TrustingRevalidator(),
+            null,
+        );
+        $before = $this->session->id();
+
+        try {
+            $unchecked->enter(new UserIdentity('ada'), 'password');
+            self::fail('a session was registered that nothing would ever check');
+        } catch (SessionsNotChecked $refused) {
+            self::assertStringContainsString(StandingRevalidator::class, $refused->getMessage());
+            self::assertStringContainsString(IdentityRevalidatorInterface::class, $refused->getMessage());
+        }
+
+        self::assertSame($before, $this->session->id(), 'nothing happened: no session renewed, none registered');
+        self::assertNull($this->authenticator->current());
+        self::assertSame([], $this->registry->devices('ada', 'user', self::BROWSER));
+        self::assertSame(self::BROWSER, $this->scope->current()?->id);
+
+        $wrapped = new StandingRevalidator($this->session, $this->registry, new IamConfig(), new TrustingRevalidator());
+        $checked = new SignIn($this->session, $this->authenticator, $this->registry, $this->devices, $this->known, $this->scope, $this->reconstructor, new IamConfig(), $this->tokens, $this->clock, $wrapped, null);
+
+        self::assertNotNull($checked->enter(new UserIdentity('ada'), 'password'), 'trusting inside the standing check is the default and is fine');
     }
 
     #[Test]

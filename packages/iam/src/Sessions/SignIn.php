@@ -18,11 +18,14 @@ use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Contracts\Session\SessionInterface;
 use PHPdot\Iam\Authentication\Contract\AuthenticatorInterface;
 use PHPdot\Iam\Authentication\Contract\IdentityReconstructorInterface;
+use PHPdot\Iam\Authentication\Contract\IdentityRevalidatorInterface;
+use PHPdot\Iam\Authentication\TrustingRevalidator;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\Device;
 use PHPdot\Iam\Devices\DeviceScope;
 use PHPdot\Iam\Devices\KnownDevices;
 use PHPdot\Iam\Devices\SignedInDevices;
+use PHPdot\Iam\Exception\SessionsNotChecked;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Remember\Contract\RememberedSignInInterface;
 use PHPdot\Iam\Remember\Contract\RememberTokenStoreInterface;
@@ -50,6 +53,7 @@ final readonly class SignIn implements RememberedSignInInterface
      * @param IamConfig $config
      * @param RememberTokenStoreInterface $tokens
      * @param ClockInterface $clock
+     * @param IdentityRevalidatorInterface $revalidator What will check the sessions registered here on every request; the trusting one is refused
      * @param ContainerInterface|null $container Asked for a tracer when one is bound
      */
     public function __construct(
@@ -63,7 +67,8 @@ final readonly class SignIn implements RememberedSignInInterface
         private IamConfig $config,
         private RememberTokenStoreInterface $tokens,
         private ClockInterface $clock,
-        private ContainerInterface|null $container = null,
+        private IdentityRevalidatorInterface $revalidator,
+        private ContainerInterface|null $container,
     ) {}
 
     public function current(): string|null
@@ -86,10 +91,16 @@ final readonly class SignIn implements RememberedSignInInterface
      * @param int|null $endsAt The absolute end of the sign-in; the configured lifetime from now when null
      * @param (Closure(): bool)|null $stillStands Asked once the session is registered: whether what proved the sign-in still stands. When it does not, everything is undone
      *
+     * @throws SessionsNotChecked When nothing would check that the session still stands
+     *
      * @return string|null The registered session's id; null when the sign-in was undone
      */
     public function enter(IdentityInterface $identity, string $via, string $label = '', int|null $endsAt = null, Closure|null $stillStands = null): string|null
     {
+        if ($this->revalidator instanceof TrustingRevalidator) {
+            throw new SessionsNotChecked();
+        }
+
         $id = (string) $identity->id();
         $type = $identity->type();
 
