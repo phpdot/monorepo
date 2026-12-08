@@ -93,6 +93,26 @@ abstract class SessionRegistryContract extends TestCase
     }
 
     #[Test]
+    public function identitiesThatDifferOnlyInLetterCaseAreDifferentPeople(): void
+    {
+        $registry = $this->registry();
+        $lower = $registry->open('ada', 'user', self::laptop(), 'token-1', 'password', 3600);
+        $upper = $registry->open('ADA', 'user', self::laptop(), 'token-2', 'password', 3600);
+
+        self::assertNull($registry->stands($lower, 'ADA', 'user'));
+        self::assertNull($registry->stands($lower, 'ada', 'USER'));
+        self::assertNull($registry->stands(strtoupper($lower), 'ada', 'user'));
+        self::assertNull($registry->find(strtoupper($lower)));
+        self::assertFalse($registry->end(strtoupper($lower), 'signed_out'));
+        self::assertCount(1, $registry->devices('ADA', 'user', self::LAPTOP));
+        self::assertSame([], $registry->endDevice('ada', 'user', strtoupper(self::LAPTOP), 'signed_out'));
+        self::assertSame([$upper], $registry->endDevice('ADA', 'user', self::LAPTOP, 'signed_out'));
+        self::assertSame([], $registry->endAll('Ada', 'user', null, 'signed_out'));
+        self::assertNotNull($registry->stands($lower, 'ada', 'user'));
+        self::assertSame([strtoupper($lower)], $registry->ended([strtoupper($lower)]));
+    }
+
+    #[Test]
     public function aSessionIsNotedAsSeenAtMostEveryFiveMinutes(): void
     {
         $registry = $this->registry();

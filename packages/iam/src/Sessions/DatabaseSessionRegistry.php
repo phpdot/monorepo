@@ -51,7 +51,7 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
 
     public function find(string $sessionId): SessionRecord|null
     {
-        $row = $this->connection->selectOne("SELECT * FROM {$this->table} WHERE id = ?", [$sessionId]);
+        $row = self::shaped($sessionId) ? $this->connection->selectOne("SELECT * FROM {$this->table} WHERE id = ?", [$sessionId]) : null;
 
         return $row === null ? null : self::record($row);
     }
@@ -59,17 +59,22 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
     public function stands(string $sessionId, string $identityId, string $identityType): bool|null
     {
         $now = $this->now();
-        $row = $this->connection->selectOne(
-            "SELECT last_seen_at FROM {$this->table} WHERE id = ? AND identity_id = ? AND identity_type = ? AND revoked_at IS NULL AND expires_at > ?",
-            [$sessionId, $identityId, $identityType, $now],
-        );
+        $record = $this->find($sessionId);
 
-        return $row === null ? null : self::number($row, 'last_seen_at') < $now - $this->config->sessionTouchSeconds;
+        if ($record === null || !$record->alive($now) || $record->identityId !== $identityId || $record->identityType !== $identityType) {
+            return null;
+        }
+
+        return $record->lastSeenAt < $now - $this->config->sessionTouchSeconds;
     }
 
     public function seen(string $sessionId, int $seconds): void
     {
         $now = $this->now();
+
+        if (!self::shaped($sessionId)) {
+            return;
+        }
 
         $this->connection->affectingStatement(
             "UPDATE {$this->table} SET last_seen_at = ?, expires_at = CASE WHEN ends_at < ? THEN ends_at ELSE ? END WHERE id = ? AND revoked_at IS NULL AND expires_at > ?",
@@ -79,7 +84,7 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
 
     public function end(string $sessionId, string $reason): bool
     {
-        return $this->connection->affectingStatement(
+        return self::shaped($sessionId) && $this->connection->affectingStatement(
             "UPDATE {$this->table} SET revoked_at = ?, revoked_reason = ? WHERE id = ? AND revoked_at IS NULL",
             [$this->now(), mb_substr($reason, 0, 64), $sessionId],
         ) === 1;
@@ -88,7 +93,10 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
     public function endDevice(string $identityId, string $identityType, string $deviceId, string $reason): array
     {
         return $this->endEach(
-            $this->connection->select("SELECT id FROM {$this->table} WHERE identity_id = ? AND identity_type = ? AND device_id = ? AND revoked_at IS NULL", [$identityId, $identityType, $deviceId])->all(),
+            self::exactly(
+                $this->connection->select("SELECT id, identity_id, identity_type, device_id FROM {$this->table} WHERE identity_id = ? AND identity_type = ? AND device_id = ? AND revoked_at IS NULL", [$identityId, $identityType, $deviceId])->all(),
+                ['identity_id' => $identityId, 'identity_type' => $identityType, 'device_id' => $deviceId],
+            ),
             $reason,
         );
     }
@@ -96,7 +104,10 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
     public function endAll(string $identityId, string $identityType, string|null $butSession, string $reason): array
     {
         return $this->endEach(
-            $this->connection->select("SELECT id FROM {$this->table} WHERE identity_id = ? AND identity_type = ? AND revoked_at IS NULL AND id <> ?", [$identityId, $identityType, $butSession ?? ''])->all(),
+            self::exactly(
+                $this->connection->select("SELECT id, identity_id, identity_type FROM {$this->table} WHERE identity_id = ? AND identity_type = ? AND revoked_at IS NULL AND id <> ?", [$identityId, $identityType, $butSession ?? ''])->all(),
+                ['identity_id' => $identityId, 'identity_type' => $identityType],
+            ),
             $reason,
         );
     }
@@ -104,11 +115,11 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
     public function devices(string $identityId, string $identityType, string $thisDevice): array
     {
         $now = $this->now();
-        $rows = $this->connection->select(
-            "SELECT device_id, device_label, agent, signed_in_with, city, country, ip, last_seen_at FROM {$this->table}
+        $rows = self::exactly($this->connection->select(
+            "SELECT identity_id, identity_type, device_id, device_label, agent, signed_in_with, city, country, ip, last_seen_at FROM {$this->table}
              WHERE identity_id = ? AND identity_type = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC, id",
             [$identityId, $identityType, $now],
-        )->all();
+        )->all(), ['identity_id' => $identityId, 'identity_type' => $identityType]);
         $entries = [];
 
         foreach ($rows as $row) {
@@ -139,18 +150,47 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
 
     public function ended(array $sessionIds): array
     {
-        if ($sessionIds === []) {
-            return [];
+        $asked = array_values(array_filter($sessionIds, self::shaped(...)));
+
+        if ($asked === []) {
+            return $sessionIds;
         }
 
         $standing = [];
-        $marks = implode(', ', array_fill(0, count($sessionIds), '?'));
+        $marks = implode(', ', array_fill(0, count($asked), '?'));
 
-        foreach ($this->connection->select("SELECT id FROM {$this->table} WHERE id IN ({$marks}) AND revoked_at IS NULL AND expires_at > ?", [...$sessionIds, $this->now()])->all() as $row) {
+        foreach ($this->connection->select("SELECT id FROM {$this->table} WHERE id IN ({$marks}) AND revoked_at IS NULL AND expires_at > ?", [...$asked, $this->now()])->all() as $row) {
             $standing[self::text($row, 'id')] = true;
         }
 
         return array_values(array_filter($sessionIds, static fn(string $id): bool => !isset($standing[$id])));
+    }
+
+    /**
+     * A database may compare text without regard to letter case; the registry never does. The
+     * rows whose columns are exactly the values asked for.
+     *
+     * @param array<array-key, array<array-key, mixed>> $rows
+     * @param array<string, string> $columns
+     *
+     * @return list<array<array-key, mixed>>
+     */
+    private static function exactly(array $rows, array $columns): array
+    {
+        return array_values(array_filter($rows, static function (array $row) use ($columns): bool {
+            foreach ($columns as $column => $value) {
+                if (self::text($row, $column) !== $value) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
+    }
+
+    private static function shaped(string $sessionId): bool
+    {
+        return preg_match('/^[0-9a-f]{32}$/D', $sessionId) === 1;
     }
 
     /**
