@@ -18,9 +18,11 @@ final readonly class ScanResult
      *
      * @param list<ScannedClass> $classes All scanned classes
      * @param array<string, PackageMeta> $packages Package name => metadata
+     * @param array<string, string> $diFiles Package name => absolute path of its di.php, sorted by package name
      */
     public function __construct(
         public array $classes,
         public array $packages,
+        public array $diFiles = [],
     ) {}
 }

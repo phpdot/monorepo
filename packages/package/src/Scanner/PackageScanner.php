@@ -29,6 +29,11 @@ final class PackageScanner
     private const string CONTAINER_PACKAGE = 'phpdot/container';
 
     /**
+     * The definitions file a package may ship at its root.
+     */
+    private const string DI_FILE = 'di.php';
+
+    /**
      * Scan all installed packages for discoverable classes.
      *
      * @param list<string> $exclude Package names to skip
@@ -64,6 +69,7 @@ final class PackageScanner
 
         $results = [];
         $packagesMeta = [];
+        $diFiles = [];
 
         foreach ($packages as $meta) {
             $name = $meta['name'] ?? null;
@@ -86,16 +92,17 @@ final class PackageScanner
                 continue;
             }
 
-            $packagesMeta[$name] = $this->extractMeta($name, $meta);
-
             $installPath = $meta['install-path'] ?? null;
-            if (!is_string($installPath)) {
+            $absolutePath = is_string($installPath) ? realpath($vendorPath . '/composer/' . $installPath) : false;
+
+            $packagesMeta[$name] = $this->extractMeta($name, $meta, $absolutePath === false ? '' : $absolutePath);
+
+            if ($absolutePath === false) {
                 continue;
             }
 
-            $absolutePath = realpath($vendorPath . '/composer/' . $installPath);
-            if ($absolutePath === false) {
-                continue;
+            if (is_file($absolutePath . '/' . self::DI_FILE)) {
+                $diFiles[$name] = $absolutePath . '/' . self::DI_FILE;
             }
 
             $autoload = $meta['autoload'] ?? [];
@@ -124,7 +131,9 @@ final class PackageScanner
             }
         }
 
-        return new ScanResult($results, $packagesMeta);
+        ksort($diFiles);
+
+        return new ScanResult($results, $packagesMeta, $diFiles);
     }
 
     /**
@@ -395,7 +404,7 @@ final class PackageScanner
      *
      * @return PackageMeta
      */
-    private function extractMeta(string $name, array $meta): PackageMeta
+    private function extractMeta(string $name, array $meta, string $path): PackageMeta
     {
         $description = is_string($meta['description'] ?? null) ? $meta['description'] : '';
 
@@ -420,6 +429,7 @@ final class PackageScanner
             description: $description,
             url: $url,
             author: $author,
+            path: $path,
         );
     }
 

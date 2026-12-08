@@ -15,6 +15,7 @@ Scans vendor packages for container attributes (`#[Singleton]`, `#[Scoped]`, `#[
   - [Generated Config Files](#generated-config-files)
   - [Generated Definitions](#generated-definitions)
   - [Generated Manifest](#generated-manifest)
+  - [Package Definitions: di.php](#package-definitions-diphp)
   - [Overriding Defaults](#overriding-defaults)
   - [CLI Inspector](#cli-inspector)
   - [PackageManager](#packagemanager)
@@ -296,6 +297,54 @@ return [
 
 ---
 
+### Package Definitions: di.php
+
+Attributes describe one class each. What they cannot express — a service built by a closure, from
+a config value, or bound under a name — a package ships as a `di.php` at its root, returning an
+array of container definitions:
+
+```php
+// vendor/acme/cache/di.php
+use function PHPdot\Container\singleton;
+
+return [
+    'cache.pool' => singleton(static fn(ContainerInterface $c): Pool => new Pool(
+        $c->get(Connector::class),
+        $c->get(CacheConfig::class)->pool,
+    )),
+];
+```
+
+It is the same format an application's own definition files use. The file is found when the
+manifest is rebuilt, never searched for at boot, and `PackageManager::load()` adds definitions
+in this order — **a later one wins**:
+
+1. the definitions generated from attributes, for every package;
+2. each package's `di.php`, in package-name order;
+3. whatever the application adds to the builder after `load()`.
+
+So a package's `di.php` may rebind one of its own attributed classes, and an application
+overrides any package by binding the same id.
+
+| Condition | What happens |
+|---|---|
+| no `di.php` | the package contributes its attribute definitions only |
+| it does not return an array keyed by id | `RuntimeException` at rebuild, naming the package and the path |
+| it throws when required | `RuntimeException` at rebuild, naming the package, with the cause as `previous` |
+| two packages bind the same id | the later package name wins |
+| the application binds the same id | the application wins |
+| the package does not list `phpdot/container` in `require` or `require-dev` | never loaded |
+| a definition names a class that does not exist | fails when that id is first resolved |
+| the file is gone since the rebuild | `RuntimeException` at `load()`: rebuild the manifest |
+
+A package that ships a `di.php` keeps `phpdot/container` in `require-dev` and `suggest`, never
+in `require`: without a container the file is never read.
+
+The manifest records each file relative to the vendor directory, with the ids it binds;
+`package:list` shows how many in its `di` column and `package:show <name>` lists them.
+
+---
+
 ### Overriding Defaults
 
 Defaults from `definitions.php` can be overridden in your application bootstrap using the `phpdot/container` builder API. No scaffolded file is needed.
@@ -548,6 +597,7 @@ scanDirectory(string $directory, string $namespace, string $package): list<Scann
 ```
 list<ScannedClass> $classes
 array<string, PackageMeta> $packages
+array<string, string> $diFiles      package name => absolute path of its di.php, sorted by name
 ```
 
 ### ScannedClass
@@ -571,6 +621,7 @@ string $name
 string $description
 string $url
 string $author
+string $path                        absolute package root; '' when unresolved
 ```
 
 ### Manifest
@@ -594,6 +645,7 @@ string $author
 array<string, string> $services
 array<string, string> $configs
 array<string, string> $bindings
+?list<string> $definitions          ids bound by the package's di.php; null when it ships none
 ```
 
 ### RebuildResult

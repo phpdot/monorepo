@@ -23,6 +23,7 @@ use PHPdot\Package\Scanner\PackageScanner;
 use PHPdot\Package\Scanner\ScannedClass;
 use ReflectionClass;
 use RuntimeException;
+use Throwable;
 
 final class PackageManager
 {
@@ -177,9 +178,14 @@ final class PackageManager
     }
 
     /**
-     * Load cached package definitions into the builder.
+     * Load cached package definitions into the builder: the definitions generated from
+     * attributes, then each package's di.php in package-name order. A later definition wins, so
+     * a package's di.php overrides its attributes, and what the application adds after this call
+     * overrides both.
      *
      * @param ContainerBuilder $builder The container builder
+     *
+     * @throws RuntimeException When a di.php named by the manifest is gone or returns no array
      *
      * @return ContainerBuilder The same builder with definitions added
      */
@@ -196,6 +202,16 @@ final class PackageManager
          */
         $definitions = require $path;
         $builder->addDefinitions($definitions);
+
+        foreach ($this->manifestDiFiles() as $package => $relative) {
+            $file = $this->vendorPath . '/' . $relative;
+
+            if (!is_file($file)) {
+                throw new RuntimeException("Package '{$package}' shipped a di.php at '{$file}' when the manifest was built and it is gone. Rebuild the manifest.");
+            }
+
+            $builder->addDefinitions(self::definitionsOf($package, $file));
+        }
 
         return $builder;
     }
@@ -229,11 +245,21 @@ final class PackageManager
         $defContent = $defGenerator->generate($classes, $packages);
         $this->writePhpdotFile(self::DEFINITIONS_FILE, $defContent);
 
+        $di = [];
+
+        foreach ($scanResult->diFiles as $package => $file) {
+            $di[$package] = [
+                'path' => $this->relativeToVendor($file),
+                'ids' => array_keys(self::definitionsOf($package, $file)),
+            ];
+        }
+
         $manifestGenerator = new ManifestGenerator();
         $manifestContent = $manifestGenerator->generate(
             $classes,
             $packages,
             $ownedConfigs,
+            $di,
         );
         $this->writePhpdotFile(self::MANIFEST_FILE, $manifestContent);
 
@@ -420,7 +446,8 @@ final class PackageManager
          *         author: string,
          *         services: array<string, string>,
          *         bindings: array<string, string>,
-         *         configs: array<string, string>
+         *         configs: array<string, string>,
+         *         di?: array{path: string, ids: list<string>}|null
          *     }>
          *} $data
          */
@@ -437,6 +464,7 @@ final class PackageManager
                 services: $info['services'],
                 configs: $info['configs'],
                 bindings: $info['bindings'],
+                definitions: isset($info['di']) ? $info['di']['ids'] : null,
             );
         }
 
@@ -504,6 +532,94 @@ final class PackageManager
     private function phpdotDir(): string
     {
         return $this->vendorPath . '/' . self::PHPDOT_DIR;
+    }
+
+    /**
+     * What a package's di.php returns.
+     *
+     * @param string $package
+     * @param string $file
+     *
+     * @throws RuntimeException When the file throws or returns anything but an array keyed by id
+     *
+     * @return array<string, mixed>
+     */
+    private static function definitionsOf(string $package, string $file): array
+    {
+        try {
+            $definitions = (static fn(): mixed => require $file)();
+        } catch (Throwable $failure) {
+            throw new RuntimeException("Package '{$package}': '{$file}' failed: {$failure->getMessage()}", 0, $failure);
+        }
+
+        if (!is_array($definitions)) {
+            throw new RuntimeException("Package '{$package}': '{$file}' must return an array of container definitions, " . get_debug_type($definitions) . ' returned.');
+        }
+
+        $byId = [];
+
+        foreach ($definitions as $id => $definition) {
+            if (!is_string($id)) {
+                throw new RuntimeException("Package '{$package}': '{$file}' must key every definition by its id; {$id} is not one.");
+            }
+
+            $byId[$id] = $definition;
+        }
+
+        return $byId;
+    }
+
+    /**
+     * The di.php files the manifest names, by package, in package-name order, each relative to
+     * the vendor directory.
+     *
+     * @return array<string, string>
+     */
+    private function manifestDiFiles(): array
+    {
+        $path = $this->manifestPath();
+
+        if (!is_file($path)) {
+            return [];
+        }
+
+        $data = require $path;
+        $packages = is_array($data) && is_array($data['packages'] ?? null) ? $data['packages'] : [];
+        $files = [];
+
+        foreach ($packages as $name => $info) {
+            $relative = is_array($info) && is_array($info['di'] ?? null) ? ($info['di']['path'] ?? null) : null;
+
+            if (is_string($name) && is_string($relative)) {
+                $files[$name] = $relative;
+            }
+        }
+
+        ksort($files);
+
+        return $files;
+    }
+
+    /**
+     * A path as seen from the vendor directory, so the manifest still holds when the
+     * application is built in one place and run in another.
+     *
+     * @param string $file An absolute path
+     *
+     * @return string
+     */
+    private function relativeToVendor(string $file): string
+    {
+        $vendor = realpath($this->vendorPath);
+        $from = explode('/', trim($vendor === false ? $this->vendorPath : $vendor, '/'));
+        $to = explode('/', trim($file, '/'));
+
+        while ($from !== [] && $to !== [] && $from[0] === $to[0]) {
+            array_shift($from);
+            array_shift($to);
+        }
+
+        return str_repeat('../', count($from)) . implode('/', $to);
     }
 
     /**

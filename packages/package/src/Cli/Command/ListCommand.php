@@ -60,7 +60,7 @@ final class ListCommand extends Command
         $output->writeln('');
 
         $table = new Table($output);
-        $table->setHeaders(['Package', 'Services', 'Configs', 'Bindings']);
+        $table->setHeaders(['Package', 'Services', 'Configs', 'Bindings', 'di']);
 
         foreach ($manifest->packages as $info) {
             $table->addRow([
@@ -68,6 +68,7 @@ final class ListCommand extends Command
                 (string) count($info->services),
                 (string) count($info->configs),
                 (string) count($info->bindings),
+                $info->definitions === null ? '-' : (string) count($info->definitions),
             ]);
         }
 

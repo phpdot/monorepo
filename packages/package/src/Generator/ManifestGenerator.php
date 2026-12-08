@@ -22,6 +22,7 @@ final class ManifestGenerator
      * @param list<ScannedClass> $classes
      * @param array<string, PackageMeta> $packages
      * @param list<string> $ownedConfigs Owned config file names, relative to the config directory
+     * @param array<string, array{path: string, ids: list<string>}> $di Package name => its di.php, relative to the vendor directory, and the ids it binds
      *
      * @return string
      */
@@ -29,8 +30,13 @@ final class ManifestGenerator
         array $classes,
         array $packages = [],
         array $ownedConfigs = [],
+        array $di = [],
     ): string {
         $grouped = $this->groupByPackage($classes);
+
+        foreach (array_keys($di) as $packageName) {
+            $grouped[$packageName] ??= [];
+        }
         $timestamp = date('c');
 
         $lines = [];
@@ -44,7 +50,7 @@ final class ManifestGenerator
 
         foreach ($grouped as $packageName => $group) {
             $meta = $packages[$packageName] ?? null;
-            $lines[] = $this->generatePackageBlock($packageName, $group, $meta);
+            $lines[] = $this->generatePackageBlock($packageName, $group, $meta, $di[$packageName] ?? null);
         }
 
         $lines[] = "\n    ],\n";
@@ -112,10 +118,11 @@ final class ManifestGenerator
      * @param list<ScannedClass> $group
      * @param string $packageName
      * @param ?PackageMeta $meta
+     * @param array{path: string, ids: list<string>}|null $di The package's di.php, when it ships one
      *
      * @return string
      */
-    private function generatePackageBlock(string $packageName, array $group, null|PackageMeta $meta): string
+    private function generatePackageBlock(string $packageName, array $group, null|PackageMeta $meta, null|array $di = null): string
     {
         $lines = "\n        '{$packageName}' => [\n";
 
@@ -164,6 +171,21 @@ final class ManifestGenerator
             $lines .= "                '{$escapedIface}' => '{$escapedImpl}',\n";
         }
         $lines .= "            ],\n";
+
+        if ($di === null) {
+            $lines .= "            'di' => null,\n";
+        } else {
+            $lines .= "            'di' => [\n";
+            $lines .= "                'path' => " . var_export($di['path'], true) . ",\n";
+            $lines .= "                'ids' => [\n";
+
+            foreach ($di['ids'] as $id) {
+                $lines .= '                    ' . var_export($id, true) . ",\n";
+            }
+
+            $lines .= "                ],\n";
+            $lines .= "            ],\n";
+        }
 
         $lines .= "        ],\n";
 

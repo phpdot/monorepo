@@ -20,11 +20,13 @@ final readonly class PackageMeta
      * @param string $description Package description
      * @param string $url Package source URL
      * @param string $author Author formatted as "Name <email>"
+     * @param string $path Absolute path of the package root; empty when it could not be resolved
      */
     public function __construct(
         public string $name,
         public string $description = '',
         public string $url = '',
         public string $author = '',
+        public string $path = '',
     ) {}
 }
