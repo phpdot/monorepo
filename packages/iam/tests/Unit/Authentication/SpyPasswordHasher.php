@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Tests\Unit\Authentication;
 
-use PHPdot\Iam\Authentication\Contract\PasswordHasherInterface;
+use PHPdot\Contracts\Security\PasswordHasherInterface;
 
 /**
  * PasswordHasherInterface double that counts hash() calls (so the password stage's

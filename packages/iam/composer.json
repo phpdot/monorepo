@@ -39,6 +39,7 @@
     "suggest": {
         "phpdot/container": "Autowires the container-attribute services and #[Config] DTOs declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
         "phpdot/http": "PSR-7/17 message plumbing for hosts wiring the authorization edge as middleware.",
+        "phpdot/password": "The password hasher the password stage asks for (PasswordHasherInterface of phpdot/contracts); any implementation of the contract works.",
         "phpdot/session": "Session-backed authenticator and pending-auth store (SessionAuthenticator, SessionPendingAuthStore) over any SessionInterface implementation."
     },
     "autoload": {

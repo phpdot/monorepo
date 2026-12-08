@@ -104,6 +104,24 @@ final class PasswordHasherTest extends TestCase
     }
 
     #[Test]
+    public function aHashFromAnOlderAlgorithmVerifiesAndAsksToBeMadeAgain(): void
+    {
+        $legacy = password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]);
+
+        foreach ([self::hasher(), self::hasher('a-pepper')] as $hasher) {
+            self::assertTrue($hasher->verify('secret', $legacy));
+            self::assertFalse($hasher->verify('another secret', $legacy));
+            self::assertTrue($hasher->needsRehash($legacy));
+        }
+    }
+
+    #[Test]
+    public function withoutAPepperTheCostIsWrittenInTheHash(): void
+    {
+        self::assertStringContainsString('m=65536,t=4,p=1', new PasswordHasher(new PasswordConfig())->hash('secret'));
+    }
+
+    #[Test]
     public function aPepperRotatedOutEntirelyNoLongerVerifies(): void
     {
         $alone = new PasswordHasher(new PasswordConfig(pepper: 'the-second-pepper', pepperId: 2));

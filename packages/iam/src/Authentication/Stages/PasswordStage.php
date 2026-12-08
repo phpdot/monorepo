@@ -19,11 +19,11 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authentication\Stages;
 
+use PHPdot\Contracts\Security\PasswordHasherInterface;
 use PHPdot\Iam\Authentication\AuthenticationResult;
 use PHPdot\Iam\Authentication\Contract\AuthenticationStageInterface;
 use PHPdot\Iam\Authentication\Contract\CredentialsInterface;
 use PHPdot\Iam\Authentication\Contract\CredentialsProviderInterface;
-use PHPdot\Iam\Authentication\Contract\PasswordHasherInterface;
 use PHPdot\Iam\Authentication\PasswordCredentials;
 
 final readonly class PasswordStage implements AuthenticationStageInterface
