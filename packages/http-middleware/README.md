@@ -9,6 +9,7 @@ PSR-15 pipeline.
 | `LazyMiddleware` | Holds a middleware's class name and resolves it from a PSR-11 container inside each request, so a request-scoped middleware is never shared through a pipeline built once per worker. |
 | `StaticFiles` | Serves mapped folders and single files from disk with per-folder headers, ETag/304, `nosniff`, and a plain 404 for anything else under them. |
 | `CsrfMiddleware` | Refuses every request that is not `GET`, `HEAD` or `OPTIONS` unless it carries the CSRF token of its session; throws `CsrfTokenMismatch` (403) for the error handler to render. |
+| `Security\SecurityHeaders` | Adds the security headers (CSP, HSTS, frame, sniffing, referrer, opener, resource and permissions policies, `no-store`) to every response, secure by default and never overwriting a header already set. |
 | `JsonBodyMiddleware` | Decodes `application/json` request bodies into the request's parsed body; rejects malformed JSON with 400. |
 | `AjaxMiddleware` | Restricts a route to script-issued requests; a browser navigating to it gets a 404. A convenience, not a security control — the signals are client-supplied. |
 
@@ -144,6 +145,46 @@ It builds no response. A refused request throws `Exception\CsrfTokenMismatch`, w
 `getStatusCode()` and `csrf_token_mismatch` from `getErrorCode()`; place the middleware behind the error
 handler, and behind the session middleware and the body parser. A request refused for carrying no token
 mints none, so it leaves no session behind.
+
+### SecurityHeaders
+
+Every header is on by default; each has a named method to change it, or switch it off with `false`:
+
+```php
+use PHPdot\HttpMiddleware\Security\Csp;
+use PHPdot\HttpMiddleware\Security\Headers;
+use PHPdot\HttpMiddleware\Security\Hsts;
+use PHPdot\HttpMiddleware\Security\SecurityHeaders;
+
+new SecurityHeaders(fn (Headers $h) => $h
+    ->csp(fn (Csp $csp) => $csp
+        ->images('blob:', 'https:')
+        ->connect(Csp::SAME_HOST_WSS)
+        ->forms('https://accounts.example')
+        ->nonce())
+    ->hsts(fn (Hsts $hsts) => $hsts->includeSubDomains()),
+    $container,
+);
+```
+
+| Header | Default | Method |
+|---|---|---|
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` | `csp()` |
+| `Strict-Transport-Security` | `max-age=31536000` | `hsts()` |
+| `X-Frame-Options` | `DENY` | `frameOptions()` |
+| `X-Content-Type-Options` | `nosniff` | `contentTypeOptions()` |
+| `Referrer-Policy` | `same-origin` | `referrerPolicy()` |
+| `Cross-Origin-Opener-Policy` | `same-origin` | `openerPolicy()` |
+| `Cross-Origin-Resource-Policy` | `same-origin` | `resourcePolicy()` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | `permissionsPolicy()` |
+| `Cache-Control` | `no-store` on pages, JSON and redirects that set none | `noStore()` |
+
+A header the response already carries is never overwritten, so a response that needs another value sets its
+own. `Csp` methods widen one directive each (`scripts`, `styles`, `images`, `fonts`, `connect`, `media`,
+`frames`, `workers`, `forms`); a source holding a space, `;` or `,` is refused. `nonce()` adds the request's
+`Security\CspNonce` to `script-src`: the middleware resolves it from the container on each request, so it needs
+the container as its second argument, and a template reads the same instance for its script tags.
+`Csp::SAME_HOST_WSS` becomes `wss://` plus the host the request was made to.
 
 ## Testing
 
