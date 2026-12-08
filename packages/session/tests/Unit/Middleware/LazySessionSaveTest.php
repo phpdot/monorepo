@@ -151,18 +151,51 @@ final class LazySessionSaveTest extends TestCase
     }
 
     #[Test]
-    public function signingOutDestroysTheStoredSessionAndStartsNoNewOne(): void
+    public function signingOutDestroysTheStoredSessionAndClearsTheCookie(): void
     {
-        $known = $this->manager->start(null);
-        $known->set('user_id', 42);
-        $this->manager->save($known);
+        $known = $this->known();
 
         $response = $this->ask(new TouchingRequestHandler(200, static function (Session $session): void {
             $session->invalidate();
         }), $known->id());
 
+        self::assertSame(['sid=; Max-Age=0; Path=/'], $response->getHeader('Set-Cookie'));
+        self::assertSame(0, $this->stored());
+    }
+
+    #[Test]
+    public function signingOutWithAMessageKeepsTheNewSessionAndSendsItsCookie(): void
+    {
+        $known = $this->known();
+
+        $response = $this->ask(new TouchingRequestHandler(302, static function (Session $session): void {
+            $session->invalidate();
+            $session->flash('notice', 'signed out');
+        }), $known->id());
+
+        self::assertNotSame($known->id(), $this->cookie($response));
+        self::assertTrue($this->handler->exists($this->cookie($response)));
+        self::assertFalse($this->handler->exists($known->id()));
+        self::assertSame(1, $this->stored());
+    }
+
+    #[Test]
+    public function aDestroyedSessionWithNoCookieToClearSendsNothing(): void
+    {
+        $response = $this->ask(new TouchingRequestHandler(200, static function (Session $session): void {
+            $session->invalidate();
+        }));
+
         self::assertFalse($response->hasHeader('Set-Cookie'));
         self::assertSame(0, $this->stored());
+    }
+
+    #[Test]
+    public function aCookieNamingNothingIsLeftAloneWhenNothingWasDestroyed(): void
+    {
+        $response = $this->ask(new TouchingRequestHandler(), str_repeat('b', 64));
+
+        self::assertFalse($response->hasHeader('Set-Cookie'));
     }
 
     #[Test]
@@ -187,6 +220,15 @@ final class LazySessionSaveTest extends TestCase
         $session->token();
 
         self::assertFalse($session->isEmpty());
+    }
+
+    private function known(): Session
+    {
+        $known = $this->manager->start(null);
+        $known->set('user_id', 42);
+        $this->manager->save($known);
+
+        return $known;
     }
 
     private function ask(TouchingRequestHandler $handler, string|null $cookie = null): ResponseInterface

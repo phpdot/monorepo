@@ -14,6 +14,8 @@ declare(strict_types=1);
  * A session born on this request (no cookie came in, or its id is not the
  * cookie's) that holds no data, no flash and no token is neither saved nor
  * sent: a visitor who never needs a session leaves nothing in the store.
+ * When that empty session replaces one destroyed on this request, as after
+ * a sign-out, the client's cookie is expired, since it names nothing now.
  *
  * Session state commits only when the handler produces a response. When it
  * throws, no Set-Cookie header can reach the client, so destroying the old id
@@ -72,12 +74,16 @@ final class SessionMiddleware implements MiddlewareInterface
 
         $response = $handler->handle($request);
 
-        if ($session->isDestroyed() && $previousId !== null) {
+        $cleared = $session->isDestroyed() && $previousId !== null;
+
+        if ($cleared) {
             $this->manager->destroy($previousId);
         }
 
         if ($session->id() !== $previousId && $session->isEmpty()) {
-            return $response;
+            return $cleared
+                ? $response->withAddedHeader('Set-Cookie', $this->manager->expireCookieHeader())
+                : $response;
         }
 
         $this->manager->save($session);
