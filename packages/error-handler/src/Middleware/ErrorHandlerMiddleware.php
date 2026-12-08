@@ -52,6 +52,10 @@ final class ErrorHandlerMiddleware implements MiddlewareInterface
             $response = $this->responseFactory->createResponse($statusCode);
             $stream = $this->streamFactory->createStream($body);
 
+            foreach ($this->handler->getHeaders($e) as $name => $value) {
+                $response = $response->withHeader($name, $value);
+            }
+
             return $response
                 ->withHeader('Content-Type', $contentType . '; charset=UTF-8')
                 ->withBody($stream);

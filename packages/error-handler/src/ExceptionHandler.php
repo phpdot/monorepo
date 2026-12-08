@@ -97,6 +97,49 @@ final class ExceptionHandler
     }
 
     /**
+     * The headers the exception asks to be sent with its answer, from a getHeaders() method
+     * when it has one — Retry-After on a refused request, WWW-Authenticate on a 401. A name
+     * or value that is not a well-formed header is dropped, and so is any header that
+     * describes the body, which is the handler's own.
+     *
+     * @return array<string, string>
+     */
+    public function getHeaders(\Throwable $exception): array
+    {
+        if (!method_exists($exception, 'getHeaders')) {
+            return [];
+        }
+
+        try {
+            $asked = $exception->getHeaders();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $headers = [];
+
+        foreach (is_array($asked) ? $asked : [] as $name => $value) {
+            if (!is_string($name) || (!is_string($value) && !is_int($value))) {
+                continue;
+            }
+
+            $value = (string) $value;
+
+            if (
+                preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/D', $name) !== 1
+                || preg_match('/^[\x20-\x7E]*$/D', $value) !== 1
+                || in_array(strtolower($name), ['content-type', 'content-length', 'transfer-encoding'], true)
+            ) {
+                continue;
+            }
+
+            $headers[$name] = $value;
+        }
+
+        return $headers;
+    }
+
+    /**
      * Get the HTTP status code for an exception.
      *
      * @param \Throwable $exception

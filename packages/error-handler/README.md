@@ -93,6 +93,10 @@ machine-readable `code` and a `description`:
 that follows from the status (`forbidden`, `not_found`, `server_error`, …). The status comes from
 `getStatusCode()` the same way. In production `detail` and `description` never carry the exception's message.
 
+An exception with a `getHeaders()` method has those headers sent with its answer — `Retry-After` on a
+refused request, `WWW-Authenticate` on a 401. A malformed name or value is dropped, and so are
+`Content-Type`, `Content-Length` and `Transfer-Encoding`, which describe the body the handler renders.
+
 ### The exception handler directly
 
 `ExceptionHandler` is the core. Call `handle()` to turn a throwable into a rendered string,
