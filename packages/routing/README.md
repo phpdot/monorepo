@@ -83,6 +83,23 @@ a path. The host is configuration only: it is never read from a request, whose `
 whoever sent it — a password-reset link built from it would point wherever an attacker liked.
 `getUrlGenerator()->path()` returns the path alone.
 
+### CurrentRoute
+
+`PHPdot\Routing\CurrentRoute` tells any service which route the request is on, without the request in hand:
+
+```php
+$current->name();                 // 'mail.open', or null when nothing matched
+$current->params();               // ['id' => 5]
+$current->url();                  // https://example.com/mail/5?tab=all — this page, to link back to
+$current->is('mail');             // true on 'mail', 'mail:inbox', 'mail.open'
+$current->is(['mail', 'calendar']);
+```
+
+The router fills it when a route matches, if its container holds one; with phpdot/container it is one
+instance per request, shared with child coroutines. On a 404 or 405 it stays empty: `name()` is null and
+`is()` is false, so an error page renders without special cases. `url()` is the address asked for, moved
+onto the configured host — the request's own `Host` never reaches it.
+
 ## Architecture
 
 Registered routes are compiled by `RouteCompiler` into segment sequences and inserted into a trie. On

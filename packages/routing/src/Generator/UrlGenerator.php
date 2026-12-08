@@ -54,7 +54,7 @@ final class UrlGenerator
     public function generate(string $name, array $parameters = [], array $query = []): string
     {
         $route = $this->named($name);
-        $url = $this->originOf($route) . $this->pathOf($route, $name, $parameters);
+        $url = $this->origin($route) . $this->pathOf($route, $name, $parameters);
 
         return $query === [] ? $url : $url . '?' . http_build_query($query);
     }
@@ -91,11 +91,12 @@ final class UrlGenerator
     }
 
     /**
-     * The origin a route is linked on: its first host over https, else the default base URL.
+     * The origin a route is linked on: its first host over https, else the default base URL;
+     * '' when neither is known.
      *
      * @throws RoutingException If the route's host is not a bare host
      */
-    private function originOf(Route $route): string
+    public function origin(Route $route): string
     {
         $host = $route->getHosts()[0] ?? null;
 

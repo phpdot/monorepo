@@ -36,6 +36,7 @@ use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
+use Psr\Http\Message\UriInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
@@ -393,6 +394,8 @@ class Router implements RequestHandlerInterface
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $asked = $request->getUri();
+
         if ($this->basePath !== '') {
             $stripped = $this->stripBasePath($request);
 
@@ -420,6 +423,8 @@ class Router implements RequestHandlerInterface
             }
             $routedRequest = $routedRequest->withAttribute(self::ROUTE_ATTRIBUTE, $route);
             $routedRequest = $routedRequest->withAttribute(self::ROUTE_PARAMS_ATTRIBUTE, $params);
+
+            $this->remember($route, $params, $asked);
 
             $middlewares = array_merge($this->globalMiddlewares, $route->getMiddlewares());
 
@@ -486,6 +491,40 @@ class Router implements RequestHandlerInterface
     public function getPatterns(): PatternRegistry
     {
         return $this->patterns;
+    }
+
+    /**
+     * Tell the request's CurrentRoute which route matched, when the container holds one.
+     * The address it is given is the one asked for, base path included, moved onto the
+     * origin the route is linked on: the request's own host is dropped, so a page never
+     * links back to itself through a Host header its sender chose.
+     *
+     * @param array<string, mixed> $params Parameters extracted from the path
+     */
+    private function remember(Route $route, array $params, UriInterface $asked): void
+    {
+        if (!$this->container->has(CurrentRoute::class)) {
+            return;
+        }
+
+        $current = $this->container->get(CurrentRoute::class);
+
+        if (!$current instanceof CurrentRoute) {
+            return;
+        }
+
+        $origin = parse_url($this->getUrlGenerator()->origin($route));
+        $origin = is_array($origin) ? $origin : [];
+
+        $current->set(
+            new MatchedRoute($route, $params),
+            $asked
+                ->withFragment('')
+                ->withUserInfo('')
+                ->withPort($origin['port'] ?? null)
+                ->withHost($origin['host'] ?? '')
+                ->withScheme($origin['scheme'] ?? ''),
+        );
     }
 
     /**
