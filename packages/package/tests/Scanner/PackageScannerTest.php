@@ -47,6 +47,15 @@ final class PackageScannerTest extends TestCase
     }
 
     #[Test]
+    public function aClassThatBridgesToAPackageThatIsNotInstalledIsLeftOutAndTheRestIsScanned(): void
+    {
+        $results = $this->scanner->scanDirectory($this->fixturesDir, 'PHPdot\\Package\\Tests\\Fixtures\\', 'test/pkg');
+
+        self::assertNull($this->findByClass($results, 'PHPdot\\Package\\Tests\\Fixtures\\BridgeToAnAbsentPackage'), 'its interface cannot be loaded, so it cannot be wired');
+        self::assertNotNull($this->findByClass($results, SimpleService::class), 'and it stops nothing else');
+    }
+
+    #[Test]
     public function it_scans_scoped(): void
     {
         $results = $this->scanner->scanDirectory($this->fixturesDir, 'PHPdot\\Package\\Tests\\Fixtures\\', 'test/pkg');

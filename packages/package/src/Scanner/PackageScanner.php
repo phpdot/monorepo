@@ -23,6 +23,7 @@ use ReflectionClass;
 use ReflectionIntersectionType;
 use ReflectionNamedType;
 use ReflectionType;
+use Throwable;
 
 final class PackageScanner
 {
@@ -137,7 +138,8 @@ final class PackageScanner
     }
 
     /**
-     * Scan one package's source directory for classes.
+     * Scan one package's source directory for classes. A class that cannot be loaded, such as
+     * a bridge to an optional package that is not installed, is left out.
      *
      * @param string $directory
      * @param string $package
@@ -157,7 +159,11 @@ final class PackageScanner
                 continue;
             }
 
-            if (!class_exists($class)) {
+            try {
+                if (!class_exists($class)) {
+                    continue;
+                }
+            } catch (Throwable) {
                 continue;
             }
 
