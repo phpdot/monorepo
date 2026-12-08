@@ -7,6 +7,7 @@ PSR-15 pipeline.
 |---|---|
 | `Pipeline` | The PSR-15 dispatcher: runs a middleware list (outermost first) around a final handler. Itself a `RequestHandlerInterface`, so pipelines nest and any transport serves one directly. Stateless per call — one shared instance is coroutine-safe under Swoole. |
 | `LazyMiddleware` | Holds a middleware's class name and resolves it from a PSR-11 container inside each request, so a request-scoped middleware is never shared through a pipeline built once per worker. |
+| `TraceparentMiddleware` | Owns the W3C trace context: continues the trace the caller sent in `traceparent`/`tracestate`, or starts one, runs the rest of the pipeline inside its root span, and names that span in the response's `traceparent`. |
 | `StaticFiles` | Serves mapped folders and single files from disk with per-folder headers, ETag/304, `nosniff`, and a plain 404 for anything else under them. |
 | `CsrfMiddleware` | Refuses every request that is not `GET`, `HEAD` or `OPTIONS` unless it carries the CSRF token of its session; throws `CsrfTokenMismatch` (403) for the error handler to render. |
 | `Security\SecurityHeaders` | Adds the security headers (CSP, HSTS, frame, sniffing, referrer, opener, resource and permissions policies, `no-store`) to every response, secure by default and never overwriting a header already set. |
@@ -27,6 +28,7 @@ PSR-15 pipeline.
 |---|---|
 | PHP | `>= 8.5` |
 | `phpdot/contracts` | `^0.7` |
+| `phpdot/logs` | `^0.7` |
 | `psr/container` | `^2.0` |
 | `psr/http-factory` | `^1.0` |
 | `psr/http-message` | `^2.0` |
@@ -185,6 +187,20 @@ own. `Csp` methods widen one directive each (`scripts`, `styles`, `images`, `fon
 `Security\CspNonce` to `script-src`: the middleware resolves it from the container on each request, so it needs
 the container as its second argument, and a template reads the same instance for its script tags.
 `Csp::SAME_HOST_WSS` becomes `wss://` plus the host the request was made to.
+
+### TraceparentMiddleware
+
+First in the pipeline, so every other middleware and the error handler run inside the trace:
+
+```php
+use PHPdot\HttpMiddleware\TraceparentMiddleware;
+
+new TraceparentMiddleware($traceKernel, $tracer);   // PHPdot\Logs\TraceKernel, TracerInterface
+```
+
+The root span is named `METHOD /path`. A `traceparent` that cannot be read starts a fresh trace. The response
+names the root span, read before any inner work runs, so a span left open inside never replaces it. A failure
+that escapes marks the span as an error and is rethrown.
 
 ## Testing
 
