@@ -121,11 +121,17 @@ final readonly class StaticFiles implements MiddlewareInterface
 
     /**
      * The real file asked for, when it sits inside the entry it was matched to.
+     * A path with empty or dot segments is refused: it could reach a file under a deeper entry
+     * while being matched, and given headers, by a shallower one.
      */
     private function file(string $path, string $entry): string|null
     {
+        if (preg_match('#\0|//|/\.\.?(/|$)#', $path) === 1) {
+            return null;
+        }
+
         $within = realpath($this->root . $entry);
-        $file = str_contains($path, "\0") ? false : realpath($this->root . $path);
+        $file = realpath($this->root . $path);
 
         if ($within === false || $file === false || !is_file($file)) {
             return null;
