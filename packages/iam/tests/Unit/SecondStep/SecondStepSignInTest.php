@@ -22,6 +22,7 @@ use PHPdot\Iam\Authentication\AuthenticationContext;
 use PHPdot\Iam\Authentication\AuthenticationEngine;
 use PHPdot\Iam\Authentication\AuthenticationResult;
 use PHPdot\Iam\Authentication\BackupCodeCredentials;
+use PHPdot\Iam\Authentication\CacheSignInCutoff;
 use PHPdot\Iam\Authentication\Contract\AuthenticationPolicyInterface;
 use PHPdot\Iam\Authentication\Contract\IdentityReconstructorInterface;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
@@ -52,6 +53,7 @@ use PHPdot\Iam\SecondStep\DatabaseSecondFactorStore;
 use PHPdot\Iam\SecondStep\SecondStep;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
 use PHPdot\Iam\Storage\IamSchema;
+use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPdot\Iam\Tests\Unit\Authentication\ArraySession;
 use PHPdot\Iam\Tests\Unit\Authentication\EmailCredentials;
@@ -71,6 +73,10 @@ final class SecondStepSignInTest extends TestCase
 
     private SecondStep $second;
 
+    private CacheSignInCutoff $cutoff;
+
+    private SignedInDevices $devices;
+
     private string $secret = '';
 
     /**
@@ -86,6 +92,8 @@ final class SecondStepSignInTest extends TestCase
 
         $this->clock = new TickingClock();
         $crypto = new Crypto(new CryptoConfig(key: Key::generate()));
+        $this->cutoff = new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, $config);
+        $this->devices = new SignedInDevices(new DatabaseSessionRegistry($connection, $this->clock, $config), new DatabaseRememberTokenStore($connection, $config), new DatabaseKnownDeviceStore($connection, $config), $this->clock, $this->cutoff);
         $scope = new DeviceScope();
         $scope->set(new Device('01a1d13d-3514-4cba-b6d9-bacef2bba0b2', '198.51.100.7', 'A browser', '', ''));
         $this->second = new SecondStep(
@@ -94,7 +102,7 @@ final class SecondStepSignInTest extends TestCase
             new BackupCodes($crypto, $config),
             $crypto,
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
-            new SignedInDevices(new DatabaseSessionRegistry($connection, $this->clock, $config), new DatabaseRememberTokenStore($connection, $config), new DatabaseKnownDeviceStore($connection, $config), $this->clock),
+            $this->devices,
             $scope,
             $this->clock,
             $config,
@@ -244,7 +252,7 @@ final class SecondStepSignInTest extends TestCase
     public function anAnswerMeantForAnotherStepIsNotTaken(): void
     {
         $store = new MemoryPendingAuthStore();
-        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('email')]), 0, [], null, ['password']));
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('email')]), 0, [], null, ['password'], began: (float) $this->clock->at));
         $pending = new MemoryPendingAuthStore();
         $engine = $this->engine($store);
 
@@ -255,6 +263,39 @@ final class SecondStepSignInTest extends TestCase
         self::assertSame('nothing_pending', new BackupCodeStage($pending, $this->second)(new BackupCodeCredentials($this->codes[0]))->reason);
         self::assertSame('invalid_credentials_type', new TotpStage($store, $this->second)(new EmailCredentials('token'))->reason);
         self::assertSame(5, $this->second->left('alice', 'user'));
+    }
+
+    #[Test]
+    public function signingEveryDeviceOutEndsASignInThatWaitsAndItsAnswerIsNotRead(): void
+    {
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine($store);
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        $this->clock->pass(5);
+
+        $this->devices->signOutAll('alice', 'user', null, null, 'password_changed');
+
+        self::assertSame('pending_cut_off', $engine->attempt(new BackupCodeCredentials($this->codes[0]))->reason);
+        self::assertNull($store->get());
+        self::assertSame(10, $this->second->state('alice', 'user')->codes, 'the backup code was not spent');
+        self::assertSame(5, $this->second->left('alice', 'user'));
+
+        $this->clock->pass(1);
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+
+        self::assertTrue($engine->attempt(new BackupCodeCredentials($this->codes[0]))->isAuthenticated(), 'a sign-in begun after it goes on as ever');
+    }
+
+    #[Test]
+    public function turningTheSecondStepOffEndsASignInThatWaitedForIt(): void
+    {
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine($store);
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+
+        $this->second->removeApp('alice', 'user');
+
+        self::assertSame('pending_cut_off', $engine->attempt(new TotpCredentials($this->code()))->reason);
     }
 
     #[Test]
@@ -304,6 +345,7 @@ final class SecondStepSignInTest extends TestCase
             300,
             $throttle,
             5,
+            $this->cutoff,
         );
     }
 

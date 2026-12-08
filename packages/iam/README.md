@@ -38,6 +38,7 @@ you wrote.
 | `psr/http-message` | `^2.0` |
 | `psr/http-server-handler` | `^1.0` |
 | `psr/http-server-middleware` | `^1.0` |
+| `psr/simple-cache` | `^3.0` |
 | `symfony/console` | `^8.0` |
 
 `phpdot/container` is a dev-only suggestion for the binding attributes; `phpdot/http` and
@@ -189,6 +190,10 @@ $result = $engine->attempt(new PasswordCredentials($email, $password));
   its steps, forgives the account; a right password alone does not. It needs the client's address: put
   `DeviceMiddleware` in the pipeline and configure the trusted proxies, or every request shares one counter and
   `signin.no_client_address` is logged.
+- **The cut-off:** give the engine a `SignInCutoffInterface` (`Authentication\CacheSignInCutoff`, on any PSR-16
+  cache) and a sign-in that is waiting for a step is ended, unread, once the identity was marked after it began.
+  `SignedInDevices::signOutAll()` makes the mark; call `mark()` yourself wherever what a waiting sign-in proved
+  stops being true, such as a changed password. A mark is kept for `cutoffSeconds` (900).
 - **`Sessions\SignIn::enter()`** registers the session. Bind `IdentityRevalidatorInterface` to
   `Sessions\StandingRevalidator` first: while the trusting revalidator is bound, `enter()` throws
   `Exception\SessionsNotChecked`, because an ended session would keep working.

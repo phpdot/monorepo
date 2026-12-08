@@ -6,6 +6,7 @@ namespace PHPdot\Iam\Tests\Unit\Authentication;
 
 use PHPdot\Iam\Authentication\AuthenticationEngine;
 use PHPdot\Iam\Authentication\AuthenticationResult;
+use PHPdot\Iam\Authentication\CacheSignInCutoff;
 use PHPdot\Iam\Authentication\Contract\CredentialsInterface;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
 use PHPdot\Iam\Authentication\NullThrottle;
@@ -14,8 +15,11 @@ use PHPdot\Iam\Authentication\PendingAuth;
 use PHPdot\Iam\Authentication\Requirement;
 use PHPdot\Iam\Authentication\RequirementSet;
 use PHPdot\Iam\Clock\SystemClock;
+use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Identities\Types\UserIdentity;
+use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\FrozenClock;
+use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
@@ -494,6 +498,75 @@ final class AuthenticationEngineTest extends TestCase
         self::assertTrue($engine->attempt(new OtpCredentials('correct'))->isPending());
         self::assertSame(['email'], $store->get()?->current()->factors());
         self::assertSame(['password', 'otp'], $store->get()?->provenFactors);
+        self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
+    }
+
+    #[Test]
+    public function aWaitingSignInBegunBeforeTheCutOffIsEndedBeforeItsAnswerIsRead(): void
+    {
+        $alice = new UserIdentity('alice');
+        $clock = new TickingClock();
+        $cutoff = new CacheSignInCutoff(new ArrayCache(static fn(): int => $clock->at), $clock, new IamConfig());
+        $asked = 0;
+        $otp = new FakeStage('otp', OtpCredentials::class, static function () use (&$asked, $alice): AuthenticationResult {
+            $asked++;
+
+            return AuthenticationResult::authenticated($alice);
+        });
+        $store = new MemoryPendingAuthStore();
+        $throttle = new CountingThrottle();
+        $engine = new AuthenticationEngine([$this->passwordStage($alice), $otp], $this->policy(new RequirementSet([new Requirement('otp')])), $store, $clock, 300, $throttle, 5, $cutoff);
+
+        self::assertTrue($engine->attempt(new PasswordCredentials('alice', 'pw'))->isPending());
+        self::assertSame((float) $clock->at, $store->get()?->began);
+
+        $clock->pass(20);
+        $cutoff->mark('bob', 'user');
+        $cutoff->mark('alice', 'admin');
+
+        self::assertNotNull($store->get());
+
+        $cutoff->mark('alice', 'user');
+        $result = $engine->attempt(new OtpCredentials('right'));
+
+        self::assertSame('pending_cut_off', $result->reason);
+        self::assertNull($store->get());
+        self::assertSame(0, $asked, 'the answer was never read');
+        self::assertSame([], $throttle->failures, 'and nothing was counted against anyone');
+        self::assertSame([], $throttle->cleared);
+
+        $clock->pass(1);
+
+        self::assertTrue($engine->attempt(new PasswordCredentials('alice', 'pw'))->isPending(), 'a sign-in begun after the mark');
+        self::assertTrue($engine->attempt(new OtpCredentials('right'))->isAuthenticated());
+        self::assertSame(1, $asked);
+    }
+
+    #[Test]
+    public function withoutACutOffNothingIsAskedAndAStepKeepsWhenTheSignInBegan(): void
+    {
+        $alice = new UserIdentity('alice');
+        $clock = new TickingClock();
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->checkingOtpStage($alice), $this->emailStage($alice)],
+            policy: $this->policy(new RequirementSet([new Requirement('otp'), new Requirement('email')])),
+            store: $store,
+            clock: $clock,
+            pendingTries: 3,
+        );
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        $began = (float) $clock->at;
+        $clock->pass(5);
+        $engine->attempt(new OtpCredentials('wrong'));
+
+        self::assertSame($began, $store->get()?->began);
+
+        $clock->pass(5);
+        $engine->attempt(new OtpCredentials('correct'));
+
+        self::assertSame($began, $store->get()?->began, 'the next step is the same sign-in');
         self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
     }
 

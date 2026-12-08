@@ -14,6 +14,7 @@ namespace PHPdot\Iam\Tests\Unit\Sessions;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Database\Connection\Sqlite\SqliteConfig;
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Iam\Authentication\CacheSignInCutoff;
 use PHPdot\Iam\Authentication\Contract\IdentityReconstructorInterface;
 use PHPdot\Iam\Authentication\Contract\IdentityRevalidatorInterface;
 use PHPdot\Iam\Authentication\SessionAuthenticator;
@@ -33,6 +34,7 @@ use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
 use PHPdot\Iam\Sessions\SignIn;
 use PHPdot\Iam\Sessions\StandingRevalidator;
 use PHPdot\Iam\Storage\IamSchema;
+use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
 use PHPdot\Iam\Tests\Support\RecordingTracer;
 use PHPdot\Iam\Tests\Support\TickingClock;
@@ -108,7 +110,7 @@ final class SignInTest extends TestCase
         $this->tokens = $tokens;
         $revalidator = new StandingRevalidator($this->session, $this->registry, $config);
         $this->authenticator = new SessionAuthenticator($this->session, $reconstructor, new MemoryPendingAuthStore(), $revalidator);
-        $this->devices = new SignedInDevices($this->registry, $tokens, $store, $this->clock);
+        $this->devices = new SignedInDevices($this->registry, $tokens, $store, $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
         $this->signIn = new SignIn(
             $this->session,
             $this->authenticator,

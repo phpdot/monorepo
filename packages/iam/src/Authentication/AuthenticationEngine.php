@@ -30,6 +30,7 @@ use PHPdot\Iam\Authentication\Contract\CredentialsInterface;
 use PHPdot\Iam\Authentication\Contract\IdentifiesAccountInterface;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
 use PHPdot\Iam\Authentication\Contract\PendingAuthStoreInterface;
+use PHPdot\Iam\Authentication\Contract\SignInCutoffInterface;
 use PHPdot\Iam\Clock\SystemClock;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use Psr\Clock\ClockInterface;
@@ -42,6 +43,7 @@ final readonly class AuthenticationEngine
      * @param int $pendingTtl Seconds a half-finished login may live before it expires closed
      * @param LoginThrottleInterface $throttle Consulted around every attempt
      * @param int $pendingTries Wrong proofs one pending sign-in may take; the last one ends it. 1: the first does
+     * @param SignInCutoffInterface|null $cutoff Asked whether a waiting sign-in was voided since it began; none: never asked
      */
     public function __construct(
         private array $stages,
@@ -51,6 +53,7 @@ final readonly class AuthenticationEngine
         private int $pendingTtl = 300,
         private LoginThrottleInterface $throttle = new NullThrottle(),
         private int $pendingTries = 1,
+        private SignInCutoffInterface|null $cutoff = null,
     ) {}
 
     /**
@@ -64,6 +67,12 @@ final readonly class AuthenticationEngine
             $this->store->clear();
 
             return AuthenticationResult::failed('inconsistent_pending');
+        }
+
+        if ($pending !== null && $this->cutoff !== null && $this->cutoff->before((string) ($pending->identity->id() ?? ''), $pending->identity->type(), $pending->began)) {
+            $this->store->clear();
+
+            return AuthenticationResult::failed('pending_cut_off');
         }
 
         $throttleKey = $pending !== null
@@ -154,6 +163,7 @@ final readonly class AuthenticationEngine
             [$stage->factor()],
             0,
             $account,
+            (float) $this->clock->now()->format('U.u'),
         );
         $this->store->put($pending);
 
@@ -248,6 +258,7 @@ final readonly class AuthenticationEngine
             $proven,
             $pending->tries,
             $pending->account,
+            $pending->began,
         );
         $this->store->put($rebuilt);
 

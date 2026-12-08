@@ -19,6 +19,7 @@ use PHPdot\Crypto\Crypto;
 use PHPdot\Crypto\Key;
 use PHPdot\Database\Connection\Sqlite\SqliteConfig;
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Iam\Authentication\CacheSignInCutoff;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
 use PHPdot\Iam\Devices\Device;
@@ -34,6 +35,7 @@ use PHPdot\Iam\SecondStep\SecondStep;
 use PHPdot\Iam\SecondStep\SecondStepAnswer;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
 use PHPdot\Iam\Storage\IamSchema;
+use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
 use PHPdot\Iam\Tests\Support\RecordingDispatcher;
 use PHPdot\Iam\Tests\Support\RecordingTracer;
@@ -91,7 +93,7 @@ final class SecondStepTest extends TestCase
             new BackupCodes($this->crypto, $config),
             $this->crypto,
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
-            new SignedInDevices($this->sessions, $this->tokens, new DatabaseKnownDeviceStore($this->connection, $config), $this->clock),
+            new SignedInDevices($this->sessions, $this->tokens, new DatabaseKnownDeviceStore($this->connection, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig())),
             $this->scope,
             $this->clock,
             $config,
@@ -396,7 +398,7 @@ final class SecondStepTest extends TestCase
             new BackupCodes($this->crypto, $config),
             $this->crypto,
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
-            new SignedInDevices($this->sessions, $this->tokens, new DatabaseKnownDeviceStore($this->connection, $config), $this->clock),
+            new SignedInDevices($this->sessions, $this->tokens, new DatabaseKnownDeviceStore($this->connection, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig())),
             $this->scope,
             $this->clock,
             $config,

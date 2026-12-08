@@ -22,6 +22,7 @@ use PHPdot\Crypto\Key;
 use PHPdot\Database\Connection\Sqlite\SqliteConfig;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Http\Factory\ResponseFactory;
+use PHPdot\Iam\Authentication\CacheSignInCutoff;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
 use PHPdot\Iam\Devices\Device;
@@ -34,6 +35,7 @@ use PHPdot\Iam\Remember\Event\RememberTokenReused;
 use PHPdot\Iam\Remember\RememberMe;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
 use PHPdot\Iam\Storage\IamSchema;
+use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
 use PHPdot\Iam\Tests\Support\FakeRememberedSignIn;
 use PHPdot\Iam\Tests\Support\RecordingDispatcher;
@@ -96,7 +98,7 @@ final class RememberMeMiddlewareTest extends TestCase
         $this->signer = new Crypto(new CryptoConfig(key: Key::generate()));
         $this->tracer = new RecordingTracer();
         $this->events = new RecordingDispatcher();
-        $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($connection, $config), $this->clock);
+        $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($connection, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
         $this->middleware = new RememberMeMiddleware(
             $this->signIn,
             $this->remember,

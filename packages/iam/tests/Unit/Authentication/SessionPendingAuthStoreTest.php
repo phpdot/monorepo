@@ -113,6 +113,30 @@ final class SessionPendingAuthStoreTest extends TestCase
     }
 
     #[Test]
+    public function whenTheSignInBeganIsKeptToTheMicrosecond(): void
+    {
+        $session = new ArraySession();
+        $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, began: 1_800_000_000.123456));
+
+        self::assertSame(1_800_000_000.123456, $store->get()?->began);
+
+        foreach (['soon', -1.0, []] as $unreadable) {
+            $session->set('_pending_auth.began', $unreadable);
+
+            self::assertNull($store->get());
+        }
+
+        $session->remove('_pending_auth.began');
+
+        self::assertSame(0.0, $store->get()?->began, 'a sign-in begun before the time was kept: any cut-off ends it');
+
+        $store->clear();
+
+        self::assertFalse($session->has('_pending_auth.began'));
+    }
+
+    #[Test]
     public function getIsNullWhenNothingIsStored(): void
     {
         $store = new SessionPendingAuthStore(new ArraySession(), new DefaultIdentityReconstructor());

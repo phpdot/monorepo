@@ -30,6 +30,7 @@ final readonly class PendingAuth
      *                                    state because the remaining requirements shrink as factors are satisfied
      * @param array<string, mixed> $attributes Context snapshot taken at the fresh attempt, kept to resume safely
      * @param string $account The throttle key the sign-in began under, cleared when the whole sign-in is done; empty when none is kept
+     * @param float $began When the sign-in began, in epoch seconds with the fraction; 0 when it was not kept
      * @param int $tries Wrong proofs given since the sign-in began; they belong to the whole sign-in, not to one step
      */
     public function __construct(
@@ -41,7 +42,12 @@ final readonly class PendingAuth
         public array $provenFactors = [],
         public int $tries = 0,
         public string $account = '',
+        public float $began = 0.0,
     ) {
+        if ($began < 0.0) {
+            throw new InvalidRequirementException('PendingAuth cannot have begun before the epoch.');
+        }
+
         if ($tries < 0) {
             throw new InvalidRequirementException("PendingAuth tries {$tries} cannot be negative.");
         }
@@ -91,6 +97,7 @@ final readonly class PendingAuth
             $this->provenFactors,
             $this->tries,
             $this->account,
+            $this->began,
         );
     }
 
@@ -108,6 +115,7 @@ final readonly class PendingAuth
             $this->provenFactors,
             $this->tries + 1,
             $this->account,
+            $this->began,
         );
     }
 }

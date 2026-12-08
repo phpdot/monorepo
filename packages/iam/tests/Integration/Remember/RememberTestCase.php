@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Tests\Integration\Remember;
 
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Iam\Authentication\CacheSignInCutoff;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
 use PHPdot\Iam\Devices\Device;
@@ -23,6 +24,7 @@ use PHPdot\Iam\Remember\RememberMe;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
 use PHPdot\Iam\Sessions\DeviceEntry;
 use PHPdot\Iam\Storage\IamSchema;
+use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -86,7 +88,7 @@ abstract class RememberTestCase extends TestCase
         $store = new DatabaseKnownDeviceStore($connection, $config);
         $this->remember = new RememberMe($this->tokens, $this->sessions, $this->clock, $config);
         $this->known = new KnownDevices($store, $this->clock);
-        $this->devices = new SignedInDevices($this->sessions, $this->tokens, $store, $this->clock);
+        $this->devices = new SignedInDevices($this->sessions, $this->tokens, $store, $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
     }
 
     protected function tearDown(): void

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Devices;
 
 use PHPdot\Container\Attribute\Scoped;
+use PHPdot\Iam\Authentication\Contract\SignInCutoffInterface;
 use PHPdot\Iam\Devices\Contract\KnownDeviceStoreInterface;
 use PHPdot\Iam\Remember\Contract\RememberTokenStoreInterface;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
@@ -26,6 +27,7 @@ final readonly class SignedInDevices
         private RememberTokenStoreInterface $tokens,
         private KnownDeviceStoreInterface $known,
         private ClockInterface $clock,
+        private SignInCutoffInterface $cutoff,
     ) {}
 
     /**
@@ -52,7 +54,8 @@ final readonly class SignedInDevices
     }
 
     /**
-     * Signs every device out but the session, its device and the remember token named.
+     * Signs every device out but the session, its device and the remember token named, and
+     * voids every sign-in of the identity still waiting for a step.
      *
      * @return list<string> The ids of the sessions that were ended
      */
@@ -61,6 +64,7 @@ final readonly class SignedInDevices
         $now = $this->now();
         $kept = $butSession === null ? null : $this->sessions->find($butSession);
 
+        $this->cutoff->mark($identityId, $identityType);
         $this->tokens->revoke($identityId, $identityType, null, $butToken, $now);
         $this->known->forgetAll($identityId, $identityType, $kept?->deviceId, $now);
 
