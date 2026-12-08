@@ -1,0 +1,66 @@
+# phpdot/cast
+
+Narrowing casts for values that arrive as `mixed` — a request body, a query string, a database row — with
+the default as the caller's argument. One class, `To`, static methods, no dependencies. It replaces inline
+`is_string()` / `is_numeric()` checks and keeps static analysis strict without a cast it cannot trust.
+
+## Table of Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Testing](#testing)
+- [License](#license)
+
+## Requirements
+
+| Requirement | Constraint |
+|---|---|
+| PHP | `>= 8.5` |
+
+## Installation
+
+```bash
+composer require phpdot/cast
+```
+
+## Usage
+
+```php
+use PHPdot\Cast\To;
+
+$body = $request->getParsedBody();
+
+$email = To::string($body['email'] ?? null);          // '' when absent; trimmed
+$note  = To::nullIfBlank($body['note'] ?? null);      // null when blank
+$page  = To::int($query['page'] ?? null, 1);          // 1 when absent or not an integer
+$limit = To::int($query['limit'] ?? null, null);      // null keeps "absent" apart from 0
+$open  = To::bool($query['open'] ?? null);            // on / yes / 1 / true
+$id    = To::uuid($args['id'] ?? null);               // null unless a lowercase UUID
+```
+
+| Method | Answers |
+|---|---|
+| `string($value, $default = '', $trim = true)` | A string, an integer, a float, a boolean (`'true'` / `'false'`) or a `Stringable` as text; the default for anything else |
+| `nullIfBlank($value, $trim = true)` | The same text, or `null` when it is empty — `'0'` is not empty |
+| `int($value, $default = 0)` | An integer; the default when absent or when the cast would lose something (`'7.5'`). A `null` default returns `int\|null` |
+| `float($value, $default = 0.0)` | A float, or the default |
+| `bool($value, $default = false)` | `true` for `1, true, yes, y, on`; `false` for `0, false, no, n, off`; the default otherwise. A `null` default returns `bool\|null` |
+| `array($value)` | The array, or `[]` |
+| `uuid($value)` | A lowercase UUID, or `null` |
+| `uuids($value)` | The UUIDs named by `a`, `a,b` or `[a, b]`, lowercased, each once |
+| `id($value)` | An integer as it is, anything else as text |
+| `integers($value)` | The positive integers named by `3`, `3,7` or `[3, 7]`, each once |
+
+An array or an object that is not `Stringable` is never read as a string: `To::string(['x'])` is the
+default, so `email[]=x` cannot pass as an email address.
+
+## Testing
+
+```bash
+composer check
+```
+
+## License
+
+MIT

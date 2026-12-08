@@ -12,6 +12,7 @@ parameters:
         - packages/attribute/src
         - packages/bun/src
         - packages/cache/src
+        - packages/cast/src
         - packages/config/src
         - packages/console/src
         - packages/container/src

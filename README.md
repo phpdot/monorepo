@@ -13,6 +13,7 @@ The 42 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/attribute`](packages/attribute) | PHP 8 attribute scanning, caching, and discovery. Standalone. |
 | [`phpdot/bun`](packages/bun) | A PHP wrapper around the Bun binary (oven-sh/bun, MIT licensed): manages a hidden Bun runtime and exposes its CLI as console commands. |
 | [`phpdot/cache`](packages/cache) | PSR-16 cache with pluggable drivers for modern PHP. |
+| [`phpdot/cast`](packages/cast) | Narrowing casts for values that arrive as mixed, with the default as the caller's argument. |
 | [`phpdot/config`](packages/config) | Typed, cached, dot-notation configuration for modern PHP. |
 | [`phpdot/console`](packages/console) | Attribute-driven console command discovery on Symfony Console. |
 | [`phpdot/container`](packages/container) | Server-agnostic service scoping for PHP-DI |
