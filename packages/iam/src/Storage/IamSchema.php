@@ -17,7 +17,7 @@ use PHPdot\Iam\Config\IamConfig;
 
 final readonly class IamSchema
 {
-    private const array TABLES = ['sessions', 'remember_tokens', 'known_devices', 'totp', 'backup_codes'];
+    private const array TABLES = ['sessions', 'remember_tokens', 'known_devices', 'totp', 'backup_codes', 'signin_codes'];
 
     public function __construct(
         private DatabaseConnection $connection,
@@ -121,6 +121,24 @@ final readonly class IamSchema
                 $blueprint->bigInteger('created_at');
                 $blueprint->bigInteger('used_at')->nullable();
                 $blueprint->bigInteger('revoked_at')->nullable();
+                $blueprint->index(['identity_key'], "{$bare}_identity_idx");
+            });
+        }
+
+        $signInCodes = $this->config->tablePrefix . 'signin_codes';
+        $bare = self::bare($signInCodes);
+
+        if (!$schema->hasTable($signInCodes)) {
+            $schema->create($signInCodes, static function (Blueprint $blueprint) use ($bare): void {
+                $blueprint->string('id', 32)->primary();
+                $blueprint->string('identity_key', 64);
+                $blueprint->string('identity_id', 191);
+                $blueprint->string('identity_type', 64);
+                $blueprint->string('marker_hash', 64);
+                $blueprint->bigInteger('issued_at');
+                $blueprint->bigInteger('expires_at');
+                $blueprint->bigInteger('consumed_at')->nullable();
+                $blueprint->bigInteger('superseded_at')->nullable();
                 $blueprint->index(['identity_key'], "{$bare}_identity_idx");
             });
         }

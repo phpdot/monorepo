@@ -17,6 +17,7 @@ you wrote.
 - [Devices, sessions and remember-me](#devices-sessions-and-remember-me)
 - [Signing in](#signing-in)
 - [The second step](#the-second-step)
+- [A code by e-mail](#a-code-by-e-mail)
 - [Storage contract](#storage-contract)
 - [Architecture](#architecture)
 - [Testing](#testing)
@@ -134,7 +135,7 @@ Lengths, the prefix and the reserved words come from the `iam` configuration
 ## Devices, sessions and remember-me
 
 `iam:install` creates the tables (`iam_sessions`, `iam_remember_tokens`, `iam_known_devices`, `iam_totp`,
-`iam_backup_codes`; the prefix is the `tablePrefix` setting). Running it again adds the ones a schema does not have yet. The ready stores need `phpdot/database`; any other store implements the same contracts.
+`iam_backup_codes`, `iam_signin_codes`; the prefix is the `tablePrefix` setting). Running it again adds the ones a schema does not have yet. The ready stores need `phpdot/database`; any other store implements the same contracts.
 
 ```php
 // a sign-in completed: register it, remember the browser
@@ -225,6 +226,30 @@ $answer = $second->answer($id, $type, SecondStep::APP, $code, confirming: true);
 - Turning the second step on or off signs every other device out and ends its remember tokens.
   `Event\SecondStepChanged` tells what changed and how many backup codes are left.
 - Needs `phpdot/totp`, `phpdot/rate-limit` and, for the ready store, `phpdot/database`.
+
+## A code by e-mail
+
+For a sign-in the policy wants confirmed by a code sent to the person, such as a right password from a browser
+`KnownDevices` has not seen:
+
+```php
+$result = $engine->attempt(new PasswordCredentials($email, $password));
+
+if ($result->isPending() && $result->pendingAuth()->current()->metBy(SignInCodes::FACTOR)) {
+    $codes->send($result->pendingAuth());              // again to send again
+}
+
+$engine->attempt(new SignInCodeCredentials($typed));   // Stages\EmailCodeStage
+```
+
+- **You deliver it.** Bind `SignInCode\Contract\CodeDeliveryInterface`: it is given the identity and the code and
+  answers whether it was sent. The package knows no address and sends no mail; how often a person may be written
+  to is yours to limit there. A code that was not delivered is dropped and the one before it stays good.
+- **A code finishes only the sign-in it was sent for**, once, within `signInCodeSeconds` (600). It is six digits
+  made from its row's id with a `SignerInterface`; the code itself is stored nowhere.
+- **Answers are counted for the identity**, from any browser: `signInCodeAttempts` (5) in the window and
+  `signInCodeDailyAttempts` (20) in a day. Past either mark no answer is read. A right answer gives its attempt back.
+- A stage answers `code_wrong`, or `code_expired` when the answer was not read; start the sign-in over then.
 
 ## Storage contract
 

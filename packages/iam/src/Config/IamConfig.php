@@ -46,6 +46,9 @@ final readonly class IamConfig
      * @param int $backupCodes How many backup codes a batch holds
      * @param int $secondStepAttempts Wrong second-step answers one identity may give in a window, from anywhere
      * @param int $secondStepSeconds The length of that window
+     * @param int $signInCodeSeconds How long a mailed sign-in code can be used, and the window its wrong answers are counted in
+     * @param int $signInCodeAttempts Answers to sign-in codes one identity may give in that window, from anywhere
+     * @param int $signInCodeDailyAttempts And in a day
      * @param int $cutoffSeconds How long a sign-in cut-off is kept; longer than any sign-in may wait
      * @param string $signOutRoute The name of the sign-out route; a remembered browser posting to it is not signed back in first. None when empty
      *
@@ -77,7 +80,14 @@ final readonly class IamConfig
         public int $secondStepAttempts = 5,
         public int $secondStepSeconds = 900,
         public int $cutoffSeconds = 900,
+        public int $signInCodeSeconds = 600,
+        public int $signInCodeAttempts = 5,
+        public int $signInCodeDailyAttempts = 20,
     ) {
+        if ($signInCodeSeconds < 1 || $signInCodeAttempts < 1 || $signInCodeDailyAttempts < $signInCodeAttempts) {
+            throw new InvalidArgumentException('iam: a sign-in code lives at least a second and allows at least one wrong answer, and a day allows no fewer than one window.');
+        }
+
         if ($cutoffSeconds < 1) {
             throw new InvalidArgumentException('iam: a sign-in cut-off is kept for at least a second.');
         }
