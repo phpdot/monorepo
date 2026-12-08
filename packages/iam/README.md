@@ -155,8 +155,8 @@ $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed')
 - A remember cookie is spent on every use and replaced. One that comes back after `rememberGraceSeconds` is a copy:
   `RememberMeMiddleware` signs its device out and dispatches `Remember\Event\RememberTokenReused`.
 - `RememberMeMiddleware` runs after the request's device is on `DeviceScope` and before `IdentityMiddleware`. It signs
-  a remembered browser in through `Remember\Contract\RememberedSignInInterface`, which the application's sign-in
-  flow implements.
+  a remembered browser in through `Remember\Contract\RememberedSignInInterface`, which `Sessions\SignIn`
+  implements.
 - `Sessions\SessionStanding` answers the realtime `SocketStandingInterface` from the registry; a socket names its
   session in the identity attribute `session`.
 - The device cookie is signed with a `SignerInterface` (`Devices\DeviceCookie`); the place headers named in

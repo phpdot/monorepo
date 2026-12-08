@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Http;
 
 use Psr\Http\Message\ResponseInterface;
+use SensitiveParameter;
 
 final class SetCookies
 {
@@ -29,7 +30,7 @@ final class SetCookies
     /**
      * The response with this header as the only one that sets its cookie.
      */
-    public static function with(ResponseInterface $response, string $header): ResponseInterface
+    public static function with(ResponseInterface $response, #[SensitiveParameter] string $header): ResponseInterface
     {
         $name = explode('=', $header, 2)[0];
         $kept = array_values(array_filter($response->getHeader('Set-Cookie'), static fn(string $one): bool => !str_starts_with($one, $name . '=')));

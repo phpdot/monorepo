@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Sessions;
 
+use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Session\SessionInterface;
 use PHPdot\Iam\Authentication\Contract\IdentityRevalidatorInterface;
 use PHPdot\Iam\Authentication\TrustingRevalidator;
@@ -18,6 +19,7 @@ use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
 
+#[Scoped]
 final readonly class StandingRevalidator implements IdentityRevalidatorInterface
 {
     public function __construct(
