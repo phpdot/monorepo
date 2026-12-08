@@ -109,7 +109,7 @@ abstract class RememberTestCase extends TestCase
         self::assertSame(hash('sha256', $secret), $row['secret_hash'] ?? null);
         self::assertStringNotContainsString($secret, json_encode($row, JSON_THROW_ON_ERROR));
         self::assertSame($this->clock->at + 30 * 86400, (int) $row['expires_at']);
-        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP), $this->remember->proved($cookie));
+        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP, false, false, $this->clock->at + 30 * 86400), $this->remember->proved($cookie));
 
         foreach ([
             'another secret' => $id . '.' . str_repeat('A', 43),
@@ -123,7 +123,7 @@ abstract class RememberTestCase extends TestCase
             self::assertNull($this->remember->redeem($forged), $what);
         }
 
-        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP), $this->remember->redeem($cookie), 'the forgeries spent nothing');
+        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP, false, false, $this->clock->at + 30 * 86400), $this->remember->redeem($cookie), 'the forgeries spent nothing');
         self::assertSame('__Host-remember=' . $cookie . '; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax', $this->remember->header($cookie));
         self::assertSame('__Host-remember=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax', $this->remember->clearing());
     }
@@ -165,17 +165,18 @@ abstract class RememberTestCase extends TestCase
         $session = $this->sessions->open('ada', 'user', new Device(self::LAPTOP), 'token-1', 'password', 3600);
         $stolen = (string) $this->remember->issue('ada', 'user', self::LAPTOP);
         $id = explode('.', $stolen)[0];
+        $ends = $this->clock->at + 30 * 86400;
 
-        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP, false, false), $this->remember->redeem($stolen));
+        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP, false, false, $ends), $this->remember->redeem($stolen));
 
         $next = (string) $this->remember->issue('ada', 'user', self::LAPTOP);
         $this->clock->pass(60 - 1);
 
-        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP, false, true), $this->remember->redeem($stolen), 'inside the grace a repeat is no copy, but it is a repeat');
+        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP, false, true, $ends), $this->remember->redeem($stolen), 'inside the grace a repeat is no copy, but it is a repeat');
 
         $this->clock->pass(61);
 
-        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP, true, true), $this->remember->redeem($stolen));
+        self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP, true, true, $ends), $this->remember->redeem($stolen));
         self::assertSame([$session], $this->devices->signOut('ada', 'user', self::LAPTOP, 'remember_token_reused'));
         self::assertNull($this->remember->redeem($next), 'a cookie never used and now revoked stands for nobody');
         self::assertNull($this->remember->redeem($stolen), 'the alarm is raised once; the copy is then dead');
@@ -196,6 +197,20 @@ abstract class RememberTestCase extends TestCase
 
         self::assertTrue($this->remember->redeem($stolen)?->copied, 'the owner coming back with the copy raises the alarm');
         self::assertNull($this->remember->redeem($stolen), 'once: replaying the dead cookie raises nothing more');
+    }
+
+    #[Test]
+    public function aRevokedCookieThatWasNeverSpentRaisesNoAlarmHoweverOftenItComes(): void
+    {
+        $cookie = (string) $this->remember->issue('ada', 'user', self::LAPTOP);
+        $this->devices->signOut('ada', 'user', self::LAPTOP, 'signed_out_by_person');
+
+        self::assertNull($this->remember->redeem($cookie));
+
+        $this->clock->pass(61);
+
+        self::assertNull($this->remember->redeem($cookie), 'it was never used, so nobody holds a copy of a used cookie');
+        self::assertNull($this->connection?->selectOne('SELECT consumed_at FROM iam_test_remember_tokens WHERE id = ?', [explode('.', $cookie)[0]])['consumed_at'] ?? null);
     }
 
     #[Test]

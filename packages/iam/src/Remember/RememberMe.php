@@ -65,6 +65,22 @@ final readonly class RememberMe
     }
 
     /**
+     * Gives a signed-in browser a new cookie in place of the one it holds: issued only under a
+     * session that stands, and every other token of the identity on the device is revoked, so
+     * the cookie it replaces is dead whether or not it had been spared.
+     */
+    public function replace(Redemption $held, string|null $sessionId): string|null
+    {
+        $next = $this->renew($held->identityId, $held->identityType, $held->deviceId, $sessionId);
+
+        if ($next !== null) {
+            $this->tokens->revoke($held->identityId, $held->identityType, $held->deviceId, explode('.', $next)[0], $this->now());
+        }
+
+        return $next;
+    }
+
+    /**
      * Spends the cookie. See RememberTokenStoreInterface::redeem() for what a repeat and a
      * copy are.
      */

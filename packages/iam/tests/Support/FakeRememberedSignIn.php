@@ -44,6 +44,6 @@ final class FakeRememberedSignIn implements RememberedSignInInterface
             return null;
         }
 
-        return $this->current = $this->sessions->open($remembered->identityId, $remembered->identityType, new Device($remembered->deviceId), bin2hex(random_bytes(8)), 'remembered', 3600);
+        return $this->current = $this->sessions->open($remembered->identityId, $remembered->identityType, new Device($remembered->deviceId), bin2hex(random_bytes(8)), 'remembered', 3600, endsAt: $remembered->expiresAt);
     }
 }

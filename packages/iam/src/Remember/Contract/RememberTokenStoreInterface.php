@@ -26,7 +26,8 @@ interface RememberTokenStoreInterface
      *
      * A token spent within the grace is a repeat — two tabs racing — and stands. One spent
      * longer ago is a copy: it is reported once, killed, and stands for nobody afterwards.
-     * A revoked token stands for nobody unless it is a copy still to be reported.
+     * A revoked token stands for nobody unless it is a copy still to be reported; one that was
+     * revoked before it was ever spent is not spent now, and never becomes a copy.
      */
     public function redeem(string $tokenId, #[SensitiveParameter] string $secretHash, int $now, int $grace): Redemption|null;
 

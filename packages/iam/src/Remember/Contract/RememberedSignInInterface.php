@@ -21,7 +21,9 @@ interface RememberedSignInInterface
     public function current(): string|null;
 
     /**
-     * Signs the remembered person in on this request, when they are still admitted.
+     * Signs the remembered person in on this request, when they are still admitted. The session
+     * it registers ends no later than the token did ($remembered->expiresAt), so being
+     * remembered never stretches a sign-in.
      *
      * @return string|null The newly registered session's id; null when the person is refused
      */

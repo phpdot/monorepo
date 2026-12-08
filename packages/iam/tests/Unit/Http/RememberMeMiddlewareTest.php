@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Tests\Unit\Http;
 
+use Closure;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
@@ -70,6 +71,8 @@ final class RememberMeMiddlewareTest extends TestCase
 
     private RememberMeMiddleware $middleware;
 
+    private SignedInDevices $devices;
+
     private int $handled = 0;
 
     protected function setUp(): void
@@ -93,10 +96,11 @@ final class RememberMeMiddlewareTest extends TestCase
         $this->signer = new Crypto(new CryptoConfig(key: Key::generate()));
         $this->tracer = new RecordingTracer();
         $this->events = new RecordingDispatcher();
+        $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($connection, $config), $this->clock);
         $this->middleware = new RememberMeMiddleware(
             $this->signIn,
             $this->remember,
-            new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($connection, $config), $this->clock),
+            $this->devices,
             $this->scope,
             $this->signer,
             new Psr17Factory(),
@@ -243,6 +247,56 @@ final class RememberMeMiddlewareTest extends TestCase
     }
 
     #[Test]
+    public function aBrowserThatSignsTheOthersOutIsGivenAFreshCookieInPlaceOfTheOneItHeld(): void
+    {
+        foreach (['its own token revoked with the rest' => false, 'its own token spared' => true] as $what => $spared) {
+            $session = $this->sessions->open('ada', 'user', new Device(self::HERE), 'token-' . $what, 'password', 3600);
+            $cookie = (string) $this->remember->issue('ada', 'user', self::HERE, $session);
+            $elsewhere = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+            $this->signIn->current = $session;
+
+            $set = $this->send($cookie, during: function () use ($session, $cookie, $spared): void {
+                $this->devices->signOutAll('ada', 'user', $session, $spared ? explode('.', $cookie)[0] : null, 'signed_out_by_person');
+                $this->scope->renew();
+            })->getHeader('Set-Cookie');
+
+            self::assertCount(1, $set, $what);
+            self::assertMatchesRegularExpression('/^__Host-remember=[0-9a-f]{32}\.[A-Za-z0-9_-]{43}; /', $set[0], $what);
+
+            $fresh = substr(explode(';', $set[0])[0], strlen('__Host-remember='));
+
+            self::assertNotNull($this->remember->proved($fresh), $what);
+            self::assertNull($this->remember->proved($cookie), $what . ': the cookie it replaces is dead');
+            self::assertNull($this->remember->proved($elsewhere), $what);
+        }
+    }
+
+    #[Test]
+    public function aRememberedSignInKeepsTheEndOfTheSignInItRenews(): void
+    {
+        $first = $this->sessions->open('ada', 'user', new Device(self::REMEMBERED), 'token-1', 'password', 600, endsAt: $this->clock->at + 86400);
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED, $first);
+        $ends = $this->clock->at + 86400;
+        $this->clock->pass(3600);
+
+        $set = $this->send($cookie)->getHeader('Set-Cookie');
+        $entered = (string) $this->signIn->current;
+
+        self::assertSame($ends, $this->signIn->asked[0]->expiresAt);
+        self::assertSame($ends, $this->sessions->find($entered)?->endsAt, 'however often it is remembered, a sign-in lasts thirty days at most');
+        self::assertSame($entered, $this->scope->session(), 'the rest of the request acts under the new session');
+
+        $fresh = substr(explode(';', $set[0])[0], strlen('__Host-remember='));
+        $this->clock->at = $ends - 1;
+
+        self::assertNotNull($this->remember->proved($fresh));
+
+        $this->clock->pass(1);
+
+        self::assertNull($this->remember->proved($fresh), 'and the cookie it renews never outlives it');
+    }
+
+    #[Test]
     public function aSignOutPostedAfterTheSessionEndedIsNotSignedBackInFirst(): void
     {
         $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
@@ -287,20 +341,25 @@ final class RememberMeMiddlewareTest extends TestCase
     /**
      * @param array<string, string> $headers
      */
-    private function send(string|null $cookie = null, string $method = 'GET', string $path = '/mail', array $headers = [], string|null $own = null): ResponseInterface
+    private function send(string|null $cookie = null, string $method = 'GET', string $path = '/mail', array $headers = [], string|null $own = null, Closure|null $during = null): ResponseInterface
     {
         $request = new ServerRequest($method, 'https://app.test' . $path, $headers)->withCookieParams($cookie === null ? [] : ['__Host-remember' => $cookie]);
         $handled = &$this->handled;
 
-        return $this->middleware->process($request, new class ($handled, $own) implements RequestHandlerInterface {
+        return $this->middleware->process($request, new class ($handled, $own, $during) implements RequestHandlerInterface {
             public function __construct(
                 private int &$handled,
                 private readonly string|null $own,
+                private readonly Closure|null $during,
             ) {}
 
             public function handle(ServerRequestInterface $request): ResponseInterface
             {
                 $this->handled++;
+
+                if ($this->during !== null) {
+                    ($this->during)();
+                }
 
                 return $this->own === null ? new Response(204) : new Response(204, ['Set-Cookie' => $this->own]);
             }

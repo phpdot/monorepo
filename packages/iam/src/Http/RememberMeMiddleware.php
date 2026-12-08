@@ -66,7 +66,9 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
         $this->scope->acting($session, null);
 
         if ($cookie === '' || $session !== null) {
-            return $this->signedIn($cookie, $handler->handle($request));
+            $held = $cookie === '' ? null : $this->remember->proved($cookie);
+
+            return $this->signedIn($cookie, $held, $handler->handle($request));
         }
 
         if ($this->signingOut($request)) {
@@ -92,6 +94,10 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
 
         if ($remembered !== null && $entered === null) {
             $this->remember->end($cookie);
+        }
+
+        if ($entered !== null) {
+            $this->scope->acting($entered, null);
         }
 
         if ($entered === null) {
@@ -133,16 +139,16 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
 
     /**
      * A signed-in browser keeps its cookie as it is, unless the request asked for it to be
-     * replaced — after the tokens of the person's other devices were revoked.
+     * replaced — after the tokens of the person's other devices were revoked. What the cookie
+     * proves is read before the request runs, as the request may revoke it with the rest.
      */
-    private function signedIn(string $cookie, ResponseInterface $response): ResponseInterface
+    private function signedIn(string $cookie, Redemption|null $held, ResponseInterface $response): ResponseInterface
     {
         if (!$this->scope->renewing() || $cookie === '' || SetCookies::sets($response, $this->config->rememberCookie)) {
             return $response;
         }
 
-        $held = $this->remember->proved($cookie);
-        $renewed = $held === null ? null : $this->remember->renew($held->identityId, $held->identityType, $held->deviceId, $this->scope->session());
+        $renewed = $held === null ? null : $this->remember->replace($held, $this->scope->session());
 
         return SetCookies::with($response, $renewed === null ? $this->remember->clearing() : $this->remember->header($renewed));
     }

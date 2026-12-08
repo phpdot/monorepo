@@ -20,6 +20,7 @@ final readonly class Redemption
      * @param string $deviceId
      * @param bool $copied Whether the cookie came back long after it was spent: somebody holds a copy
      * @param bool $repeat Whether it had been spent already, copy or not
+     * @param int $expiresAt When the token ends; a sign-in it renews ends no later
      */
     public function __construct(
         public string $tokenId,
@@ -28,5 +29,6 @@ final readonly class Redemption
         public string $deviceId,
         public bool $copied = false,
         public bool $repeat = false,
+        public int $expiresAt = 0,
     ) {}
 }

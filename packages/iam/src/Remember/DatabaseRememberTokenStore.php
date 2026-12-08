@@ -47,7 +47,7 @@ final readonly class DatabaseRememberTokenStore implements RememberTokenStoreInt
     {
         $row = $this->row($tokenId, $secretHash, $now);
 
-        if ($row === null) {
+        if ($row === null || ($row['revoked_at'] !== null && $row['consumed_at'] === null)) {
             return null;
         }
 
@@ -69,10 +69,10 @@ final readonly class DatabaseRememberTokenStore implements RememberTokenStoreInt
                 [$now, $now, $tokenId, $now],
             ) === 1;
 
-            return $reported ? new Redemption($tokenId, $row['identity_id'], $row['identity_type'], $row['device_id'], true, true) : null;
+            return $reported ? new Redemption($tokenId, $row['identity_id'], $row['identity_type'], $row['device_id'], true, true, $row['expires_at']) : null;
         }
 
-        return $row['revoked_at'] !== null ? null : new Redemption($tokenId, $row['identity_id'], $row['identity_type'], $row['device_id'], false, !$won);
+        return $row['revoked_at'] !== null ? null : new Redemption($tokenId, $row['identity_id'], $row['identity_type'], $row['device_id'], false, !$won, $row['expires_at']);
     }
 
     public function living(string $tokenId, #[SensitiveParameter] string $secretHash, int $now, int $grace): Redemption|null
@@ -83,7 +83,7 @@ final readonly class DatabaseRememberTokenStore implements RememberTokenStoreInt
             return null;
         }
 
-        return new Redemption($tokenId, $row['identity_id'], $row['identity_type'], $row['device_id'], false, $row['consumed_at'] !== null);
+        return new Redemption($tokenId, $row['identity_id'], $row['identity_type'], $row['device_id'], false, $row['consumed_at'] !== null, $row['expires_at']);
     }
 
     public function revoke(string $identityId, string $identityType, string|null $deviceId, string|null $butToken, int $now): int
@@ -123,7 +123,7 @@ final readonly class DatabaseRememberTokenStore implements RememberTokenStoreInt
     }
 
     /**
-     * @return array{identity_id: string, identity_type: string, device_id: string, consumed_at: int|null, revoked_at: int|null}|null
+     * @return array{identity_id: string, identity_type: string, device_id: string, consumed_at: int|null, revoked_at: int|null, expires_at: int}|null
      */
     private function row(string $tokenId, #[SensitiveParameter] string $secretHash, int $now): array|null
     {
@@ -132,7 +132,7 @@ final readonly class DatabaseRememberTokenStore implements RememberTokenStoreInt
         }
 
         $row = $this->connection->selectOne(
-            "SELECT identity_id, identity_type, device_id, secret_hash, consumed_at, revoked_at FROM {$this->table} WHERE id = ? AND expires_at > ?",
+            "SELECT identity_id, identity_type, device_id, secret_hash, consumed_at, revoked_at, expires_at FROM {$this->table} WHERE id = ? AND expires_at > ?",
             [$tokenId, $now],
         );
 
@@ -149,6 +149,7 @@ final readonly class DatabaseRememberTokenStore implements RememberTokenStoreInt
             'device_id' => self::text($row, 'device_id'),
             'consumed_at' => is_numeric($consumed) ? (int) $consumed : null,
             'revoked_at' => is_numeric($revoked) ? (int) $revoked : null,
+            'expires_at' => is_numeric($row['expires_at'] ?? null) ? (int) $row['expires_at'] : 0,
         ];
     }
 
