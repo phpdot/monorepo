@@ -41,6 +41,17 @@ interface MailerInterface
     public function send(Message $message): Receipt;
 
     /**
+     * Send a message in the background: it is recorded now, with whatever transaction is open,
+     * and delivered by a worker afterwards — not lost when the mail server is down, not sent
+     * when the transaction rolls back, retried when delivery fails.
+     *
+     * @param Message $message A complete message; render its bodies before queueing
+     *
+     * @return void
+     */
+    public function queue(Message $message): void;
+
+    /**
      * Starts a message with the sender ("From") set.
      *
      * @param string $email

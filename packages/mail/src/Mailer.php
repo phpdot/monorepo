@@ -16,9 +16,14 @@ namespace PHPdot\Mail;
 
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
+use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Mail\Contract\MailerInterface;
+use PHPdot\Mail\Exception\MailException;
 use PHPdot\Mail\Message\Message;
+use PHPdot\Mail\Queue\MailQueued;
 use PHPdot\Mail\Transport\Transport;
+use Psr\Container\ContainerInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 #[Singleton]
 #[Binds(MailerInterface::class)]
@@ -29,15 +34,34 @@ final class Mailer implements MailerInterface
      *
      * @param MailConfig $config
      * @param Transport $transport
+     * @param ContainerInterface|null $container Yields the event dispatcher queue() needs, when it is called
      */
     public function __construct(
         private readonly MailConfig $config,
         private readonly Transport $transport,
+        private readonly ContainerInterface|null $container = null,
     ) {}
 
     public function send(Message $message): Receipt
     {
         return $this->transport->send($message, $this->config);
+    }
+
+    public function queue(Message $message): void
+    {
+        $events = $this->container?->has(EventDispatcherInterface::class) === true
+            ? $this->container->get(EventDispatcherInterface::class)
+            : null;
+
+        if (!$events instanceof EventDispatcherInterface) {
+            throw new MailException('Mailer::queue() needs an event dispatcher in the container; without one, send the message with send().');
+        }
+
+        if ($message->recipients() === [] && $message->carbonCopies() === [] && $message->blindCarbonCopies() === []) {
+            throw new MailException('A queued message needs at least one recipient.');
+        }
+
+        $events->dispatch(MailQueued::of($message, Envelope::seal(gmdate('Y-m-d\TH:i:sP'), null, null, '')));
     }
 
     public function message(): Message

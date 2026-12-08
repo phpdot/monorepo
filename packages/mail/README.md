@@ -68,6 +68,28 @@ Every message needs a sender: set `fromEmail` in `MailConfig` so chains can omit
 printable ASCII without a colon — so `->header("X-Bad\r\nBcc: …", …)` throws
 `InvalidHeaderNameException` where it is set instead of injecting lines onto the wire.
 
+### Sending in the background
+
+```php
+$mailer->queue(new Message()->to($user->email)->subject('Your report')->html($html));
+```
+
+`queue()` records the message as a `Queue\MailQueued` event and returns; a worker delivers it
+through `Queue\SendQueuedMail`. The message is recorded with whatever database transaction is
+open, so it is not sent if that transaction rolls back, it waits if the mail server is down,
+and a failed delivery is tried again.
+
+It needs what `send()` does not: `phpdot/event` with a publication store
+([`phpdot/event-outbox`](../event-outbox)), the mailer built with the container, and
+`src/Queue` among the directories listener discovery scans. Without an event dispatcher
+`queue()` throws `MailException`.
+
+- Render the bodies first: the worker sends exactly what was queued.
+- The HTML and text bodies are encrypted while the message waits, so a cipher must be bound.
+- An attachment given by path is stored as its path — the file must still be there when the
+  worker runs. An attachment given as data is stored whole.
+- A message with no recipient is refused when queued.
+
 ### Composing without sending
 
 `$mail->message()` starts a bare `Message` you can build and pass around; its getters (`recipients()`,
