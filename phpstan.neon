@@ -19,6 +19,7 @@ parameters:
         - packages/container/src
         - packages/container-swoole/src
         - packages/contracts/src
+        - packages/crypto/src
         - packages/database/src
         - packages/env/src
         - packages/error/src

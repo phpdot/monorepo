@@ -20,6 +20,7 @@ The 42 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/container`](packages/container) | Server-agnostic service scoping for PHP-DI |
 | [`phpdot/container-swoole`](packages/container-swoole) | Swoole context provider and per-request dispatcher for phpdot/container |
 | [`phpdot/contracts`](packages/contracts) | Shared interfaces for the PHPdot ecosystem |
+| [`phpdot/crypto`](packages/crypto) | Encryption, signing, tokens and keys: every value sealed or signed for one purpose, with key rotation. |
 | [`phpdot/database`](packages/database) | Query builder, schema management, and migrations for PHP. Built on Doctrine DBAL. |
 | [`phpdot/env`](packages/env) | Typed, schema-validated, immutable .env configuration for modern PHP. |
 | [`phpdot/error`](packages/error) | Structured error codes with context, translatable messages, and uniform output across every channel. |

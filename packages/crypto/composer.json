@@ -1,0 +1,67 @@
+{
+    "name": "phpdot/crypto",
+    "description": "Encryption, signing, tokens and keys: every value sealed or signed for one purpose, with key rotation.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Omar Hamdan",
+            "email": "omar@phpdot.com"
+        }
+    ],
+    "keywords": [
+        "crypto",
+        "encryption",
+        "signing",
+        "hmac",
+        "aead",
+        "tokens",
+        "key-rotation",
+        "phpdot"
+    ],
+    "require": {
+        "php": ">=8.5",
+        "ext-sodium": "*",
+        "phpdot/console": "^0.7",
+        "phpdot/contracts": "^0.7",
+        "symfony/console": "^8.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/container": "^0.7",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "phpdot/container": "Autowires Crypto as the cipher and the signer, and reads its keys from config/crypto.php (the attributes stay inert until reflected)."
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPdot\\Crypto\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPdot\\Crypto\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=256M",
+        "cs-fix": "php-cs-fixer fix",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "check": [
+            "@test",
+            "@analyse",
+            "@cs-check"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "support": {
+        "source": "https://github.com/phpdot/crypto",
+        "issues": "https://github.com/phpdot/monorepo/issues"
+    }
+}
