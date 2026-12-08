@@ -42,6 +42,7 @@ parameters:
         - packages/pool/src
         - packages/psr3-bridge/src
         - packages/rabbitmq/src
+        - packages/rate-limit/src
         - packages/realtime/src
         - packages/realtime/di.php
         - packages/qrcode/src

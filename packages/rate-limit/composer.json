@@ -1,0 +1,69 @@
+{
+    "name": "phpdot/rate-limit",
+    "description": "A fixed-window rate limiter that counts before it allows, atomic in its store, with a client key and an HTTP middleware.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Omar Hamdan",
+            "email": "omar@phpdot.com"
+        }
+    ],
+    "keywords": [
+        "rate-limit",
+        "throttle",
+        "limiter",
+        "middleware",
+        "redis",
+        "phpdot"
+    ],
+    "require": {
+        "php": ">=8.5",
+        "psr/container": "^2.0",
+        "psr/http-message": "^2.0",
+        "psr/http-server-handler": "^1.0",
+        "psr/http-server-middleware": "^1.0"
+    },
+    "require-dev": {
+        "ext-redis": "*",
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "nyholm/psr7": "^1.8",
+        "phpdot/container": "^0.7",
+        "phpdot/redis": "^0.7",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "phpdot/container": "Autowires the limiter and reads config/rate-limit.php (the attributes stay inert until reflected).",
+        "phpdot/redis": "The store shared by every server: RedisLimitStore counts through its connection."
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPdot\\RateLimit\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPdot\\RateLimit\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=256M",
+        "cs-fix": "php-cs-fixer fix",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "check": [
+            "@test",
+            "@analyse",
+            "@cs-check"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "support": {
+        "source": "https://github.com/phpdot/rate-limit",
+        "issues": "https://github.com/phpdot/monorepo/issues"
+    }
+}

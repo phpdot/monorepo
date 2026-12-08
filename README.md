@@ -42,6 +42,7 @@ The 42 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/psr3-bridge`](packages/psr3-bridge) | PSR-3 logger bridge into the PHPdot writer pipeline. |
 | [`phpdot/qrcode`](packages/qrcode) | Coroutine-safe QR code generation with SVG, PNG and data-URI renderers for the PHPdot ecosystem. |
 | [`phpdot/rabbitmq`](packages/rabbitmq) | RabbitMQ client for PHP: publish, consume, retry, dead letter, topology. |
+| [`phpdot/rate-limit`](packages/rate-limit) | A fixed-window rate limiter that counts before it allows, atomic in its store, with a client key and an HTTP middleware. |
 | [`phpdot/realtime`](packages/realtime) | Real-time WebSocket engine — rooms, channels, presence, broadcast. Transport-agnostic: depends only on phpdot/contracts, never a concrete server. |
 | [`phpdot/redis`](packages/redis) | Coroutine-safe Redis client wrapping ext-redis with auto-reconnect, exponential backoff, exception translation, and a pool connector for phpdot/pool. |
 | [`phpdot/routing`](packages/routing) | High-performance segment-trie routing for PHP. PSR-7/15/17 compliant. |
