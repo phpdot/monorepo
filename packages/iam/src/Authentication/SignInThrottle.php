@@ -13,26 +13,45 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authentication;
 
+use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Identities\IdentityContext;
 use PHPdot\Iam\Identities\Request\WebRequestDetails;
 use PHPdot\RateLimit\ClientKey;
 use PHPdot\RateLimit\RateLimiter;
+use Psr\Container\ContainerInterface;
 
 final readonly class SignInThrottle implements LoginThrottleInterface
 {
+    /**
+     * @param RateLimiter $limiter
+     * @param IdentityContext $context
+     * @param IamConfig $config
+     * @param ContainerInterface|null $container Asked for a tracer when one is bound
+     */
     public function __construct(
         private RateLimiter $limiter,
         private IdentityContext $context,
         private IamConfig $config,
+        private ContainerInterface|null $container,
     ) {}
 
     /**
-     * Both counters always run, also when one is already over its mark.
+     * Both counters always run, also when one is already over its mark. A request that brings
+     * no client address is counted with every other such request, and reported: it means the
+     * trusted proxies or the client-address header are not configured.
      */
     public function allows(string $key): bool
     {
+        if ($this->client() === ClientKey::UNKNOWN) {
+            $tracer = $this->container !== null && $this->container->has(TracerInterface::class) ? $this->container->get(TracerInterface::class) : null;
+
+            if ($tracer instanceof TracerInterface) {
+                $tracer->channel('auth')->warning('signin.no_client_address');
+            }
+        }
+
         $pair = $this->limiter->spend($this->pair($key), $this->config->throttleAccountAttempts, $this->config->throttleSeconds);
         $address = $this->limiter->spend($this->address(), $this->config->throttleAddressAttempts, $this->config->throttleSeconds);
 

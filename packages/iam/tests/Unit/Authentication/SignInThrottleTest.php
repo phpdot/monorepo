@@ -12,10 +12,13 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Tests\Unit\Authentication;
 
+use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Iam\Authentication\SignInThrottle;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Identities\IdentityContext;
 use PHPdot\Iam\Identities\Request\WebRequestDetails;
+use PHPdot\Iam\Tests\Support\ArrayContainer;
+use PHPdot\Iam\Tests\Support\RecordingTracer;
 use PHPdot\RateLimit\Config\RateLimitConfig;
 use PHPdot\RateLimit\RateLimiter;
 use PHPdot\RateLimit\Store\MemoryLimitStore;
@@ -30,10 +33,13 @@ final class SignInThrottleTest extends TestCase
 
     private SignInThrottle $throttle;
 
+    private RecordingTracer $tracer;
+
     protected function setUp(): void
     {
         $this->context = new IdentityContext();
-        $this->throttle = new SignInThrottle(new RateLimiter(new MemoryLimitStore(fn(): int => $this->now), new RateLimitConfig()), $this->context, new IamConfig());
+        $this->tracer = new RecordingTracer();
+        $this->throttle = new SignInThrottle(new RateLimiter(new MemoryLimitStore(fn(): int => $this->now), new RateLimitConfig()), $this->context, new IamConfig(), new ArrayContainer([TracerInterface::class => $this->tracer]));
         $this->from('198.51.100.7');
     }
 
@@ -41,65 +47,65 @@ final class SignInThrottleTest extends TestCase
     public function attemptsCloseAnAccountOnlyToTheAddressThatMadeThem(): void
     {
         for ($attempt = 1; $attempt <= 5; $attempt++) {
-            self::assertTrue($this->throttle->allows('account:ada@example.test'), "attempt {$attempt}");
+            self::assertTrue($this->throttle->allows('account:ada@example.com'), "attempt {$attempt}");
         }
 
-        self::assertFalse($this->throttle->allows('account:ADA@example.test'), 'the sixth, however the account is spelled');
+        self::assertFalse($this->throttle->allows('account:ADA@example.com'), 'the sixth, however the account is spelled');
 
         $this->from('203.0.113.9');
 
-        self::assertTrue($this->throttle->allows('account:ada@example.test'), 'the owner is never locked out from elsewhere');
+        self::assertTrue($this->throttle->allows('account:ada@example.com'), 'the owner is never locked out from elsewhere');
     }
 
     #[Test]
     public function aGoodSignInForgivesThePairAndLeavesTheAddressCounted(): void
     {
         for ($attempt = 1; $attempt <= 5; $attempt++) {
-            $this->throttle->allows('account:ada@example.test');
+            $this->throttle->allows('account:ada@example.com');
         }
 
-        $this->throttle->clear('account:ada@example.test');
+        $this->throttle->clear('account:ada@example.com');
 
-        self::assertTrue($this->throttle->allows('account:ada@example.test'));
+        self::assertTrue($this->throttle->allows('account:ada@example.com'));
 
         for ($attempt = 1; $attempt <= 15; $attempt++) {
-            self::assertTrue($this->throttle->allows("account:other{$attempt}@example.test"), "address attempt {$attempt}");
+            self::assertTrue($this->throttle->allows("account:other{$attempt}@example.com"), "address attempt {$attempt}");
         }
 
-        self::assertFalse($this->throttle->allows('account:last@example.test'), 'success took back only its own attempt: 4 + 1 + 15 stand, this is the 21st');
+        self::assertFalse($this->throttle->allows('account:last@example.com'), 'success took back only its own attempt: 4 + 1 + 15 stand, this is the 21st');
     }
 
     #[Test]
     public function oneAddressIsClosedAtItsOwnMarkWhateverAccountsItTries(): void
     {
         for ($attempt = 1; $attempt <= 20; $attempt++) {
-            self::assertTrue($this->throttle->allows("account:person{$attempt}@example.test"));
+            self::assertTrue($this->throttle->allows("account:person{$attempt}@example.com"));
         }
 
-        self::assertFalse($this->throttle->allows('account:fresh@example.test'));
+        self::assertFalse($this->throttle->allows('account:fresh@example.com'));
 
         $this->from('203.0.113.9');
 
-        self::assertTrue($this->throttle->allows('account:fresh@example.test'));
+        self::assertTrue($this->throttle->allows('account:fresh@example.com'));
     }
 
     #[Test]
     public function everyCounterRunsOutByItselfAndAFailureCountsNothingMore(): void
     {
         for ($attempt = 1; $attempt <= 5; $attempt++) {
-            self::assertTrue($this->throttle->allows('account:ada@example.test'));
-            $this->throttle->registerFailure('account:ada@example.test');
+            self::assertTrue($this->throttle->allows('account:ada@example.com'));
+            $this->throttle->registerFailure('account:ada@example.com');
         }
 
-        self::assertFalse($this->throttle->allows('account:ada@example.test'), 'five attempts were counted, not ten');
+        self::assertFalse($this->throttle->allows('account:ada@example.com'), 'five attempts were counted, not ten');
 
         $this->now += 899;
 
-        self::assertFalse($this->throttle->allows('account:ada@example.test'));
+        self::assertFalse($this->throttle->allows('account:ada@example.com'));
 
         $this->now += 1;
 
-        self::assertTrue($this->throttle->allows('account:ada@example.test'), 'the window runs from the first attempt and is not pushed by later ones');
+        self::assertTrue($this->throttle->allows('account:ada@example.com'), 'the window runs from the first attempt and is not pushed by later ones');
     }
 
     #[Test]
@@ -107,22 +113,44 @@ final class SignInThrottleTest extends TestCase
     {
         for ($attempt = 1; $attempt <= 5; $attempt++) {
             $this->from('2001:db8:1:2::' . $attempt);
-            $this->throttle->allows('account:ada@example.test');
+            $this->throttle->allows('account:ada@example.com');
         }
 
         $this->from('2001:db8:1:2:ffff::1');
-        self::assertFalse($this->throttle->allows('account:ada@example.test'));
+        self::assertFalse($this->throttle->allows('account:ada@example.com'));
 
         $this->from('2001:db8:1:3::1');
-        self::assertTrue($this->throttle->allows('account:ada@example.test'));
+        self::assertTrue($this->throttle->allows('account:ada@example.com'));
 
         $this->context->setRequest(null);
 
         for ($attempt = 1; $attempt <= 5; $attempt++) {
-            self::assertTrue($this->throttle->allows('account:ada@example.test'));
+            self::assertTrue($this->throttle->allows('account:ada@example.com'));
         }
 
-        self::assertFalse($this->throttle->allows('account:ada@example.test'), 'rather than no counter at all');
+        self::assertFalse($this->throttle->allows('account:ada@example.com'), 'rather than no counter at all');
+    }
+
+    #[Test]
+    public function aSignInWithoutAClientAddressIsStillCountedAndIsReportedAsAMisconfiguration(): void
+    {
+        self::assertTrue($this->throttle->allows('account:ada@example.com'));
+        self::assertSame([], $this->tracer->logs, 'a request with an address is nothing to report');
+
+        foreach ([null, new WebRequestDetails(ip: ''), new WebRequestDetails(ip: 'not-an-address')] as $request) {
+            $this->tracer->logs = [];
+            $this->context->setRequest($request);
+
+            self::assertTrue($this->throttle->allows('account:bob@example.com'));
+            self::assertSame([['auth', 'warning', 'signin.no_client_address']], array_map(static fn(array $log): array => [$log['channel'], $log['level'], $log['message']], $this->tracer->logs));
+            self::assertStringNotContainsString('bob@example.com', json_encode($this->tracer->logs, JSON_THROW_ON_ERROR), 'the account is not written to the log');
+        }
+
+        $this->tracer->logs = [];
+        $this->throttle->clear('account:bob@example.com');
+        $this->throttle->registerFailure('account:bob@example.com');
+
+        self::assertSame([], $this->tracer->logs, 'reported once per attempt, when it is asked');
     }
 
     #[Test]
@@ -132,6 +160,7 @@ final class SignInThrottleTest extends TestCase
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->now), new RateLimitConfig()),
             $this->context,
             new IamConfig(throttleAccountAttempts: 2, throttleAddressAttempts: 3, throttleSeconds: 60),
+            null,
         );
 
         self::assertSame([true, true, false], [$throttle->allows('account:a'), $throttle->allows('account:a'), $throttle->allows('account:a')]);
