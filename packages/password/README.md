@@ -50,10 +50,11 @@ $hasher->needsRehash($hash);        // an older pepper or an older cost: hash ag
   one the hash is plain Argon2id.
 - **The pepper's id is inside the hash** (`p2:`). After a rotation the older pepper still
   verifies and `needsRehash()` is true, so each hash is upgraded quietly at its next sign-in.
-- **Hashes that name no pepper still verify:** a plain Argon2id hash, and a hash made with
-  pepper 1 before ids were written. Both ask to be made again.
-- A hash whose pepper is gone costs a whole verification all the same, so no account is told
-  apart by time.
+- **A hash that names no pepper still verifies**, read one way: as made without a pepper, or —
+  with `bareHashesKeyed` — as made with pepper 1 before ids were written. It asks to be made
+  again once a pepper is set.
+- Every verification runs Argon2id exactly once, also for a hash whose pepper is gone, so no
+  account is told apart by time.
 
 `PasswordHasher` is the `PasswordHasherInterface` of `phpdot/contracts`.
 
@@ -133,6 +134,7 @@ return [
 | `minLength` | `10` | The fewest characters |
 | `maxBytes` | `1024` | The most bytes |
 | `siteWords` | `[]` | Words of the site itself that no password may be built on |
+| `bareHashesKeyed` | `false` | What a stored hash without a pepper id is: `false`, made without a pepper; `true`, made with pepper 1 |
 
 ## Architecture
 

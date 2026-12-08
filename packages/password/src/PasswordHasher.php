@@ -55,23 +55,19 @@ final readonly class PasswordHasher implements PasswordHasherInterface
 
     /**
      * A hash that names a pepper is verified with that pepper, current or older. A hash that
-     * names none was made without a pepper, or with pepper 1 before ids were written: both are
-     * tried. A hash whose pepper is gone still costs a whole verification, so no account is
-     * told apart by time.
+     * names none is read the one way the configuration says: made without a pepper, or made
+     * with pepper 1 before ids were written. Whatever the hash, exactly one verification runs —
+     * also for a hash whose pepper is gone — so no account is told apart by time.
      */
     public function verify(#[SensitiveParameter] string $plain, string $hash): bool
     {
         [$id, $argon] = self::split($hash);
 
-        if ($id === null) {
-            $first = $this->peppers[1] ?? null;
-            $bare = password_verify($plain, $hash);
-            $keyed = $first !== null && password_verify(self::keyed($plain, $first), $hash);
-
-            return $bare || $keyed;
+        if ($id === null && !$this->config->bareHashesKeyed) {
+            return password_verify($plain, $hash);
         }
 
-        $pepper = $this->peppers[$id] ?? null;
+        $pepper = $this->peppers[$id ?? 1] ?? null;
         $right = password_verify(self::keyed($plain, $pepper ?? self::NO_PEPPER), $argon);
 
         return $pepper !== null && $right;

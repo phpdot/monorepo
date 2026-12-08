@@ -38,6 +38,7 @@ final readonly class PasswordConfig
      * @param int $minLength The fewest characters a password may have
      * @param int $maxBytes The most bytes a password may have
      * @param array<array-key, mixed> $siteWords Words of the site itself, which no password may be built on
+     * @param bool $bareHashesKeyed What a stored hash that names no pepper is: false, made without a pepper; true, made with pepper 1 before ids were written
      *
      * @throws PasswordException When a value cannot be used
      */
@@ -53,6 +54,7 @@ final readonly class PasswordConfig
         public int $minLength = 10,
         public int $maxBytes = 1024,
         array $siteWords = [],
+        public bool $bareHashesKeyed = false,
     ) {
         if ($pepperId < 1 || $pepperId > 99999) {
             throw PasswordException::invalidConfiguration('pepperId', 'it is a number from 1 to 99999');
