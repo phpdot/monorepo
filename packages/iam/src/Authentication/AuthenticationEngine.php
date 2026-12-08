@@ -41,6 +41,7 @@ final readonly class AuthenticationEngine
      * @param ClockInterface $clock Reads the wall clock for pending-auth expiry
      * @param int $pendingTtl Seconds a half-finished login may live before it expires closed
      * @param LoginThrottleInterface $throttle Consulted around every attempt
+     * @param int $pendingTries Wrong proofs one pending sign-in may take; the last one ends it. 1: the first does
      */
     public function __construct(
         private array $stages,
@@ -49,6 +50,7 @@ final readonly class AuthenticationEngine
         private ClockInterface $clock = new SystemClock(),
         private int $pendingTtl = 300,
         private LoginThrottleInterface $throttle = new NullThrottle(),
+        private int $pendingTries = 1,
     ) {}
 
     /**
@@ -176,7 +178,11 @@ final readonly class AuthenticationEngine
         $result = $stage($credentials);
 
         if (!$result->isAuthenticated() || $result->identity === null) {
-            $this->store->clear();
+            if ($pending->tries + 1 < $this->pendingTries) {
+                $this->store->put($pending->tried());
+            } else {
+                $this->store->clear();
+            }
 
             return $result->isFailed() ? $result : AuthenticationResult::failed('factor_failed');
         }
@@ -223,6 +229,7 @@ final readonly class AuthenticationEngine
             $merged,
             $pending->expiresAt,
             $proven,
+            $pending->tries,
         );
         $this->store->put($rebuilt);
 

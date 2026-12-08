@@ -41,6 +41,30 @@ final class SessionPendingAuthStoreTest extends TestCase
     }
 
     #[Test]
+    public function theTriesSpentAreKeptAndAnUnreadableCountIsNoPendingSignIn(): void
+    {
+        $session = new ArraySession();
+        $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, tries: 3));
+
+        self::assertSame(3, $store->get()?->tries);
+
+        foreach ([-1, '3', 2.5, []] as $unreadable) {
+            $session->set('_pending_auth.tries', $unreadable);
+
+            self::assertNull($store->get(), 'never read as tries not spent');
+        }
+
+        $session->remove('_pending_auth.tries');
+
+        self::assertSame(0, $store->get()?->tries, 'a sign-in begun before the count existed');
+
+        $store->clear();
+
+        self::assertFalse($session->has('_pending_auth.tries'));
+    }
+
+    #[Test]
     public function getIsNullWhenNothingIsStored(): void
     {
         $store = new SessionPendingAuthStore(new ArraySession(), new DefaultIdentityReconstructor());

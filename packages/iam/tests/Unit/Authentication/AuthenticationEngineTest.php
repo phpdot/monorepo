@@ -6,6 +6,7 @@ namespace PHPdot\Iam\Tests\Unit\Authentication;
 
 use PHPdot\Iam\Authentication\AuthenticationEngine;
 use PHPdot\Iam\Authentication\AuthenticationResult;
+use PHPdot\Iam\Authentication\Contract\CredentialsInterface;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
 use PHPdot\Iam\Authentication\NullThrottle;
 use PHPdot\Iam\Authentication\PasswordCredentials;
@@ -362,6 +363,124 @@ final class AuthenticationEngineTest extends TestCase
         self::assertSame([], $throttle->failures);
     }
 
+    #[Test]
+    public function withMoreTriesAWrongProofKeepsThePendingSignInUntilTheLastOne(): void
+    {
+        $alice = new UserIdentity('alice');
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->checkingOtpStage($alice)],
+            policy: $this->policy(new RequirementSet([new Requirement('otp')])),
+            store: $store,
+            pendingTries: 3,
+        );
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        self::assertSame(0, $store->get()?->tries);
+
+        foreach ([1, 2] as $wrong) {
+            $result = $engine->attempt(new OtpCredentials('wrong'));
+
+            self::assertTrue($result->isFailed());
+            self::assertSame('bad_code', $result->reason, 'the stage says why');
+            self::assertSame($wrong, $store->get()?->tries);
+            self::assertSame('otp', $store->get()?->current()->factor);
+        }
+
+        $result = $engine->attempt(new OtpCredentials('wrong'));
+
+        self::assertSame('bad_code', $result->reason);
+        self::assertNull($store->get(), 'the last try was wrong: the sign-in starts over');
+    }
+
+    #[Test]
+    public function aRightProofAfterWrongOnesStillSignsIn(): void
+    {
+        $alice = new UserIdentity('alice');
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->checkingOtpStage($alice)],
+            policy: $this->policy(new RequirementSet([new Requirement('otp')])),
+            store: $store,
+            pendingTries: 3,
+        );
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        $engine->attempt(new OtpCredentials('wrong'));
+        $engine->attempt(new OtpCredentials('wrong'));
+        $result = $engine->attempt(new OtpCredentials('correct'));
+
+        self::assertTrue($result->isAuthenticated());
+        self::assertNull($store->get());
+    }
+
+    #[Test]
+    public function onlyAWrongProofSpendsATry(): void
+    {
+        $alice = new UserIdentity('alice');
+        $throttle = new CountingThrottle();
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->checkingOtpStage($alice), $this->emailStage($alice)],
+            policy: $this->policy(new RequirementSet([new Requirement('otp')])),
+            store: $store,
+            throttle: $throttle,
+            pendingTries: 2,
+        );
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+
+        self::assertSame('unexpected_factor', $engine->attempt(new EmailCredentials('token'))->reason);
+        self::assertSame(0, $store->get()?->tries);
+
+        $throttle->closed = true;
+        self::assertSame('throttled', $engine->attempt(new OtpCredentials('wrong'))->reason);
+        self::assertSame(0, $store->get()?->tries);
+
+        $throttle->closed = false;
+        $engine->attempt(new OtpCredentials('wrong'));
+        self::assertSame(1, $store->get()?->tries);
+    }
+
+    #[Test]
+    public function aProofOfSomeoneElseEndsThePendingSignInWhateverTriesAreLeft(): void
+    {
+        $alice = new UserIdentity('alice');
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->otpStage(new UserIdentity('bob'))],
+            policy: $this->policy(new RequirementSet([new Requirement('otp')])),
+            store: $store,
+            pendingTries: 5,
+        );
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+
+        self::assertSame('factor_identity_mismatch', $engine->attempt(new OtpCredentials('code'))->reason);
+        self::assertNull($store->get());
+    }
+
+    #[Test]
+    public function theTriesBelongToTheWholeSignInNotToEachStep(): void
+    {
+        $alice = new UserIdentity('alice');
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->checkingOtpStage($alice), $this->emailStage($alice)],
+            policy: $this->policy(new RequirementSet([new Requirement('otp'), new Requirement('email')])),
+            store: $store,
+            pendingTries: 2,
+        );
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        $engine->attempt(new OtpCredentials('wrong'));
+        $result = $engine->attempt(new OtpCredentials('correct'));
+
+        self::assertTrue($result->isPending());
+        self::assertSame('email', $store->get()?->current()->factor);
+        self::assertSame(1, $store->get()?->tries, 'a right step does not give the tries back');
+    }
+
     /**
      * @param list<\PHPdot\Iam\Authentication\Contract\AuthenticationStageInterface> $stages
      */
@@ -372,8 +491,9 @@ final class AuthenticationEngineTest extends TestCase
         ClockInterface $clock = new SystemClock(),
         int $pendingTtl = 300,
         LoginThrottleInterface $throttle = new NullThrottle(),
+        int $pendingTries = 1,
     ): AuthenticationEngine {
-        return new AuthenticationEngine($stages, $policy, $store, $clock, $pendingTtl, $throttle);
+        return new AuthenticationEngine($stages, $policy, $store, $clock, $pendingTtl, $throttle, $pendingTries);
     }
 
     private function policy(null|RequirementSet $next): FakePolicy
@@ -401,6 +521,17 @@ final class AuthenticationEngineTest extends TestCase
             'otp',
             OtpCredentials::class,
             static fn(): AuthenticationResult => $success
+                ? AuthenticationResult::authenticated($identity)
+                : AuthenticationResult::failed('bad_code'),
+        );
+    }
+
+    private function checkingOtpStage(UserIdentity $identity): FakeStage
+    {
+        return new FakeStage(
+            'otp',
+            OtpCredentials::class,
+            static fn(CredentialsInterface $given): AuthenticationResult => $given instanceof OtpCredentials && $given->code === 'correct'
                 ? AuthenticationResult::authenticated($identity)
                 : AuthenticationResult::failed('bad_code'),
         );

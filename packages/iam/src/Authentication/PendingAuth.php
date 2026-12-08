@@ -29,6 +29,7 @@ final readonly class PendingAuth
      * @param list<string> $provenFactors Every factor proven so far, the identifying one first — carried as
      *                                    state because the remaining requirements shrink as factors are satisfied
      * @param array<string, mixed> $attributes Context snapshot taken at the fresh attempt, kept to resume safely
+     * @param int $tries Wrong proofs given since the sign-in began; they belong to the whole sign-in, not to one step
      */
     public function __construct(
         public IdentityInterface $identity,
@@ -37,7 +38,12 @@ final readonly class PendingAuth
         public array $attributes = [],
         public null|DateTimeImmutable $expiresAt = null,
         public array $provenFactors = [],
+        public int $tries = 0,
     ) {
+        if ($tries < 0) {
+            throw new InvalidRequirementException("PendingAuth tries {$tries} cannot be negative.");
+        }
+
         if ($requirements->isEmpty()) {
             throw new InvalidRequirementException(
                 'PendingAuth requires a non-empty RequirementSet; an empty set completes immediately.',
@@ -81,6 +87,23 @@ final readonly class PendingAuth
             $this->attributes,
             $this->expiresAt,
             $this->provenFactors,
+            $this->tries,
+        );
+    }
+
+    /**
+     * The same pending sign-in with one more wrong proof counted.
+     */
+    public function tried(): self
+    {
+        return new self(
+            $this->identity,
+            $this->requirements,
+            $this->satisfied,
+            $this->attributes,
+            $this->expiresAt,
+            $this->provenFactors,
+            $this->tries + 1,
         );
     }
 }
