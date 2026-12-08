@@ -206,8 +206,8 @@ final class CryptoTest extends TestCase
         $sign = hash_hkdf('sha256', self::FIRST, 32, 'phpdot/crypto v1 sign');
 
         self::assertNotSame($seal, $sign);
-        self::assertFalse($crypto->verifies(hash_hmac('sha256', pack('N', 1) . 'p' . 'data', $seal, true), 'data', 'p'));
-        self::assertTrue($crypto->verifies(hash_hmac('sha256', pack('N', 1) . 'p' . 'data', $sign, true), 'data', 'p'));
+        self::assertFalse($crypto->verifies(hash_hmac('sha256', "plain\0" . pack('N', 1) . 'p' . 'data', $seal, true), 'data', 'p'));
+        self::assertTrue($crypto->verifies(hash_hmac('sha256', "plain\0" . pack('N', 1) . 'p' . 'data', $sign, true), 'data', 'p'));
     }
 
     #[Test]
@@ -235,6 +235,24 @@ final class CryptoTest extends TestCase
         self::assertFalse($crypto->verifiesStill('', 'user=123', 'link.reset'));
         self::assertFalse($crypto->verifiesStill('1000600.short', 'user=123', 'link.reset', now: 1_000_000));
         self::assertFalse($crypto->verifiesStill(sodium_bin2base64($crypto->mac('user=123', 'link.reset'), SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING), 'user=123', 'link.reset'));
+    }
+
+    #[Test]
+    public function aPlainSignatureIsNeverATimedOneNorATimedOneAPlainOne(): void
+    {
+        $crypto = self::crypto(self::FIRST);
+        $encode = static fn(string $raw): string => sodium_bin2base64($raw, SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
+
+        $forged = '9999999999.' . $encode($crypto->mac('9999999999|user=123', 'link.reset'));
+        self::assertFalse($crypto->verifiesStill($forged, 'user=123', 'link.reset', now: 1_000_000), 'a plain signature over "expiry|data" is not a timed one');
+
+        $timed = $crypto->macFor('user=123', 'link.reset', 600, now: 1_000_000);
+        $raw = sodium_base642bin(substr($timed, strlen('1000600.')), SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
+        self::assertFalse($crypto->verifies($raw, '1000600|user=123', 'link.reset'), 'a timed signature is not a plain one over "expiry|data"');
+        self::assertFalse($crypto->verifies($raw, 'user=123', 'link.reset'));
+
+        $shifted = $crypto->macFor('0|x', 'p', 600, now: 1_000_000);
+        self::assertFalse($crypto->verifiesStill('10006000' . substr($shifted, strlen('1000600')), '|x', 'p', now: 1_000_000), 'the expiry and the data never run together');
     }
 
     #[Test]

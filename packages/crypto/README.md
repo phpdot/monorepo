@@ -119,7 +119,7 @@ is never hashed with it.
 | Part | How |
 |---|---|
 | Sealing | XChaCha20-Poly1305 with a random nonce; the version, the key id and the purpose are authenticated with the value |
-| Signing | HMAC-SHA256 over the purpose, its length and the data |
+| Signing | HMAC-SHA256 over the kind of signature, the purpose with its length, and the data. A timed signature is another kind and carries its expiry apart from the data, so neither is ever accepted as the other |
 | Sub-keys | Each key gives one sub-key to seal with and one to sign with (HKDF-SHA256) |
 | Sealed text | `v1.{key id}.{base64url(nonce + sealed)}` |
 

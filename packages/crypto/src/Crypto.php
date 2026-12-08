@@ -34,6 +34,10 @@ final readonly class Crypto implements CipherInterface, SignerInterface
 
     private const string TIMED = '/^([1-9][0-9]{0,11})\.([A-Za-z0-9_-]{43})$/D';
 
+    private const string PLAIN = 'plain';
+
+    private const string TIMED_UNTIL = 'until:';
+
     private Keyring $keys;
 
     /**
@@ -124,7 +128,7 @@ final readonly class Crypto implements CipherInterface, SignerInterface
      */
     public function mac(string $data, string $purpose): string
     {
-        return hash_hmac('sha256', self::signed($data, $purpose), $this->keys->signing(), true);
+        return hash_hmac('sha256', self::signed(self::PLAIN, $data, $purpose), $this->keys->signing(), true);
     }
 
     /**
@@ -135,14 +139,7 @@ final readonly class Crypto implements CipherInterface, SignerInterface
      */
     public function verifies(string $mac, string $data, string $purpose): bool
     {
-        $signed = self::signed($data, $purpose);
-        $right = false;
-
-        foreach ($this->keys->verifying() as $key) {
-            $right = hash_equals(hash_hmac('sha256', $signed, $key, true), $mac) || $right;
-        }
-
-        return $right;
+        return $this->matches($mac, self::signed(self::PLAIN, $data, $purpose));
     }
 
     /**
@@ -160,7 +157,9 @@ final readonly class Crypto implements CipherInterface, SignerInterface
     {
         $expires = ($now ?? time()) + max(1, $seconds);
 
-        return $expires . '.' . sodium_bin2base64($this->mac($expires . '|' . $data, $purpose), SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
+        $mac = hash_hmac('sha256', self::signed(self::TIMED_UNTIL . $expires, $data, $purpose), $this->keys->signing(), true);
+
+        return $expires . '.' . sodium_bin2base64($mac, SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
     }
 
     /**
@@ -176,7 +175,7 @@ final readonly class Crypto implements CipherInterface, SignerInterface
     public function verifiesStill(string $mac, string $data, string $purpose, int|null $now = null): bool
     {
         if (preg_match(self::TIMED, $mac, $parts) !== 1) {
-            self::signed($data, $purpose);
+            self::signed(self::PLAIN, $data, $purpose);
 
             return false;
         }
@@ -187,7 +186,22 @@ final readonly class Crypto implements CipherInterface, SignerInterface
             return false;
         }
 
-        return $this->verifies($raw, $parts[1] . '|' . $data, $purpose) && (int) $parts[1] > ($now ?? time());
+        return $this->matches($raw, self::signed(self::TIMED_UNTIL . $parts[1], $data, $purpose)) && (int) $parts[1] > ($now ?? time());
+    }
+
+    /**
+     * Whether the signature is this text's under any key. Every key is tried, however early one
+     * matches.
+     */
+    private function matches(string $mac, string $signed): bool
+    {
+        $right = false;
+
+        foreach ($this->keys->verifying() as $key) {
+            $right = hash_equals(hash_hmac('sha256', $signed, $key, true), $mac) || $right;
+        }
+
+        return $right;
     }
 
     private static function bound(int $id, string $purpose): string
@@ -199,12 +213,17 @@ final readonly class Crypto implements CipherInterface, SignerInterface
         return self::VERSION . '.' . $id . '.' . $purpose;
     }
 
-    private static function signed(string $data, string $purpose): string
+    /**
+     * What is signed: the kind of signature, then the purpose with its length, then the data.
+     * The kind ends at a zero byte, so a plain signature is never a timed one, and a timed one
+     * carries its expiry apart from the data.
+     */
+    private static function signed(string $kind, string $data, string $purpose): string
     {
         if ($purpose === '') {
             throw InvalidPurposeException::empty();
         }
 
-        return pack('N', strlen($purpose)) . $purpose . $data;
+        return $kind . "\0" . pack('N', strlen($purpose)) . $purpose . $data;
     }
 }
