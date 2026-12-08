@@ -165,6 +165,17 @@ Inside a phpdot/container application, `HttpConfig` is hydrated from `config/htt
 
 After configuration, `ip()`, `scheme()`, `host()`, `port()`, `isSecure()` automatically read from forwarded headers when the request comes through a trusted proxy.
 
+When the proxy names the client in a header that holds one address, name that header in `clientIpHeader`:
+
+```php
+$config = new HttpConfig(
+    trustedProxies: ['10.0.0.0/8'],
+    clientIpHeader: 'X-Real-IP',
+);
+```
+
+`ip()` then returns that header's value, but only for a request a trusted proxy sent and only when the value is one valid IP address; otherwise it resolves the address as before. It needs no `trustedHeaders` bit, and from anyone who is not a trusted proxy the header is ignored.
+
 Header constants:
 
 ```php
@@ -510,6 +521,7 @@ use PHPdot\Http\Message\Request;
 return [
     'trustedProxies' => [],
     'trustedHeaders' => 0,
+    'clientIpHeader' => null,
     'cookie' => [
         'secure'      => true,
         'httpOnly'    => true,
