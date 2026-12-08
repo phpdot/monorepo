@@ -17,6 +17,7 @@ you wrote.
 - [Devices, sessions and remember-me](#devices-sessions-and-remember-me)
 - [Signing in](#signing-in)
 - [The second step](#the-second-step)
+- [Passkeys](#passkeys)
 - [A code by e-mail](#a-code-by-e-mail)
 - [Storage contract](#storage-contract)
 - [Architecture](#architecture)
@@ -135,7 +136,7 @@ Lengths, the prefix and the reserved words come from the `iam` configuration
 ## Devices, sessions and remember-me
 
 `iam:install` creates the tables (`iam_sessions`, `iam_remember_tokens`, `iam_known_devices`, `iam_totp`,
-`iam_backup_codes`, `iam_signin_codes`; the prefix is the `tablePrefix` setting). Running it again adds the ones a schema does not have yet. The ready stores need `phpdot/database`; any other store implements the same contracts.
+`iam_backup_codes`, `iam_signin_codes`, `iam_passkeys`; the prefix is the `tablePrefix` setting). Running it again adds the ones a schema does not have yet. The ready stores need `phpdot/database`; any other store implements the same contracts.
 
 ```php
 // a sign-in completed: register it, remember the browser
@@ -229,6 +230,41 @@ $answer = $second->answer($id, $type, SecondStep::APP, $code, confirming: true);
 - Turning the second step on or off signs every other device out and ends its remember tokens.
   `Event\SecondStepChanged` tells what changed and how many backup codes are left.
 - Needs `phpdot/totp`, `phpdot/rate-limit` and, for the ready store, `phpdot/database`.
+
+## Passkeys
+
+A passkey signs a person in alone, or answers the second step of a sign-in that waits. With `phpdot/webauthn`
+installed and its `WebauthnConfig` set (the relying party id and the allowed origins come from configuration,
+never from the request):
+
+```php
+$options = $passkeys->offer($id, $type, $email, $name);                  // JSON for navigator.credentials.create()
+$added   = $second->addPasskey($id, $type, $browserAnswer, 'My laptop'); // ['id' => …, 'codes' => backup codes] or null
+$passkeys->held($id, $type);                                             // list<HeldPasskey>
+$passkeys->rename($id, $type, $passkeyId, 'Work key');
+$second->removePasskey($id, $type, $passkeyId);                          // PasskeyRemoval
+
+$options = $passkeys->ask();                                             // to sign in: any passkey
+$options = $passkeys->ask($id, $type);                                   // second step: one of this identity's
+$engine->attempt(new PasskeyCredentials($browserAnswer));                // Stages\PasskeyStage
+```
+
+- **An answer stands only for the last thing this browser was asked**, once, for the purpose and the person it
+  was asked about. Who a passkey proves is read from the store, never from the answer.
+- **Signing in with a passkey alone:** the stage proves the passkey and asks your `IdentityReconstructorInterface`
+  for the identity; null refuses. Let the policy ask nothing more after the `passkey` factor. The attempt names no
+  account, so `SignInThrottle` counts it for the address alone.
+- **As a second step** it shares the door with the app and the backup codes: let the policy require
+  `Requirement::anyOf(SecondStep::PASSKEY, SecondStep::APP, SecondStep::BACKUP)`. A passkey turns the second step
+  on like an app does, and the first one brings the backup codes.
+- **The last way in:** bind `SecondStep\Contract\OtherWaysInInterface` to say whether an identity can still sign
+  in without a passkey; while it says no, its last passkey is not removed (`PasskeyRemoval::LastWayIn`). Unbound,
+  nothing is asked.
+- **A counter that goes back** refuses the answer, keeps nothing and dispatches `Passkeys\Event\PasskeyCounterWentBack`.
+- Records are kept by `Passkeys\PasskeyRecords`, bound as webauthn's `CredentialRecordRepositoryInterface`. The
+  user handle is the identity's type and id, so keep personal data out of identity ids; together they must fit
+  in 64 bytes.
+- Needs `phpdot/webauthn`, a session, and for the ready store `phpdot/database`.
 
 ## A code by e-mail
 

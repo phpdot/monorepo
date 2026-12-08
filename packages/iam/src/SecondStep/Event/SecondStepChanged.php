@@ -22,6 +22,10 @@ final readonly class SecondStepChanged
 
     public const string CODE_USED = 'code_used';
 
+    public const string PASSKEY_ADDED = 'passkey_added';
+
+    public const string PASSKEY_REMOVED = 'passkey_removed';
+
     public function __construct(
         public string $identityId,
         public string $identityType,

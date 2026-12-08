@@ -18,12 +18,22 @@ final readonly class SecondStepState
      * @param int|null $appSince When the app was confirmed, in epoch seconds; null when no app is on
      * @param bool $appUsed Whether the app has answered since it was confirmed
      * @param int $codes The backup codes that can still be used
+     * @param int $passkeys The passkeys the identity holds
      */
     public function __construct(
         public int|null $appSince,
         public bool $appUsed,
         public int $codes,
+        public int $passkeys = 0,
     ) {}
+
+    /**
+     * The same state, for an identity that holds this many passkeys.
+     */
+    public function holding(int $passkeys): self
+    {
+        return new self($this->appSince, $this->appUsed, $this->codes, $passkeys);
+    }
 
     public function app(): bool
     {
@@ -35,6 +45,6 @@ final readonly class SecondStepState
      */
     public function on(): bool
     {
-        return $this->app();
+        return $this->app() || $this->passkeys > 0;
     }
 }

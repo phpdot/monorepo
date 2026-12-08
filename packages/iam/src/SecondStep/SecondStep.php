@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * The second step of an identity: turning an authenticator app on and off, its backup codes,
- * and judging an answer. Wrong answers are counted for the identity itself, from anywhere:
+ * The second step of an identity: turning an authenticator app on and off, its passkeys, its
+ * backup codes, and judging an answer. Wrong answers are counted for the identity itself, from anywhere:
  * past the mark no answer is read until the window runs out, the right one included.
  *
  * @author Omar Hamdan <omar@phpdot.com>
@@ -20,6 +20,9 @@ use PHPdot\Contracts\Security\Secret;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\DeviceScope;
 use PHPdot\Iam\Devices\SignedInDevices;
+use PHPdot\Iam\Passkeys\Contract\PasskeyStoreInterface;
+use PHPdot\Iam\Passkeys\Passkeys;
+use PHPdot\Iam\SecondStep\Contract\OtherWaysInInterface;
 use PHPdot\Iam\SecondStep\Contract\SecondFactorStoreInterface;
 use PHPdot\Iam\SecondStep\Event\SecondStepChanged;
 use PHPdot\Iam\SecondStep\Event\SecondStepClosed;
@@ -37,8 +40,11 @@ final readonly class SecondStep
 
     public const string BACKUP = 'backup';
 
+    public const string PASSKEY = 'passkey';
+
     /**
      * @param SecondFactorStoreInterface $store
+     * @param PasskeyStoreInterface $passkeys Counted here; proven through Passkeys, asked from the container when a passkey is used
      * @param AuthenticatorApp $app
      * @param BackupCodes $backups
      * @param CipherInterface $cipher Seals an app's secret for its owner alone
@@ -47,10 +53,11 @@ final readonly class SecondStep
      * @param DeviceScope $scope
      * @param ClockInterface $clock
      * @param IamConfig $config
-     * @param ContainerInterface|null $container Asked for a tracer and an event dispatcher when they are bound
+     * @param ContainerInterface|null $container Asked for a tracer, an event dispatcher, Passkeys and OtherWaysInInterface when they are bound
      */
     public function __construct(
         private SecondFactorStoreInterface $store,
+        private PasskeyStoreInterface $passkeys,
         private AuthenticatorApp $app,
         private BackupCodes $backups,
         private CipherInterface $cipher,
@@ -64,12 +71,12 @@ final readonly class SecondStep
 
     public function state(string $identityId, string $identityType): SecondStepState
     {
-        return $this->store->state($identityId, $identityType);
+        return $this->store->state($identityId, $identityType)->holding($this->passkeys->count($identityId, $identityType));
     }
 
     public function on(string $identityId, string $identityType): bool
     {
-        return $this->store->state($identityId, $identityType)->on();
+        return $this->state($identityId, $identityType)->on();
     }
 
     /**
@@ -195,15 +202,79 @@ final readonly class SecondStep
     }
 
     /**
+     * Keeps the passkey a browser made from the last Passkeys::offer(). Backup codes come with
+     * it when the identity has none. When it turns the second step on, every other device is
+     * signed out.
+     *
+     * @param string $name What the person calls it
+     *
+     * @return array{id: string, codes: list<Secret>}|null The passkey's id and any fresh backup codes; null when the answer does not stand
+     */
+    public function addPasskey(string $identityId, string $identityType, #[SensitiveParameter] string $answer, string $name = ''): array|null
+    {
+        $first = !$this->on($identityId, $identityType);
+        $id = $this->passkeyService()?->add($identityId, $identityType, $answer, $name);
+
+        if ($id === null) {
+            $this->refused($identityId, 'passkey_not_added');
+
+            return null;
+        }
+
+        $codes = $this->store->state($identityId, $identityType)->codes === 0 ? $this->fresh($identityId, $identityType, $this->now()) : [];
+
+        if ($first) {
+            $this->alone($identityId, $identityType, 'second_step_on');
+        }
+
+        $this->announce($identityId, $identityType, SecondStepChanged::PASSKEY_ADDED);
+
+        return ['id' => $id, 'codes' => $codes];
+    }
+
+    /**
+     * Removes a passkey, unless it is the identity's last way in. When nothing is left for the
+     * second step, the backup codes end and every other device is signed out.
+     */
+    public function removePasskey(string $identityId, string $identityType, string $passkeyId): PasskeyRemoval
+    {
+        $now = $this->now();
+        $others = $this->container !== null && $this->container->has(OtherWaysInInterface::class) ? $this->container->get(OtherWaysInInterface::class) : null;
+        $leaveOne = $others instanceof OtherWaysInInterface && !$others->has($identityId, $identityType);
+        $removed = $this->passkeys->remove($identityId, $identityType, $passkeyId, $now, $leaveOne);
+
+        if ($removed !== true) {
+            $this->refused($identityId, $removed === null ? 'last_way_in' : 'no_such_passkey');
+
+            return $removed === null ? PasskeyRemoval::LastWayIn : PasskeyRemoval::NoSuchPasskey;
+        }
+
+        $this->tracer()?->channel('auth')->info('second_step.passkey_removed', ['identity_id' => $identityId]);
+
+        if ($this->on($identityId, $identityType)) {
+            $this->announce($identityId, $identityType, SecondStepChanged::PASSKEY_REMOVED);
+
+            return PasskeyRemoval::Removed;
+        }
+
+        $this->store->revokeCodes($identityId, $identityType, $now);
+        $this->alone($identityId, $identityType, 'second_step_off');
+        $this->announce($identityId, $identityType, SecondStepChanged::OFF);
+
+        return PasskeyRemoval::TurnedOff;
+    }
+
+    /**
      * Judges one answer. It is counted before it is read and given back when it is right, so
      * answers racing each other cannot get past the mark.
      *
-     * @param string $kind SecondStep::APP or SecondStep::BACKUP
+     * @param string $kind SecondStep::APP, SecondStep::BACKUP or SecondStep::PASSKEY
+     * @param string $code The code, or for a passkey the browser's answer to the last Passkeys::ask() for the identity
      * @param bool $confirming Whether a signed-in identity is confirming an action, not signing in
      */
     public function answer(string $identityId, string $identityType, string $kind, #[SensitiveParameter] string $code, bool $confirming = false): SecondStepAnswer
     {
-        $kind = $kind === self::BACKUP ? self::BACKUP : self::APP;
+        $kind = in_array($kind, [self::BACKUP, self::PASSKEY], true) ? $kind : self::APP;
         $counter = self::counter($identityId, $identityType);
 
         if (!$this->limiter->spend($counter, $this->config->secondStepAttempts, $this->config->secondStepSeconds)) {
@@ -213,7 +284,11 @@ final readonly class SecondStep
         }
 
         $now = $this->now();
-        $right = $kind === self::BACKUP ? $this->spent($identityId, $identityType, $code, $now) : $this->stepped($identityId, $identityType, $code, $now);
+        $right = match ($kind) {
+            self::BACKUP => $this->spent($identityId, $identityType, $code, $now),
+            self::PASSKEY => $this->proven($identityId, $identityType, $code),
+            default => $this->stepped($identityId, $identityType, $code, $now),
+        };
 
         if ($right) {
             $this->limiter->refund($counter);
@@ -247,6 +322,18 @@ final readonly class SecondStep
         $step = $secret === null ? null : $this->app->step($secret, $code, $now);
 
         return $step !== null && $this->store->take($identityId, $identityType, $step, false, $now);
+    }
+
+    private function proven(string $identityId, string $identityType, #[SensitiveParameter] string $answer): bool
+    {
+        return $this->passkeyService()?->prove($identityId, $identityType, $answer) === ['id' => $identityId, 'type' => $identityType];
+    }
+
+    private function passkeyService(): Passkeys|null
+    {
+        $service = $this->container !== null && $this->container->has(Passkeys::class) ? $this->container->get(Passkeys::class) : null;
+
+        return $service instanceof Passkeys ? $service : null;
     }
 
     private function spent(string $identityId, string $identityType, #[SensitiveParameter] string $code, int $now): bool

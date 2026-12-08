@@ -17,7 +17,7 @@ use PHPdot\Iam\Config\IamConfig;
 
 final readonly class IamSchema
 {
-    private const array TABLES = ['sessions', 'remember_tokens', 'known_devices', 'totp', 'backup_codes', 'signin_codes'];
+    private const array TABLES = ['sessions', 'remember_tokens', 'known_devices', 'totp', 'backup_codes', 'signin_codes', 'passkeys'];
 
     public function __construct(
         private DatabaseConnection $connection,
@@ -139,6 +139,27 @@ final readonly class IamSchema
                 $blueprint->bigInteger('expires_at');
                 $blueprint->bigInteger('consumed_at')->nullable();
                 $blueprint->bigInteger('superseded_at')->nullable();
+                $blueprint->index(['identity_key'], "{$bare}_identity_idx");
+            });
+        }
+
+        $passkeys = $this->config->tablePrefix . 'passkeys';
+        $bare = self::bare($passkeys);
+
+        if (!$schema->hasTable($passkeys)) {
+            $schema->create($passkeys, static function (Blueprint $blueprint) use ($bare): void {
+                $blueprint->string('id', 32)->primary();
+                $blueprint->string('identity_key', 64);
+                $blueprint->string('identity_id', 191);
+                $blueprint->string('identity_type', 64);
+                $blueprint->string('live_key', 64)->nullable();
+                $blueprint->text('record');
+                $blueprint->bigInteger('counter');
+                $blueprint->string('name', 100);
+                $blueprint->bigInteger('added_at');
+                $blueprint->bigInteger('last_used_at')->nullable();
+                $blueprint->bigInteger('deleted_at')->nullable();
+                $blueprint->unique(['live_key'], "{$bare}_live_unique");
                 $blueprint->index(['identity_key'], "{$bare}_identity_idx");
             });
         }

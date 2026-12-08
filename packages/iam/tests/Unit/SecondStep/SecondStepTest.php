@@ -25,6 +25,7 @@ use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
 use PHPdot\Iam\Devices\Device;
 use PHPdot\Iam\Devices\DeviceScope;
 use PHPdot\Iam\Devices\SignedInDevices;
+use PHPdot\Iam\Passkeys\DatabasePasskeyStore;
 use PHPdot\Iam\Remember\DatabaseRememberTokenStore;
 use PHPdot\Iam\SecondStep\AuthenticatorApp;
 use PHPdot\Iam\SecondStep\BackupCodes;
@@ -89,6 +90,7 @@ final class SecondStepTest extends TestCase
         $this->crypto = new Crypto(new CryptoConfig(key: Key::generate()));
         $this->second = new SecondStep(
             new DatabaseSecondFactorStore($this->connection, $config),
+            new DatabasePasskeyStore($this->connection, $config),
             new AuthenticatorApp($config),
             new BackupCodes($this->crypto, $config),
             $this->crypto,
@@ -394,6 +396,7 @@ final class SecondStepTest extends TestCase
 
         return new SecondStep(
             new DatabaseSecondFactorStore($this->connection, $config),
+            new DatabasePasskeyStore($this->connection, $config),
             new AuthenticatorApp($config),
             new BackupCodes($this->crypto, $config),
             $this->crypto,

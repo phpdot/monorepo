@@ -46,6 +46,7 @@ use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Identities\IdentityContext;
 use PHPdot\Iam\Identities\Request\WebRequestDetails;
 use PHPdot\Iam\Identities\Types\UserIdentity;
+use PHPdot\Iam\Passkeys\DatabasePasskeyStore;
 use PHPdot\Iam\Remember\DatabaseRememberTokenStore;
 use PHPdot\Iam\SecondStep\AuthenticatorApp;
 use PHPdot\Iam\SecondStep\BackupCodes;
@@ -98,6 +99,7 @@ final class SecondStepSignInTest extends TestCase
         $scope->set(new Device('01a1d13d-3514-4cba-b6d9-bacef2bba0b2', '198.51.100.7', 'A browser', '', ''));
         $this->second = new SecondStep(
             new DatabaseSecondFactorStore($connection, $config),
+            new DatabasePasskeyStore($connection, $config),
             new AuthenticatorApp($config),
             new BackupCodes($crypto, $config),
             $crypto,
