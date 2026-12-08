@@ -85,7 +85,8 @@ It needs what `send()` does not: `phpdot/event` with a publication store
 `queue()` throws `MailException`.
 
 - Render the bodies first: the worker sends exactly what was queued.
-- The HTML and text bodies are encrypted while the message waits, so a cipher must be bound.
+- The HTML and text bodies and the attachments are encrypted while the message waits, so a
+  cipher must be bound. Addresses, subject and headers are stored as they are.
 - An attachment given by path is stored as its path — the file must still be there when the
   worker runs. An attachment given as data is stored whole.
 - A message with no recipient is refused when queued.

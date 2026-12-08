@@ -16,7 +16,7 @@ final class MailerTest extends TestCase
 {
     private function mailer(string $dsn = 'null://null'): Mailer
     {
-        return new Mailer(new MailConfig(dsn: $dsn), new Transport(new EmailFactory()));
+        return new Mailer(new MailConfig(dsn: $dsn), new Transport(new EmailFactory()), null);
     }
 
     public function testDeliversAComposedChainThroughANullTransport(): void

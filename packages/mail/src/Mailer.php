@@ -34,12 +34,12 @@ final class Mailer implements MailerInterface
      *
      * @param MailConfig $config
      * @param Transport $transport
-     * @param ContainerInterface|null $container Yields the event dispatcher queue() needs, when it is called
+     * @param ContainerInterface|null $container Yields the event dispatcher queue() needs, when it is called; null when only send() is used. It has no default because a container leaves a defaulted parameter alone
      */
     public function __construct(
         private readonly MailConfig $config,
         private readonly Transport $transport,
-        private readonly ContainerInterface|null $container = null,
+        private readonly ContainerInterface|null $container,
     ) {}
 
     public function send(Message $message): Receipt

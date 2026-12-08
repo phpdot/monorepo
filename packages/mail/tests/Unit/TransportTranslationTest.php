@@ -27,7 +27,7 @@ final class TransportTranslationTest extends TestCase
 {
     private function mailer(string $dsn): Mailer
     {
-        return new Mailer(new MailConfig(dsn: $dsn), new Transport(new EmailFactory()));
+        return new Mailer(new MailConfig(dsn: $dsn), new Transport(new EmailFactory()), null);
     }
 
     private function deliverable(Mailer $mailer): void

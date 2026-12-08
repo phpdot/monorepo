@@ -34,7 +34,7 @@ final class MailpitDeliveryTest extends TestCase
 
     private function mailer(): Mailer
     {
-        return new Mailer(new MailConfig(dsn: self::mailpitSmtpDsn()), new Transport(new EmailFactory()));
+        return new Mailer(new MailConfig(dsn: self::mailpitSmtpDsn()), new Transport(new EmailFactory()), null);
     }
 
     public function testDeliversTheComposedEnvelopeAndBothBodies(): void

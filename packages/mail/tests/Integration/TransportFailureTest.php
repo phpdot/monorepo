@@ -24,7 +24,7 @@ final class TransportFailureTest extends TestCase
 {
     public function testAnUnreachableSmtpEndpointSurfacesAsTransportException(): void
     {
-        $mailer = new Mailer(new MailConfig(dsn: 'smtp://127.0.0.1:1'), new Transport(new EmailFactory()));
+        $mailer = new Mailer(new MailConfig(dsn: 'smtp://127.0.0.1:1'), new Transport(new EmailFactory()), null);
 
         try {
             $mailer->from('no-reply@example.com')->to('alice@example.com')->subject('x')->text('x')->send();

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 /**
  * A message handed to Mailer::queue(), as data: everything needed to build the message again
- * in a worker. The bodies are marked sensitive — a mail often carries a link that is a secret —
- * so they are encrypted while the message waits.
+ * in a worker. The bodies and the attachments are marked sensitive — a mail often carries a link
+ * that is a secret, an attachment a document — so they are encrypted while the message waits.
+ * Addresses, subject and headers are not.
  *
  * An attachment given by path is kept as its path, so the file must still be there, at that
  * path, when the worker sends. An attachment given as data is carried whole.
@@ -35,7 +36,7 @@ final readonly class MailQueued implements AsyncEvent
      * @param string $subject
      * @param string|null $html
      * @param string|null $text
-     * @param array<mixed> $attachments Each as [path, base64 body, name, content type]
+     * @param string $attachments JSON list, each as [path, base64 body, name, content type]
      * @param int|null $priority
      * @param array<mixed> $headers Header name => value
      */
@@ -51,7 +52,8 @@ final readonly class MailQueued implements AsyncEvent
         public string|null $html,
         #[Sensitive]
         public string|null $text,
-        public array $attachments = [],
+        #[Sensitive]
+        public string $attachments = '[]',
         public int|null $priority = null,
         public array $headers = [],
     ) {}
@@ -79,10 +81,10 @@ final readonly class MailQueued implements AsyncEvent
             subject: $message->subjectLine(),
             html: $message->htmlBody(),
             text: $message->textBody(),
-            attachments: array_map(
+            attachments: json_encode(array_map(
                 static fn(Attachment $one): array => [$one->path, $one->body === null ? null : base64_encode($one->body), $one->name, $one->contentType],
                 $message->attachments(),
-            ),
+            ), JSON_THROW_ON_ERROR),
             priority: $message->priorityLevel(),
             headers: $message->customHeaders(),
         );
@@ -135,7 +137,9 @@ final readonly class MailQueued implements AsyncEvent
             }
         }
 
-        foreach ($this->attachments as $attachment) {
+        $attachments = json_decode($this->attachments, true);
+
+        foreach (is_array($attachments) ? $attachments : [] as $attachment) {
             if (!is_array($attachment)) {
                 continue;
             }

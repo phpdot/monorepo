@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Mail\Tests\Unit\Queue;
 
+use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Contracts\Event\AsyncEvent;
 use PHPdot\Contracts\Event\Envelope;
@@ -71,7 +72,7 @@ final class MailQueueTest extends TestCase
     #[Test]
     public function withoutAnEventDispatcherQueueingIsRefusedAndSendingStillWorks(): void
     {
-        $mailer = new Mailer(new MailConfig(dsn: 'null://null'), new Transport(new EmailFactory()));
+        $mailer = new Mailer(new MailConfig(dsn: 'null://null'), new Transport(new EmailFactory()), null);
 
         self::assertInstanceOf(Receipt::class, $mailer->send($this->message()));
 
@@ -117,6 +118,56 @@ final class MailQueueTest extends TestCase
         self::assertEquals($message, $opened->message());
         self::assertStringNotContainsString('reset-token-9f3a', $payload, 'the bodies are encrypted at rest');
         self::assertStringContainsString('alice@example.com', $payload);
+    }
+
+    #[Test]
+    public function aMessageWithOnlyOneBodySurvivesBeingStored(): void
+    {
+        $serializer = new EventSerializer($this->cipher());
+
+        foreach ([new Message()->to('a@example.com')->subject('s')->text('only text'), new Message()->to('a@example.com')->subject('s')->html('<p>only html</p>')] as $message) {
+            $opened = $serializer->deserialize(MailQueued::class, $serializer->serialize(MailQueued::of($message, $this->envelope())));
+
+            self::assertInstanceOf(MailQueued::class, $opened);
+            self::assertEquals($message, $opened->message());
+        }
+    }
+
+    #[Test]
+    public function anAttachmentIsEncryptedWhileTheMessageWaits(): void
+    {
+        $message = new Message()->to('a@example.com')->subject('s')->text('x')
+            ->attach('/var/reports/payroll.pdf')
+            ->attachData('salary of everyone', 'salaries.csv');
+
+        $payload = new EventSerializer($this->cipher())->serialize(MailQueued::of($message, $this->envelope()));
+
+        self::assertStringNotContainsString(base64_encode('salary of everyone'), $payload);
+        self::assertStringNotContainsString('salaries.csv', $payload);
+        self::assertStringNotContainsString('payroll.pdf', $payload);
+    }
+
+    #[Test]
+    public function aMailerBuiltByTheContainerReachesTheBoundDispatcher(): void
+    {
+        $dispatched = [];
+        $events = $this->dispatcher($dispatched);
+
+        $container = new ContainerBuilder()
+            ->scanAttributesIn(dirname(__DIR__, 3) . '/src')
+            ->addDefinitions([
+                MailConfig::class => new MailConfig(dsn: 'null://null'),
+                EventDispatcherInterface::class => $events,
+            ])
+            ->build();
+
+        $mailer = $container->get(Mailer::class);
+        self::assertInstanceOf(Mailer::class, $mailer);
+
+        $mailer->queue($this->message());
+
+        self::assertCount(1, $dispatched);
+        self::assertInstanceOf(MailQueued::class, $dispatched[0]);
     }
 
     #[Test]
@@ -193,19 +244,7 @@ final class MailQueueTest extends TestCase
      */
     private function mailer(array &$dispatched): Mailer
     {
-        $events = new class ($dispatched) implements EventDispatcherInterface {
-            /**
-             * @param list<object> $dispatched
-             */
-            public function __construct(private array &$dispatched) {}
-
-            public function dispatch(object $event): object
-            {
-                $this->dispatched[] = $event;
-
-                return $event;
-            }
-        };
+        $events = $this->dispatcher($dispatched);
 
         $container = new class ($events) implements ContainerInterface {
             public function __construct(private readonly EventDispatcherInterface $events) {}
@@ -222,6 +261,26 @@ final class MailQueueTest extends TestCase
         };
 
         return new Mailer(new MailConfig(dsn: 'null://null'), new Transport(new EmailFactory()), $container);
+    }
+
+    /**
+     * @param list<object> $dispatched
+     */
+    private function dispatcher(array &$dispatched): EventDispatcherInterface
+    {
+        return new class ($dispatched) implements EventDispatcherInterface {
+            /**
+             * @param list<object> $dispatched
+             */
+            public function __construct(private array &$dispatched) {}
+
+            public function dispatch(object $event): object
+            {
+                $this->dispatched[] = $event;
+
+                return $event;
+            }
+        };
     }
 
     private function cipher(): CipherInterface
