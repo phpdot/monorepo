@@ -144,7 +144,7 @@ final class McpOverHttpTest extends SwooleHarness
         $response = $this->post('', $this->initializeMessage());
 
         self::assertStringContainsString('500', $this->statusLine($response));
-        self::assertStringContainsString('no actor behind it', $response);
+        self::assertStringNotContainsString('no actor behind it', $response, 'the server keeps the reason out of its last-resort answer');
     }
 
     /**
