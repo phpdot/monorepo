@@ -472,6 +472,11 @@ final class FindQuery
      * is `_id` no read runs, and a deleted document is still a cursor. `around` a document that is not in this
      * list is an empty window. A projection holds for every document of the window.
      *
+     * The walk compares within one BSON type: keep one type in the `sort` field, because a document holding
+     * another type there (a string among numbers) is passed over. `more_before` after an `after` cursor, and
+     * `more_after` after a `before` one, are true without a read: the cursor document lies that way. Only when
+     * `sort` is `_id` and that document has been deleted can nothing be there, and the next read comes back empty.
+     *
      * Index `{sort: direction, _id: direction}` for any `sort` other than `_id`: the `_id` tiebreak is not free
      * on an index led by `sort` alone.
      *

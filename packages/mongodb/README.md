@@ -90,7 +90,8 @@ most `perPage`, with `more_before` and `more_after`. The list is ordered by `sor
 is bounded by the cursor document's own typed values. The cursor document of `before`/`after` must be in the
 list: one that is deleted, filtered out or another tenant's throws the same `InvalidCursorException` in every
 case (unless `sort` is `_id`); catch it and reload the list from its start, or `around` a document the reader
-can see. Index `{sort: 1, _id: 1}` for any `sort` but `_id`.
+can see. Keep one BSON type in the `sort` field: the walk compares within a type, so a document holding
+another type there is passed over. Index `{sort: 1, _id: 1}` for any `sort` but `_id`.
 
 ```php
 $window = $messages->find()->filter(['space_id' => $spaceId])->windowPaginate(perPage: 50, before: $oldestShownId);

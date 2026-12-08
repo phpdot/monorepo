@@ -14,7 +14,10 @@ declare(strict_types=1);
  * the list's reading order, however the stretch was walked, and hold AT MOST
  * `per_page` rows — fewer at an end of the list or under a filter. Only the two
  * flags say whether more exists each way; a short page does not mean the end,
- * and a full one does not mean more.
+ * and a full one does not mean more. A flag on the side the window was walked
+ * FROM is true without a read, because the cursor row lies there; in the one
+ * case where that row no longer exists (a list ordered by its key, walked from
+ * a deleted row) the flag can be true and the next read that way come back empty.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
