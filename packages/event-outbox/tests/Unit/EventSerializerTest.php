@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\EventOutbox\Tests\Unit;
 
 use DateTimeImmutable;
+use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\EventOutbox\EventSerializer;
 use PHPdot\EventOutbox\Exception\UnstorableEventException;
@@ -25,6 +26,7 @@ use PHPdot\EventOutbox\Tests\Support\NotAnEvent;
 use PHPdot\EventOutbox\Tests\Support\PasswordResetRequested;
 use PHPdot\EventOutbox\Tests\Support\Provider;
 use PHPdot\EventOutbox\Tests\Support\SensitiveNumber;
+use PHPdot\EventOutbox\Tests\Support\Services;
 use PHPdot\EventOutbox\Tests\Support\XorCipher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -38,7 +40,7 @@ final class EventSerializerTest extends TestCase
     #[Test]
     public function anEventOfTodaysShapeOpensAsItWasStored(): void
     {
-        $serializer = new EventSerializer();
+        $serializer = new EventSerializer(null);
         $sent = new ExternalAccountConnected(self::envelope(), 'user-1', 'google', 'g-1');
 
         self::assertEquals($sent, $serializer->deserialize(ExternalAccountConnected::class, $serializer->serialize($sent)));
@@ -47,7 +49,7 @@ final class EventSerializerTest extends TestCase
     #[Test]
     public function everyAllowedTypeSurvivesTheRoundTrip(): void
     {
-        $serializer = new EventSerializer();
+        $serializer = new EventSerializer(null);
         $sent = new Everything(
             self::envelope(),
             'نص "quoted" / slash',
@@ -73,7 +75,7 @@ final class EventSerializerTest extends TestCase
     public function aFieldAddedSinceTheEventWasStoredTakesItsDefault(): void
     {
         $older = self::stored(['envelope' => self::ENVELOPE, 'user_id' => 'user-1', 'provider' => 'google']);
-        $opened = new EventSerializer()->deserialize(ExternalAccountConnected::class, $older);
+        $opened = new EventSerializer(null)->deserialize(ExternalAccountConnected::class, $older);
 
         self::assertInstanceOf(ExternalAccountConnected::class, $opened);
         self::assertSame(['user-1', 'google', ''], [$opened->user_id, $opened->provider, $opened->subject]);
@@ -84,7 +86,7 @@ final class EventSerializerTest extends TestCase
     public function aFieldTheEventNoLongerHasIsLeftBehind(): void
     {
         $older = self::stored(['envelope' => self::ENVELOPE, 'user_id' => 'user-1', 'provider' => 'google', 'account' => 'ada@example.test']);
-        $opened = new EventSerializer()->deserialize(ExternalAccountConnected::class, $older);
+        $opened = new EventSerializer(null)->deserialize(ExternalAccountConnected::class, $older);
 
         self::assertInstanceOf(ExternalAccountConnected::class, $opened);
         self::assertSame('google', $opened->provider);
@@ -116,13 +118,13 @@ final class EventSerializerTest extends TestCase
     {
         $this->expectException(UnstorableEventException::class);
 
-        new EventSerializer()->deserialize(ExternalAccountConnected::class, $payload);
+        new EventSerializer(null)->deserialize(ExternalAccountConnected::class, $payload);
     }
 
     #[Test]
     public function aClassThatIsNotABackgroundEventIsNeverBuilt(): void
     {
-        $serializer = new EventSerializer();
+        $serializer = new EventSerializer(null);
 
         foreach ([NotAnEvent::class, stdClass::class, 'SplFileObject', 'No\\Such\\Class', Envelope::class] as $class) {
             try {
@@ -137,7 +139,7 @@ final class EventSerializerTest extends TestCase
     #[Test]
     public function wrongEnumValuesAndDatesAreRefused(): void
     {
-        $serializer = new EventSerializer();
+        $serializer = new EventSerializer(null);
         $good = ['envelope' => self::ENVELOPE, 'text' => 't', 'count' => 1, 'ratio' => 1, 'flag' => false, 'tags' => [], 'provider' => 'google', 'at' => '2026-12-08T10:00:00+00:00'];
 
         self::assertInstanceOf(Everything::class, $serializer->deserialize(Everything::class, self::stored($good)));
@@ -155,7 +157,7 @@ final class EventSerializerTest extends TestCase
     #[Test]
     public function aSensitiveParameterIsEncryptedAtRestAndComesBackWhole(): void
     {
-        $serializer = new EventSerializer(new XorCipher());
+        $serializer = new EventSerializer(new Services([CipherInterface::class => new XorCipher()]));
         $sent = new PasswordResetRequested(self::envelope(), 'ada@example.test', 'reset-token-9f3a');
 
         $payload = $serializer->serialize($sent);
@@ -169,7 +171,7 @@ final class EventSerializerTest extends TestCase
     #[Test]
     public function withoutACipherASensitiveEventIsRefusedNotStoredInTheClear(): void
     {
-        $serializer = new EventSerializer();
+        $serializer = new EventSerializer(null);
 
         foreach ([
             static fn() => $serializer->validate(PasswordResetRequested::class),
@@ -188,7 +190,7 @@ final class EventSerializerTest extends TestCase
     #[Test]
     public function aSensitiveValueThatWasTamperedWithOrStoredInTheClearIsRefused(): void
     {
-        $serializer = new EventSerializer(new XorCipher());
+        $serializer = new EventSerializer(new Services([CipherInterface::class => new XorCipher()]));
 
         foreach (['reset-token-9f3a', base64_encode('garbage'), 42, ''] as $token) {
             try {
@@ -222,13 +224,13 @@ final class EventSerializerTest extends TestCase
         $this->expectException(UnstorableEventException::class);
         $this->expectExceptionMessage($reason);
 
-        new EventSerializer(new XorCipher())->validate($class);
+        new EventSerializer(new Services([CipherInterface::class => new XorCipher()]))->validate($class);
     }
 
     #[Test]
     public function storableClassesPassValidation(): void
     {
-        $serializer = new EventSerializer(new XorCipher());
+        $serializer = new EventSerializer(new Services([CipherInterface::class => new XorCipher()]));
 
         foreach ([ExternalAccountConnected::class, AccountChanged::class, Everything::class, PasswordResetRequested::class] as $class) {
             $serializer->validate($class);
@@ -245,7 +247,7 @@ final class EventSerializerTest extends TestCase
         $this->expectException(UnstorableEventException::class);
         $this->expectExceptionMessage("its 'tags' holds something other than");
 
-        new EventSerializer()->serialize($event);
+        new EventSerializer(null)->serialize($event);
     }
 
     private static function envelope(): Envelope

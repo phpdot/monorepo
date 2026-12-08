@@ -27,6 +27,7 @@ use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\Sensitive;
 use PHPdot\EventOutbox\Exception\UnstorableEventException;
+use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
@@ -41,10 +42,10 @@ final readonly class EventSerializer implements EventSerializerInterface
     private const array BUILTIN = ['string', 'int', 'float', 'bool', 'array'];
 
     /**
-     * @param CipherInterface|null $cipher Encrypts #[Sensitive] parameters; without one, events that have any are refused
+     * @param ContainerInterface|null $container Yields the cipher that encrypts #[Sensitive] parameters; with none bound, events that have any are refused. It has no default because a container leaves a defaulted parameter alone
      */
     public function __construct(
-        private CipherInterface|null $cipher = null,
+        private ContainerInterface|null $container,
     ) {}
 
     /**
@@ -158,7 +159,7 @@ final readonly class EventSerializer implements EventSerializerInterface
                 throw UnstorableEventException::shape($class, "its parameter '{$name}' is #[Sensitive] and must be a string");
             }
 
-            if ($this->cipher === null) {
+            if ($this->cipher() === null) {
                 throw UnstorableEventException::shape($class, "its parameter '{$name}' is #[Sensitive] and no cipher is bound to encrypt it");
             }
         }
@@ -196,8 +197,10 @@ final readonly class EventSerializer implements EventSerializerInterface
             return null;
         }
 
-        if ($this->cipher !== null && $this->sensitive($parameter) && is_string($value)) {
-            return base64_encode($this->cipher->encrypt($value, self::PURPOSE));
+        if ($this->sensitive($parameter) && is_string($value)) {
+            $cipher = $this->cipher() ?? throw UnstorableEventException::shape($class, "its parameter '{$parameter->getName()}' is #[Sensitive] and no cipher is bound to encrypt it");
+
+            return base64_encode($cipher->encrypt($value, self::PURPOSE));
         }
 
         if ($value instanceof Envelope) {
@@ -257,12 +260,14 @@ final readonly class EventSerializer implements EventSerializerInterface
         if ($this->sensitive($parameter)) {
             $sealed = is_string($value) ? base64_decode($value, true) : false;
 
-            if ($sealed === false || $this->cipher === null) {
+            $cipher = $this->cipher();
+
+            if ($sealed === false || $cipher === null) {
                 throw $mismatch;
             }
 
             try {
-                return $this->cipher->decrypt($sealed, self::PURPOSE);
+                return $cipher->decrypt($sealed, self::PURPOSE);
             } catch (Throwable $failure) {
                 throw UnstorableEventException::payload($class, "its {$parameter->getName()} does not decrypt", $failure);
             }
@@ -321,5 +326,16 @@ final readonly class EventSerializer implements EventSerializerInterface
         }
 
         return new Envelope($eventId, $occurredAt, $workspaceId, $actorId, $traceparent);
+    }
+
+    private function cipher(): CipherInterface|null
+    {
+        if ($this->container === null || !$this->container->has(CipherInterface::class)) {
+            return null;
+        }
+
+        $cipher = $this->container->get(CipherInterface::class);
+
+        return $cipher instanceof CipherInterface ? $cipher : null;
     }
 }

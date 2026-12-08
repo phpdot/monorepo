@@ -107,7 +107,7 @@ final class MailQueueTest extends TestCase
     #[Test]
     public function theEventSurvivesBeingStoredWithItsAttachmentsAndItsBodiesEncrypted(): void
     {
-        $serializer = new EventSerializer($this->cipher());
+        $serializer = new EventSerializer($this->ciphers());
         $message = $this->message();
 
         $serializer->validate(MailQueued::class);
@@ -123,7 +123,7 @@ final class MailQueueTest extends TestCase
     #[Test]
     public function aMessageWithOnlyOneBodySurvivesBeingStored(): void
     {
-        $serializer = new EventSerializer($this->cipher());
+        $serializer = new EventSerializer($this->ciphers());
 
         foreach ([new Message()->to('a@example.com')->subject('s')->text('only text'), new Message()->to('a@example.com')->subject('s')->html('<p>only html</p>')] as $message) {
             $opened = $serializer->deserialize(MailQueued::class, $serializer->serialize(MailQueued::of($message, $this->envelope())));
@@ -140,7 +140,7 @@ final class MailQueueTest extends TestCase
             ->attach('/var/reports/payroll.pdf')
             ->attachData('salary of everyone', 'salaries.csv');
 
-        $payload = new EventSerializer($this->cipher())->serialize(MailQueued::of($message, $this->envelope()));
+        $payload = new EventSerializer($this->ciphers())->serialize(MailQueued::of($message, $this->envelope()));
 
         self::assertStringNotContainsString(base64_encode('salary of everyone'), $payload);
         self::assertStringNotContainsString('salaries.csv', $payload);
@@ -176,7 +176,7 @@ final class MailQueueTest extends TestCase
         $this->expectException(UnstorableEventException::class);
         $this->expectExceptionMessage('no cipher is bound');
 
-        new EventSerializer()->serialize(MailQueued::of($this->message(), $this->envelope()));
+        new EventSerializer(null)->serialize(MailQueued::of($this->message(), $this->envelope()));
     }
 
     #[Test]
@@ -279,6 +279,23 @@ final class MailQueueTest extends TestCase
                 $this->dispatched[] = $event;
 
                 return $event;
+            }
+        };
+    }
+
+    private function ciphers(): ContainerInterface
+    {
+        return new class ($this->cipher()) implements ContainerInterface {
+            public function __construct(private readonly CipherInterface $cipher) {}
+
+            public function get(string $id): mixed
+            {
+                return $this->cipher;
+            }
+
+            public function has(string $id): bool
+            {
+                return $id === CipherInterface::class;
             }
         };
     }

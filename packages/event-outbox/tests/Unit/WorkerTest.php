@@ -46,7 +46,7 @@ final class WorkerTest extends TestCase
     protected function setUp(): void
     {
         $this->store = new InMemoryPublicationStore(new EventOutboxConfig(backoffSeconds: [60]));
-        $this->serializer = new EventSerializer();
+        $this->serializer = new EventSerializer(null);
         $this->listener = new CountingListener();
         $this->listeners = new ListenerProvider();
         $this->listeners->addListener(AccountChanged::class, CountingListener::class, async: true, attempts: 3);

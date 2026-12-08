@@ -65,7 +65,7 @@ final class CommandsTest extends TestCase
     protected function setUp(): void
     {
         $config = new EventOutboxConfig(backoffSeconds: [0]);
-        $serializer = new EventSerializer();
+        $serializer = new EventSerializer(null);
         $listeners = new ListenerProvider();
         $listeners->addListener(AccountChanged::class, CountingListener::class, async: true, attempts: 2);
 
