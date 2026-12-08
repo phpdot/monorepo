@@ -1,0 +1,65 @@
+{
+    "name": "phpdot/cdc",
+    "description": "Database changes as events: a drain that turns change messages into RowChanged and RowLate for the listeners of each table.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Omar Hamdan",
+            "email": "omar@phpdot.com"
+        }
+    ],
+    "keywords": [
+        "cdc",
+        "change-data-capture",
+        "database",
+        "events",
+        "phpdot"
+    ],
+    "require": {
+        "php": ">=8.5",
+        "phpdot/attribute": "^0.7",
+        "phpdot/console": "^0.7",
+        "phpdot/contracts": "^0.7",
+        "psr/container": "^2.0",
+        "symfony/console": "^8.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/container": "^0.7",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "phpdot/container": "Reads CdcConfig from config/cdc.php through its #[Config] attribute (inert at runtime; standalone consumers don't need it installed)."
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPdot\\Cdc\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPdot\\Cdc\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=256M",
+        "cs-fix": "php-cs-fixer fix",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "check": [
+            "@test",
+            "@analyse",
+            "@cs-check"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "support": {
+        "source": "https://github.com/phpdot/cdc",
+        "issues": "https://github.com/phpdot/monorepo/issues"
+    }
+}

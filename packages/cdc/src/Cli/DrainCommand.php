@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * The drain as a process: one change message at a time, in commit order, each line saying what
+ * became of it. It ends only when the source ends the stream, which is a failure.
+ *
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
+namespace PHPdot\Cdc\Cli;
+
+use DateTimeImmutable;
+use PHPdot\Cdc\Config\CdcConfig;
+use PHPdot\Cdc\Drain;
+use PHPdot\Console\Command;
+use PHPdot\Contracts\Cdc\ChangeSourceInterface;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+#[AsCommand(
+    name: 'cdc:drain',
+    description: 'Consume every followed row change and hand each to the listeners of its table.',
+)]
+final class DrainCommand extends Command
+{
+    public function __construct(
+        private readonly ChangeSourceInterface $source,
+        private readonly Drain $drain,
+        private readonly CdcConfig $config,
+    ) {
+        parent::__construct();
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $output->writeln(sprintf('Draining — changes older than %ds are told as late.', $this->config->staleAfterSeconds));
+
+        $this->source->consume(function (string $body) use ($output): void {
+            $now = new DateTimeImmutable();
+            $output->writeln($now->format('H:i:s') . '  ' . $this->drain->take($body, $now));
+        });
+
+        $this->error($output, 'The source ended the stream.');
+
+        return self::FAILURE;
+    }
+}
