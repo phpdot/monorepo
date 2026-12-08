@@ -7,6 +7,7 @@ PSR-15 pipeline.
 |---|---|
 | `Pipeline` | The PSR-15 dispatcher: runs a middleware list (outermost first) around a final handler. Itself a `RequestHandlerInterface`, so pipelines nest and any transport serves one directly. Stateless per call — one shared instance is coroutine-safe under Swoole. |
 | `LazyMiddleware` | Holds a middleware's class name and resolves it from a PSR-11 container inside each request, so a request-scoped middleware is never shared through a pipeline built once per worker. |
+| `StaticFiles` | Serves mapped folders and single files from disk with per-folder headers, ETag/304, `nosniff`, and a plain 404 for anything else under them. |
 | `JsonBodyMiddleware` | Decodes `application/json` request bodies into the request's parsed body; rejects malformed JSON with 400. |
 | `AjaxMiddleware` | Restricts a route to script-issued requests; a browser navigating to it gets a 404. A convenience, not a security control — the signals are client-supplied. |
 
@@ -100,6 +101,31 @@ $pipeline = new Pipeline(
 
 If the container returns anything that is not a PSR-15 middleware, `process()` throws
 `PHPdot\HttpMiddleware\Exception\InvalidMiddlewareException`.
+
+### StaticFiles
+
+Serves files from disk. Each entry is a folder, or a single file, under the root, mapped to the headers its
+files get:
+
+```php
+use PHPdot\HttpMiddleware\StaticFiles;
+
+new StaticFiles('/var/www/app/public', [
+    '/build'       => ['Cache-Control' => 'public, max-age=31536000, immutable'],
+    '/img'         => ['Cache-Control' => 'public, max-age=86400'],
+    '/img/mail'    => ['Cross-Origin-Resource-Policy' => 'cross-origin'],
+    '/favicon.svg' => [],
+], $responseFactory);
+```
+
+- Every file is sent with `X-Content-Type-Options: nosniff`, an `ETag`, and `Cache-Control: no-cache` unless
+  its entry says otherwise; a matching `If-None-Match` is answered `304`.
+- The longest matching entry wins, whatever the order of the map. A folder inherits the headers of the mapped
+  folders above it and overrides a header by naming it again: `/img/mail` above is cached for a day and
+  readable cross-origin.
+- Only `GET` and `HEAD`, only files inside the entry they matched, and only these kinds: css, js, map, json,
+  svg, png, jpg, webp, ico, woff2, woff. Anything else asked under an entry is a plain `404`; a path outside
+  the map goes to the next handler.
 
 ## Testing
 
