@@ -25,6 +25,7 @@ use PHPdot\Package\Cli\Command\ShowCommand;
 use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use RuntimeException;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -230,7 +231,7 @@ final class TranslationsTest extends TestCase
     {
         $root = $this->basePath . '/vendor/phpdot/i18n';
         mkdir($root, 0o755, true);
-        symlink(dirname(__DIR__, 2) . '/i18n/src', $root . '/src');
+        symlink(dirname((string) new ReflectionClass(PhpArrayLoader::class)->getFileName(), 2), $root . '/src');
 
         $this->installed[] = [
             'name' => 'phpdot/i18n',
