@@ -243,7 +243,7 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
     {
         $value = $row[$column] ?? null;
 
-        return is_scalar($value) ? trim((string) $value) : '';
+        return is_scalar($value) ? (string) $value : '';
     }
 
     /**

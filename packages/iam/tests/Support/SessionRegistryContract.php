@@ -113,6 +113,22 @@ abstract class SessionRegistryContract extends TestCase
     }
 
     #[Test]
+    public function identitiesThatDifferOnlyInSurroundingSpaceAreDifferentPeople(): void
+    {
+        $registry = $this->registry();
+        $plain = $registry->open('ada', 'user', self::laptop(), 'token-1', 'password', 3600);
+        $padded = $registry->open('ada ', 'user', self::laptop(), 'token-2', 'password', 3600);
+
+        self::assertSame('ada ', $registry->find($padded)?->identityId);
+        self::assertNull($registry->stands($plain, 'ada ', 'user'));
+        self::assertNull($registry->stands($padded, 'ada', 'user'));
+        self::assertNotNull($registry->stands($padded, 'ada ', 'user'));
+        self::assertSame([$padded], $registry->endAll('ada ', 'user', null, 'signed_out'), 'signing one out reaches every session of theirs and nobody else\'s');
+        self::assertNotNull($registry->stands($plain, 'ada', 'user'));
+        self::assertSame([$plain], $registry->endDevice('ada', 'user', self::LAPTOP, 'signed_out'));
+    }
+
+    #[Test]
     public function aSessionIsNotedAsSeenAtMostEveryFiveMinutes(): void
     {
         $registry = $this->registry();
