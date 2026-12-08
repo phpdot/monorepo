@@ -207,8 +207,8 @@ that escapes marks the span as an error and is rethrown.
 
 ### AccessLogMiddleware
 
-One line per request on the `http` channel, with the same fields stamped on the root span. Place it right
-inside `TraceparentMiddleware`.
+One line per request on the `http` channel, with the same fields stamped on the root span. Place it inside
+`TraceparentMiddleware` and outside the error handler.
 
 ```php
 use PHPdot\HttpMiddleware\AccessLogMiddleware;

@@ -11,10 +11,10 @@ declare(strict_types=1);
  * attributes on the root span so the span record itself is the machine-
  * readable access entry.
  *
- * Sits right inside the middleware that opens the request's root span, and
- * outside everything else: it logs the response actually sent, including the
- * 500s an inner error handler synthesized. Anything that can produce a
- * response belongs inside it.
+ * Sits inside the middleware that opens the request's root span and outside
+ * the error handler: it logs the response actually sent, including the 500s
+ * an inner error handler synthesized. Anything that can produce a response
+ * belongs inside it.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
