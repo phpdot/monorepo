@@ -11,9 +11,10 @@ declare(strict_types=1);
  * attributes on the root span so the span record itself is the machine-
  * readable access entry.
  *
- * Must sit OUTERMOST in the pipeline: it logs the response actually sent,
- * including the 500s an inner error handler synthesized. Anything that can
- * produce a response belongs inside it.
+ * Sits right inside the middleware that opens the request's root span, and
+ * outside everything else: it logs the response actually sent, including the
+ * 500s an inner error handler synthesized. Anything that can produce a
+ * response belongs inside it.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -21,6 +22,7 @@ declare(strict_types=1);
 
 namespace PHPdot\HttpMiddleware;
 
+use Closure;
 use PHPdot\Contracts\Logs\TracerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -37,9 +39,18 @@ final class AccessLogMiddleware implements MiddlewareInterface
      */
     private const ROUTINE_CLIENT_STATUSES = [404, 405, 410];
 
+    /**
+     * @param TracerInterface $tracer Carries the root span and the channel the line is written to
+     * @param string $channel Channel of the access line
+     * @param (Closure(): (string|null))|null $user Names the signed-in user of the request, or null when there is none
+     * @param (Closure(ServerRequestInterface): (string|null))|null $clientIp Resolves the client address through
+     *                                                                        the trusted proxies; without it the connected peer is logged
+     */
     public function __construct(
         private readonly TracerInterface $tracer,
         private readonly string $channel = 'http',
+        private readonly Closure|null $user = null,
+        private readonly Closure|null $clientIp = null,
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -74,6 +85,8 @@ final class AccessLogMiddleware implements MiddlewareInterface
         $agent = $request->getHeaderLine('User-Agent');
         $referer = $request->getHeaderLine('Referer');
         $client = $this->clientAddress($request);
+        $host = $request->getUri()->getHost();
+        $user = $this->asked($this->user);
 
         /**
          * One field set, stamped on the span and carried in the log context, so the two
@@ -90,8 +103,16 @@ final class AccessLogMiddleware implements MiddlewareInterface
             'http.server.duration_ms' => round((hrtime(true) - $startedAt) / 1e6, 3),
         ];
 
+        if ($host !== '') {
+            $fields['url.host'] = $host;
+        }
+
         if ($query !== '') {
             $fields['url.query'] = $query;
+        }
+
+        if ($user !== '') {
+            $fields['user.id'] = $user;
         }
 
         if ($client !== '') {
@@ -144,14 +165,38 @@ final class AccessLogMiddleware implements MiddlewareInterface
     }
 
     /**
-     * The connected peer's address. Forwarded-proxy resolution (mod_remoteip
-     * territory) is deliberately absent until a trusted-proxies list exists —
-     * trusting X-Forwarded-For unconditionally spoofs the access log.
+     * The client's address as the given resolver judged it; the connected peer's when there is
+     * no resolver or it finds nothing. The peer alone is the proxy when the site sits behind one.
      */
     private function clientAddress(ServerRequestInterface $request): string
     {
+        $resolved = $this->asked($this->clientIp, $request);
+
+        if ($resolved !== '') {
+            return $resolved;
+        }
+
         $remote = $request->getServerParams()['REMOTE_ADDR'] ?? '';
 
         return is_string($remote) ? $remote : '';
+    }
+
+    /**
+     * What a caller-supplied closure answers, or nothing: a closure that fails must not
+     * cost the request its access line, nor replace the failure being logged.
+     */
+    private function asked(Closure|null $ask, ServerRequestInterface|null $request = null): string
+    {
+        if ($ask === null) {
+            return '';
+        }
+
+        try {
+            $answer = $request === null ? $ask() : $ask($request);
+        } catch (Throwable) {
+            return '';
+        }
+
+        return is_string($answer) ? $answer : '';
     }
 }

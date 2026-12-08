@@ -202,6 +202,27 @@ The root span is named `METHOD /path`. A `traceparent` that cannot be read start
 names the root span, read before any inner work runs, so a span left open inside never replaces it. A failure
 that escapes marks the span as an error and is rethrown.
 
+### AccessLogMiddleware
+
+One line per request on the `http` channel, with the same fields stamped on the root span. Place it right
+inside `TraceparentMiddleware`.
+
+```php
+use PHPdot\HttpMiddleware\AccessLogMiddleware;
+
+new AccessLogMiddleware(
+    $tracer,
+    user: fn (): ?string => $currentUserId,                               // logged as user.id
+    clientIp: fn (ServerRequestInterface $r): ?string => $resolvedIp,     // logged as client.address
+);
+```
+
+Without `clientIp` the connected peer (`REMOTE_ADDR`) is logged, which is the proxy when the site sits behind
+one; give it the same resolution the application uses, for example `new Request($r, $httpConfig)->ip()` from
+phpdot/http. A closure that fails or answers nothing never costs the request its line. Fields: `http.method`,
+`url.host`, `url.path`, `url.query`, `http.status_code`, `http.server.duration_ms`, `client.address`,
+`user.id`, `user.agent`, `http.referer`, `http.response.bytes`.
+
 ## Testing
 
 ```bash
