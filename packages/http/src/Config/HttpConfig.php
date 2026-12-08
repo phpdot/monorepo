@@ -33,10 +33,13 @@ final readonly class HttpConfig
      * @param int $trustedHeaders Bitmask of Request::HEADER_* constants — pass
      *                            `Request::HEADER_X_FORWARDED_ALL` for the common set
      * @param CookieConfig $cookie Baseline cookie defaults consumed by ResponseFactory::cookie()
+     * @param string|null $clientIpHeader Header in which the proxy names the client with one address
+     *                                    (e.g. `X-Real-IP`); read only from a trusted proxy
      */
     public function __construct(
         public array $trustedProxies = [],
         public int $trustedHeaders = 0,
         public CookieConfig $cookie = new CookieConfig(),
+        public string|null $clientIpHeader = null,
     ) {}
 }

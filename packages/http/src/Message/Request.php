@@ -1212,6 +1212,7 @@ final class Request implements ServerRequestInterface
 
     /**
      * Get the client IP address, respecting trusted proxy configuration.
+     * From a trusted proxy the configured client header wins when it holds one valid address.
      *
      * @return string The client IP address
      */
@@ -1221,6 +1222,14 @@ final class Request implements ServerRequestInterface
 
         if (!$this->isTrustedProxy()) {
             return $remoteAddr;
+        }
+
+        if ($this->config->clientIpHeader !== null) {
+            $named = trim($this->request->getHeaderLine($this->config->clientIpHeader));
+
+            if (filter_var($named, FILTER_VALIDATE_IP) !== false) {
+                return $named;
+            }
         }
 
         if (($this->config->trustedHeaders & self::HEADER_FORWARDED) !== 0) {
