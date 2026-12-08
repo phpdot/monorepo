@@ -30,6 +30,11 @@ final class JsonRenderer implements RendererInterface
                 : self::getSafeMessage($context->statusCode),
         ];
 
+        $body['errors'] = [[
+            'code' => self::getCode($context),
+            'description' => $body['detail'],
+        ]];
+
         if ($context->traceId !== null) {
             $body['trace_id'] = $context->traceId;
         }
@@ -104,6 +109,40 @@ final class JsonRenderer implements RendererInterface
             500 => 'An unexpected error occurred.',
             503 => 'The service is temporarily unavailable.',
             default => 'An error occurred.',
+        };
+    }
+
+    /**
+     * The machine-readable code of the error: the exception's own when it names one through
+     * getErrorCode(), else one that follows from the status.
+     *
+     * @param ErrorContext $context
+     *
+     * @return string
+     */
+    private static function getCode(ErrorContext $context): string
+    {
+        if (method_exists($context->exception, 'getErrorCode')) {
+            $code = $context->exception->getErrorCode();
+
+            if (is_string($code) && preg_match('/^[a-z0-9][a-z0-9_.:-]*$/D', $code) === 1) {
+                return $code;
+            }
+        }
+
+        return match ($context->statusCode) {
+            400 => 'bad_request',
+            401 => 'unauthorized',
+            403 => 'forbidden',
+            404 => 'not_found',
+            405 => 'method_not_allowed',
+            409 => 'conflict',
+            422 => 'unprocessable',
+            429 => 'too_many_requests',
+            500 => 'server_error',
+            502 => 'bad_gateway',
+            503 => 'unavailable',
+            default => 'error',
         };
     }
 }

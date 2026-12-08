@@ -75,6 +75,24 @@ $middleware = new ErrorHandlerMiddleware(
 $app->pipe($middleware);
 ```
 
+The JSON body is an RFC 9457 problem document that also lists the error under `errors`, each with a
+machine-readable `code` and a `description`:
+
+```json
+{
+    "type": "about:blank",
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "You do not have permission to access this resource.",
+    "errors": [{"code": "csrf_token_mismatch", "description": "You do not have permission to access this resource."}],
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+}
+```
+
+`code` is what the thrown exception answers from `getErrorCode()` when it has that method, otherwise one
+that follows from the status (`forbidden`, `not_found`, `server_error`, …). The status comes from
+`getStatusCode()` the same way. In production `detail` and `description` never carry the exception's message.
+
 ### The exception handler directly
 
 `ExceptionHandler` is the core. Call `handle()` to turn a throwable into a rendered string,
