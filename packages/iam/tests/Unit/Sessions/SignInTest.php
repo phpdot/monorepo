@@ -60,6 +60,8 @@ final class SignInTest extends TestCase
 
     private SignIn $signIn;
 
+    private SignedInDevices $devices;
+
     /**
      * @var list<string>
      */
@@ -96,15 +98,18 @@ final class SignInTest extends TestCase
             }
         };
         $this->authenticator = new SessionAuthenticator($this->session, $reconstructor, new MemoryPendingAuthStore(), new StandingRevalidator($this->session, $this->registry, $config));
+        $this->devices = new SignedInDevices($this->registry, $tokens, $store, $this->clock);
         $this->signIn = new SignIn(
             $this->session,
             $this->authenticator,
             $this->registry,
-            new SignedInDevices($this->registry, $tokens, $store, $this->clock),
+            $this->devices,
             $this->known,
             $this->scope,
             $reconstructor,
             $config,
+            $tokens,
+            $this->clock,
             new ArrayContainer([TracerInterface::class => $this->tracer]),
         );
     }
@@ -232,6 +237,21 @@ final class SignInTest extends TestCase
         $this->refused[] = 'ada';
 
         self::assertNull($this->signIn->reenter($this->remember->redeem($next) ?? self::fail('the cookie should stand')), 'a person who may no longer sign in is not let back in');
+    }
+
+    #[Test]
+    public function aRememberedEntryIsUndoneWhenItsTokenWasRevokedWhileItCameIn(): void
+    {
+        $first = (string) $this->signIn->enter(new UserIdentity('ada'), 'password');
+        $device = (string) $this->scope->current()?->id;
+        $cookie = (string) $this->remember->issue('ada', 'user', $device, $first);
+        $remembered = $this->remember->redeem($cookie) ?? self::fail('the cookie should stand');
+
+        $this->devices->signOutAll('ada', 'user', null, null, 'password_reset');
+
+        self::assertNull($this->signIn->reenter($remembered), 'every device was signed out between the cookie being read and the session being opened');
+        self::assertNull($this->authenticator->current());
+        self::assertSame([], $this->registry->devices('ada', 'user', $device));
     }
 
     #[Test]

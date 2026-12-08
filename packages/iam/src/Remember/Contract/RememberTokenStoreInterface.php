@@ -37,6 +37,11 @@ interface RememberTokenStoreInterface
     public function living(string $tokenId, #[SensitiveParameter] string $secretHash, int $now, int $grace): Redemption|null;
 
     /**
+     * Whether the token was not revoked and has not run out, spent or not.
+     */
+    public function stands(string $tokenId, int $now): bool;
+
+    /**
      * Revokes the identity's tokens: those of one device, or all when none is named, sparing
      * the one token named.
      *

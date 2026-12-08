@@ -86,6 +86,12 @@ final readonly class DatabaseRememberTokenStore implements RememberTokenStoreInt
         return new Redemption($tokenId, $row['identity_id'], $row['identity_type'], $row['device_id'], false, $row['consumed_at'] !== null, $row['expires_at']);
     }
 
+    public function stands(string $tokenId, int $now): bool
+    {
+        return preg_match('/^[0-9a-f]{32}$/D', $tokenId) === 1
+            && $this->connection->selectOne("SELECT id FROM {$this->table} WHERE id = ? AND revoked_at IS NULL AND expires_at > ?", [$tokenId, $now]) !== null;
+    }
+
     public function revoke(string $identityId, string $identityType, string|null $deviceId, string|null $butToken, int $now): int
     {
         $revoked = 0;

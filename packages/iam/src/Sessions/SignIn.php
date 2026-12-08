@@ -25,8 +25,10 @@ use PHPdot\Iam\Devices\KnownDevices;
 use PHPdot\Iam\Devices\SignedInDevices;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Remember\Contract\RememberedSignInInterface;
+use PHPdot\Iam\Remember\Contract\RememberTokenStoreInterface;
 use PHPdot\Iam\Remember\Redemption;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 
 #[Scoped]
@@ -46,6 +48,8 @@ final readonly class SignIn implements RememberedSignInInterface
      * @param DeviceScope $scope
      * @param IdentityReconstructorInterface $reconstructor Finds a remembered person again; it answers null for one who may no longer sign in
      * @param IamConfig $config
+     * @param RememberTokenStoreInterface $tokens
+     * @param ClockInterface $clock
      * @param ContainerInterface|null $container Asked for a tracer when one is bound
      */
     public function __construct(
@@ -57,6 +61,8 @@ final readonly class SignIn implements RememberedSignInInterface
         private DeviceScope $scope,
         private IdentityReconstructorInterface $reconstructor,
         private IamConfig $config,
+        private RememberTokenStoreInterface $tokens,
+        private ClockInterface $clock,
         private ContainerInterface|null $container = null,
     ) {}
 
@@ -130,7 +136,8 @@ final readonly class SignIn implements RememberedSignInInterface
 
     /**
      * Signs a remembered person back in. The session ends no later than the remember token
-     * did, so being remembered never stretches a sign-in.
+     * did, so being remembered never stretches a sign-in. The token is looked at again once
+     * the session is registered: a sign-out of every device that ran meanwhile undoes the entry.
      */
     public function reenter(Redemption $remembered): string|null
     {
@@ -140,7 +147,13 @@ final readonly class SignIn implements RememberedSignInInterface
             return null;
         }
 
-        return $this->enter($identity, self::VIA_REMEMBERED, '', $remembered->expiresAt > 0 ? $remembered->expiresAt : null);
+        return $this->enter(
+            $identity,
+            self::VIA_REMEMBERED,
+            '',
+            $remembered->expiresAt > 0 ? $remembered->expiresAt : null,
+            fn(): bool => $this->tokens->stands($remembered->tokenId, $this->clock->now()->getTimestamp()),
+        );
     }
 
     /**
