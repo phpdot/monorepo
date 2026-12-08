@@ -17,7 +17,7 @@ use PHPdot\Iam\Config\IamConfig;
 
 final readonly class IamSchema
 {
-    private const array TABLES = ['sessions', 'remember_tokens', 'known_devices', 'totp', 'backup_codes', 'signin_codes', 'passkeys'];
+    private const array TABLES = ['sessions', 'remember_tokens', 'known_devices', 'totp', 'backup_codes', 'signin_codes', 'passkeys', 'signin_links'];
 
     public function __construct(
         private DatabaseConnection $connection,
@@ -156,6 +156,29 @@ final readonly class IamSchema
                 $blueprint->text('record');
                 $blueprint->bigInteger('counter');
                 $blueprint->string('name', 100);
+                $blueprint->bigInteger('added_at');
+                $blueprint->bigInteger('last_used_at')->nullable();
+                $blueprint->bigInteger('deleted_at')->nullable();
+                $blueprint->unique(['live_key'], "{$bare}_live_unique");
+                $blueprint->index(['identity_key'], "{$bare}_identity_idx");
+            });
+        }
+
+        $links = $this->config->tablePrefix . 'signin_links';
+        $bare = self::bare($links);
+
+        if (!$schema->hasTable($links)) {
+            $schema->create($links, static function (Blueprint $blueprint) use ($bare): void {
+                $blueprint->string('id', 32)->primary();
+                $blueprint->string('identity_key', 64);
+                $blueprint->string('identity_id', 191);
+                $blueprint->string('identity_type', 64);
+                $blueprint->string('provider', 64);
+                $blueprint->string('subject', 255);
+                $blueprint->string('live_key', 64)->nullable();
+                $blueprint->string('email', 320)->nullable();
+                $blueprint->string('name', 255);
+                $blueprint->text('avatar')->nullable();
                 $blueprint->bigInteger('added_at');
                 $blueprint->bigInteger('last_used_at')->nullable();
                 $blueprint->bigInteger('deleted_at')->nullable();

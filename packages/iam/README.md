@@ -19,6 +19,7 @@ you wrote.
 - [The second step](#the-second-step)
 - [Passkeys](#passkeys)
 - [A code by e-mail](#a-code-by-e-mail)
+- [Signing in with a provider](#signing-in-with-a-provider)
 - [Storage contract](#storage-contract)
 - [Architecture](#architecture)
 - [Testing](#testing)
@@ -136,7 +137,7 @@ Lengths, the prefix and the reserved words come from the `iam` configuration
 ## Devices, sessions and remember-me
 
 `iam:install` creates the tables (`iam_sessions`, `iam_remember_tokens`, `iam_known_devices`, `iam_totp`,
-`iam_backup_codes`, `iam_signin_codes`, `iam_passkeys`; the prefix is the `tablePrefix` setting). Running it again adds the ones a schema does not have yet. The ready stores need `phpdot/database`; any other store implements the same contracts.
+`iam_backup_codes`, `iam_signin_codes`, `iam_passkeys`, `iam_signin_links`; the prefix is the `tablePrefix` setting). Running it again adds the ones a schema does not have yet. The ready stores need `phpdot/database`; any other store implements the same contracts.
 
 ```php
 // a sign-in completed: register it, remember the browser
@@ -295,6 +296,40 @@ $engine->attempt(new SignInCodeCredentials($typed));   // Stages\EmailCodeStage
 - Let the requirement wait as long as the code lives: `new Requirement(SignInCodes::FACTOR)->within(600)`.
 - A stage answers `code_wrong`, or `code_expired` when the answer was not read. To start over in the same browser,
   clear the pending store first: while a sign-in waits, the engine takes only its next step.
+
+## Signing in with a provider
+
+Once your application has verified an identity provider's answer (with `phpdot/oauth2-client`, or anything that
+gives a provider code and the subject the provider signed for):
+
+```php
+$result = $engine->attempt(new OAuthCredentials($provider, $subject), ['provider' => $provider]);   // Stages\OAuthStage
+
+if ($result->reason === 'provider_unknown') {                       // no identity owns this account
+    if ($email !== null && $links->wait($provider, $subject, $email, $name, $avatar)) {
+        // somebody holds the address: ask them to sign in, then offer the link
+    } else {
+        // nobody does: sign the person up, then $store->attach(...)
+    }
+}
+
+$links->offer($id, $type);      // after signing in: ['provider', 'email', 'name'] or null
+$links->connect($id, $type);    // on the person's word; Event\SignInLinkConnected
+$links->decline();
+```
+
+- **The subject alone says who it is.** `Stages\OAuthStage` signs in the owner of the link for that provider and
+  subject. An address the provider sends never finds, links or signs in anybody, vouched for or not.
+- **`provider_unknown`** is an account nobody owns; **`provider_refused`** is an owner your
+  `IdentityReconstructorInterface` no longer gives.
+- **An unlinked account whose address somebody holds waits** in the browser for `signInLinkSeconds` (600). Only the
+  holder of that address — your `SignInLinks\Contract\EmailHolderInterface` says who — is offered it after
+  signing in, and it is connected only when they say so. Anyone else signing in ends the wait.
+- **Not throttled, like any credentials that implement `ProvenElsewhereInterface`:** build `OAuthCredentials` only
+  from an answer the provider signed and you verified. The steps that follow (a second step) are throttled as always.
+- The policy may ask for a second step after the `provider` factor; the attributes of the first attempt are kept
+  with the waiting sign-in, so the provider's code is still known when it finishes.
+- `SignInLinkStoreInterface` (`owner`, `attach`, `used`, `held`) has a ready `DatabaseSignInLinkStore`.
 
 ## Storage contract
 

@@ -49,6 +49,7 @@ final readonly class IamConfig
      * @param int $signInCodeSeconds How long a mailed sign-in code can be used, and the window its wrong answers are counted in
      * @param int $signInCodeAttempts Answers to sign-in codes one identity may give in that window, from anywhere
      * @param int $signInCodeDailyAttempts And in a day
+     * @param int $signInLinkSeconds How long a provider account waits to be connected by the owner of its address
      * @param int $cutoffSeconds How long a sign-in cut-off is kept; longer than any sign-in may wait
      * @param string $signOutRoute The name of the sign-out route; a remembered browser posting to it is not signed back in first. None when empty
      *
@@ -83,7 +84,12 @@ final readonly class IamConfig
         public int $signInCodeSeconds = 600,
         public int $signInCodeAttempts = 5,
         public int $signInCodeDailyAttempts = 20,
+        public int $signInLinkSeconds = 600,
     ) {
+        if ($signInLinkSeconds < 1) {
+            throw new InvalidArgumentException('iam: a waiting sign-in link is kept for at least a second.');
+        }
+
         if ($signInCodeSeconds < 1 || $signInCodeAttempts < 1 || $signInCodeDailyAttempts < $signInCodeAttempts) {
             throw new InvalidArgumentException('iam: a sign-in code lives at least a second and allows at least one wrong answer, and a day allows no fewer than one window.');
         }
