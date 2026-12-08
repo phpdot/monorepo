@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Integration;
 
-use PHPdot\Contracts\Event\AsyncDispatcherInterface;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\ListenerProvider;
@@ -86,61 +85,6 @@ final class OrderingTest extends TestCase
         self::assertSame(range(1, 20), $order);
     }
 
-    #[Test]
-    public function syncListenersRunInOrderThenAsyncOnesPublish(): void
-    {
-        $executionOrder = [];
-
-        $async = new class ($executionOrder) implements AsyncDispatcherInterface {
-            /** @param list<string> $order */
-            public function __construct(private array &$order) {}
-
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void
-            {
-                $this->order[] = "async:{$handlerClass}";
-            }
-        };
-
-        $provider = new ListenerProvider();
-        $provider->load([
-            new ListenerEntry(TaskEvent::class, 'syncLate', order: 3),
-            new ListenerEntry(TaskEvent::class, 'asyncFirst', order: 1, async: true),
-            new ListenerEntry(TaskEvent::class, 'syncMiddle', order: 2),
-        ]);
-
-        $services = [
-            'syncLate' => new class ($executionOrder) {
-                /** @param list<string> $order */
-                public function __construct(private array &$order) {}
-
-                public function __invoke(object $event): void
-                {
-                    $this->order[] = 'sync:syncLate';
-                }
-            },
-            'syncMiddle' => new class ($executionOrder) {
-                /** @param list<string> $order */
-                public function __construct(private array &$order) {}
-
-                public function __invoke(object $event): void
-                {
-                    $this->order[] = 'sync:syncMiddle';
-                }
-            },
-        ];
-
-        $container = $this->createContainer($services);
-        $dispatcher = new EventDispatcher($provider, $container, $async, new RecordingTracer());
-
-        $dispatcher->dispatch(new TaskEvent());
-
-        self::assertSame([
-            'sync:syncMiddle',
-            'sync:syncLate',
-            'async:asyncFirst',
-        ], $executionOrder);
-    }
-
     // ─── Helpers ───
 
     /**
@@ -173,11 +117,7 @@ final class OrderingTest extends TestCase
     private function createDispatcher(ListenerProvider $provider, array $services): EventDispatcher
     {
         $container = $this->createContainer($services);
-        $async = new class implements AsyncDispatcherInterface {
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void {}
-        };
-
-        return new EventDispatcher($provider, $container, $async, new RecordingTracer());
+        return new EventDispatcher($provider, $container, new RecordingTracer());
     }
 
     /**

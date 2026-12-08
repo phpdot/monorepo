@@ -71,6 +71,24 @@ final class AttributeListenerDiscoveryTest extends TestCase
     }
 
     #[Test]
+    public function anAsyncListenerOfAnEventThatIsNotABackgroundEventFailsLoud(): void
+    {
+        $this->expectException(ListenerException::class);
+        $this->expectExceptionMessage('does not implement AsyncEvent');
+
+        (new AttributeListenerDiscovery([__DIR__ . '/../Fixtures/Discovery/Invalid/NotAsync']))->discover();
+    }
+
+    #[Test]
+    public function aListenerThatWouldNeverBeTriedFailsLoud(): void
+    {
+        $this->expectException(ListenerException::class);
+        $this->expectExceptionMessage('at least one attempt');
+
+        (new AttributeListenerDiscovery([__DIR__ . '/../Fixtures/Discovery/Invalid/Attempts']))->discover();
+    }
+
+    #[Test]
     public function anEmptyDirectoryDiscoversNothing(): void
     {
         $empty = sys_get_temp_dir() . '/event-empty-' . uniqid();

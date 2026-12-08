@@ -1,7 +1,7 @@
 # phpdot/event
 
 A PSR-14 event dispatcher where the `#[Listener]` attribute *is* the registration — no central config,
-no service providers. Listeners are ordered, can run synchronously or be queued for async dispatch, and
+no service providers. Listeners are ordered, run synchronously or are recorded to run in the background, and
 the listener set is resolved through a repository so it can be persisted and toggled at runtime.
 
 ## Table of Contents
@@ -76,7 +76,8 @@ Every service carries `#[Singleton]`/`#[Binds]` — in a phpdot application the 
 resolve from the container; `event:list` prints the discovered surface (event, listener, order,
 mode) with `--event <name>` to filter.
 
-Fail-loud at boot: a declared event that is not a class, or a priority outside 0-10, is a
+Fail-loud at boot: a declared event that is not a class, a priority outside 0-10, an async
+listener of an event that is not an `AsyncEvent`, a negative delay or fewer than one attempt is a
 `ListenerException` naming the listener — never a silent listener that never fires.
 
 ### Dispatching
@@ -86,27 +87,70 @@ $dispatcher->dispatch(new UserRegistered(userId: 1, email: 'omar@example.com'));
 ```
 
 Dispatch runs two phases: every sync listener first, in `order` (lowest first), with
-`StoppableEventInterface` semantics honored per PSR-14 — then every async listener is handed to
-the `AsyncDispatcherInterface` in order. Propagation stop halts everything after it, async
-listeners included; an async listener ordered before the stopper still publishes. Every dispatch
-carries a span (`event.dispatch` on the `event` channel) with one `event.listener` event per
-listener — observability through `phpdot/contracts`, per the v0.3.0 doctrine.
+`StoppableEventInterface` semantics honored per PSR-14 — then one publication per async listener
+is recorded, all together. Propagation stop halts everything after it, async listeners included;
+an async listener ordered before the stopper is still recorded. Every dispatch carries a span
+(`event.dispatch` on the `event` channel) with one `event.listener` event per listener.
+
+`LazyDispatcher` is an `EventDispatcherInterface` to hand to services: it asks the
+`ListenerProvider` first and resolves the real dispatcher only for an event that has a listener.
 
 ### Async listeners
 
-A listener marked `#[Listener(..., async: true)]` is handed to the injected
-`AsyncDispatcherInterface` instead of running inline. `SyncOnlyDispatcher` is the shipped
-fallback: **publish means run, immediately, inline after the sync phase** — priority is ignored
-(there is no queue to order) and a handler failure is a `ListenerException` (it ran — never
-disguised as a queue failure). Bind a queue backend when timing matters — whichever broker the
-application installed; the dispatcher publishes, the application's worker
-consumes.
+```php
+use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\Envelope;
+use PHPdot\Contracts\Event\Sensitive;
+
+final readonly class PasswordResetRequested implements AsyncEvent
+{
+    public function __construct(
+        public Envelope $envelope,
+        public string $email,
+        #[Sensitive] public string $token,
+    ) {}
+}
+
+#[Listener(PasswordResetRequested::class, async: true, priority: 10)]
+final readonly class SendPasswordResetMail
+{
+    public function __invoke(PasswordResetRequested $event): void { /* runs in a worker */ }
+}
+```
+
+A listener marked `async: true` is never run by the dispatcher. The event is serialized once and
+one `Publication` per async listener is handed to the bound `PublicationStoreInterface`, which
+records them on the caller's database connection — **inside the caller's transaction**. Commit,
+and the listener will run; roll back, and it never existed. A worker runs it afterwards, once,
+with retries. The store, the serializer, the relay and the worker are `phpdot/event-outbox`.
+
+| Option | Meaning |
+|---|---|
+| `priority: 0-10` | Higher is delivered first |
+| `delay: 3600` | Seconds to wait before the listener may run |
+| `attempts: 5` | Tries before the publication is failed (default 5) |
+
+- The event must implement `AsyncEvent`: it carries an `Envelope`, whose `event_id` with the
+  listener's class is what makes the listener run once.
+- The event's constructor parameters are its data, and are what is stored. Carry ids, not
+  objects. A parameter marked `#[Sensitive]` is encrypted at rest.
+- The store and the serializer are resolved from the container at dispatch time, so a store
+  bound per request records on that request's connection.
+- A listener that cannot succeed by trying again throws `PermanentFailure`.
+- There is **no order** between async listeners. If two effects need an order, one listener
+  does both.
+
+At boot — when the listener table is loaded into a `ListenerProvider` that has a container — an
+async listener with no `PublicationStoreInterface` or `EventSerializerInterface` bound, or whose
+event the serializer cannot store, is a `ListenerException`. At dispatch the same conditions are
+an `AsyncDispatchException`, as is a store that fails to record: the caller's transaction rolls
+back and nothing is half-published.
 
 ## Architecture
 
 `EventDispatcher` asks the `ListenerProvider` for the ordered listeners of an event, resolves each
-handler class through the container, and either invokes it synchronously or hands it to the async
-dispatcher. The listener set itself comes from a repository, so it can be discovered from attributes,
+handler class through the container, and either invokes it synchronously or records a publication
+for it. The listener set itself comes from a repository, so it can be discovered from attributes,
 persisted, and toggled without touching code.
 
 ```mermaid
@@ -116,7 +160,7 @@ graph TD
     PROVIDER["ListenerProvider<br/><br/>ordered listeners for an event"]
     REPO["ListenerRepositoryInterface<br/><br/>attribute discovery + persistence"]
     SYNC["Synchronous invoke<br/><br/>container-resolved handler"]
-    ASYNC["AsyncDispatcherInterface<br/><br/>queue / SyncOnlyDispatcher fallback"]
+    ASYNC["PublicationStoreInterface<br/><br/>one publication per async listener, in the caller's transaction"]
 
     EVENT --> DISPATCHER
     DISPATCHER --> PROVIDER

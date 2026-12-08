@@ -31,9 +31,6 @@ final class ContainerTest extends TestCase
                 ListenerProviderInterface::class => \PHPdot\Container\singleton(
                     static fn(\Psr\Container\ContainerInterface $c): ListenerProvider => $c->get(ListenerProvider::class),
                 ),
-                \PHPdot\Contracts\Event\AsyncDispatcherInterface::class => \PHPdot\Container\singleton(
-                    static fn(\Psr\Container\ContainerInterface $c): \PHPdot\Event\Provider\SyncOnlyDispatcher => $c->get(\PHPdot\Event\Provider\SyncOnlyDispatcher::class),
-                ),
                 \PHPdot\Event\Contract\ListenerRepositoryInterface::class => \PHPdot\Container\singleton(
                     static fn(\Psr\Container\ContainerInterface $c): \PHPdot\Event\Provider\InMemoryListenerRepository => $c->get(\PHPdot\Event\Provider\InMemoryListenerRepository::class),
                 ),

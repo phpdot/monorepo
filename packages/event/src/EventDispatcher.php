@@ -3,21 +3,20 @@
 declare(strict_types=1);
 
 /**
- * PSR-14 event dispatcher with ordering, an async seam, and span
+ * PSR-14 event dispatcher with ordering, background listeners, and span
  * observability.
  *
  * Dispatch runs in two phases: every sync listener first — in order, with
- * stoppable-event semantics — then every async listener is handed to the
- * AsyncDispatcherInterface in order. Async listeners never observe or affect
- * propagation: they may run later, elsewhere, or (under the sync fallback)
- * inline after the sync phase — a stopped event still publishes what the
- * ordering already selected, and mutations an async handler makes are not
- * visible to the sync phase that already ran.
+ * stoppable-event semantics — then one publication per async listener is
+ * handed to the PublicationStoreInterface, all together. An async listener is
+ * never run here: the store keeps its publication with the caller's
+ * transaction, and a worker runs it after the commit. A stopped event still
+ * records what the ordering already selected.
  *
- * A sync listener that throws aborts the remaining listeners and surfaces as
- * ListenerException; a publish that fails surfaces as
- * AsyncDispatchException before anything ran. Every dispatch carries a span;
- * every listener execution is an event on it.
+ * A sync listener that throws aborts the dispatch and surfaces as
+ * ListenerException, with nothing recorded; a record that fails surfaces as
+ * AsyncDispatchException, so the caller's transaction rolls back. Every
+ * dispatch carries a span; every listener is an event on it.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -27,7 +26,10 @@ namespace PHPdot\Event;
 
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
-use PHPdot\Contracts\Event\AsyncDispatcherInterface;
+use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\EventSerializerInterface;
+use PHPdot\Contracts\Event\Publication;
+use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Contracts\Logs\SpanInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Event\DTO\ListenerEntry;
@@ -44,14 +46,14 @@ final class EventDispatcher implements EventDispatcherInterface
 {
     /**
      * @param ListenerProvider $provider Supplies the ordered listeners for an event
-     * @param ContainerInterface $container Resolves handler classes to instances
-     * @param AsyncDispatcherInterface $async Receives listeners marked async
+     * @param ContainerInterface $container Resolves handler classes to instances, and — at dispatch time, so the
+     *                                      store is the one bound to the caller's database connection — the
+     *                                      publication store and the event serializer
      * @param TracerInterface $tracer Observes dispatches and listener executions
      */
     public function __construct(
         private readonly ListenerProvider $provider,
         private readonly ContainerInterface $container,
-        private readonly AsyncDispatcherInterface $async,
         private readonly TracerInterface $tracer,
     ) {}
 
@@ -93,8 +95,8 @@ final class EventDispatcher implements EventDispatcherInterface
             }
         }
 
-        foreach ($asyncEntries as $entry) {
-            $this->dispatchAsync($event, $entry, $span);
+        if ($asyncEntries !== []) {
+            $this->record($event, $asyncEntries, $span);
         }
 
         $span->setAttribute('event.stopped', $event instanceof StoppableEventInterface && $event->isPropagationStopped())
@@ -138,31 +140,59 @@ final class EventDispatcher implements EventDispatcherInterface
     }
 
     /**
-     * Hand one async listener to the backend.
+     * Hand one publication per async listener to the store, in one call.
      *
-     * @param object $event The event
-     * @param ListenerEntry $entry The listener
+     * @param object $event The dispatched event
+     * @param non-empty-list<ListenerEntry> $entries Its async listeners, in order
      * @param SpanInterface $span The dispatch span
+     *
+     * @throws AsyncDispatchException When the event is not a background event, no store or serializer is bound,
+     *                                or the store cannot record
      *
      * @return void
      */
-    private function dispatchAsync(object $event, ListenerEntry $entry, SpanInterface $span): void
+    private function record(object $event, array $entries, SpanInterface $span): void
     {
-        $span->addEvent('event.listener', [
-            'listener' => $entry->handlerClass,
-            'async' => true,
-            'order' => $entry->order,
-            'priority' => $entry->priority,
-        ]);
+        foreach ($entries as $entry) {
+            $span->addEvent('event.listener', [
+                'listener' => $entry->handlerClass,
+                'async' => true,
+                'order' => $entry->order,
+                'priority' => $entry->priority,
+            ]);
+        }
+
+        $first = $entries[0]->handlerClass;
 
         try {
-            $this->async->publishAsync($event, $entry->handlerClass, $entry->priority);
+            if (!$event instanceof AsyncEvent) {
+                throw AsyncDispatchException::notAsyncEvent($first, $event::class);
+            }
+
+            $store = $this->container->has(PublicationStoreInterface::class) ? $this->container->get(PublicationStoreInterface::class) : null;
+            $serializer = $this->container->has(EventSerializerInterface::class) ? $this->container->get(EventSerializerInterface::class) : null;
+
+            if (!$store instanceof PublicationStoreInterface) {
+                throw AsyncDispatchException::notBound($first, $event::class, PublicationStoreInterface::class);
+            }
+
+            if (!$serializer instanceof EventSerializerInterface) {
+                throw AsyncDispatchException::notBound($first, $event::class, EventSerializerInterface::class);
+            }
+
+            $payload = $serializer->serialize($event);
+            $eventId = $event->envelope->event_id;
+
+            $store->record(array_map(
+                static fn(ListenerEntry $entry): Publication => Publication::pending($eventId, $event::class, $entry->handlerClass, $payload, $entry->priority, $entry->delay),
+                $entries,
+            ));
         } catch (AsyncDispatchException $failure) {
-            $span->setAttribute('listener.error', $entry->handlerClass);
+            $span->setAttribute('listener.error', $first);
             throw $failure;
         } catch (Throwable $failure) {
-            $span->setAttribute('listener.error', $entry->handlerClass);
-            throw AsyncDispatchException::publishFailed($entry->handlerClass, $event::class, $failure);
+            $span->setAttribute('listener.error', $first);
+            throw AsyncDispatchException::publishFailed($first, $event::class, $failure);
         }
     }
 }

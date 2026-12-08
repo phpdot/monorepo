@@ -69,6 +69,8 @@ final class InMemoryListenerRepository implements ListenerRepositoryInterface
                     async: $entry->async,
                     priority: $entry->priority,
                     enabled: $enabled,
+                    delay: $entry->delay,
+                    attempts: $entry->attempts,
                 );
 
                 return;
@@ -87,6 +89,8 @@ final class InMemoryListenerRepository implements ListenerRepositoryInterface
                     async: $entry->async,
                     priority: $entry->priority,
                     enabled: $entry->enabled,
+                    delay: $entry->delay,
+                    attempts: $entry->attempts,
                 );
 
                 return;

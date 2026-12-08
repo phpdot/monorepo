@@ -122,6 +122,77 @@ final class ListenerException extends EventException
     }
 
     /**
+     * An async listener of an event that is not a background event.
+     *
+     * @param string $eventClass The declared event
+     * @param string $handlerClass The listener that declared it
+     *
+     * @return self
+     */
+    public static function notAsyncEvent(string $eventClass, string $handlerClass): self
+    {
+        return new self(
+            "Listener '{$handlerClass}' is async but event '{$eventClass}' does not implement AsyncEvent",
+            $handlerClass,
+            $eventClass,
+        );
+    }
+
+    /**
+     * A negative delay, or fewer than one attempt.
+     *
+     * @param string $eventClass The declared event
+     * @param string $handlerClass The listener that declared it
+     *
+     * @return self
+     */
+    public static function invalidRetry(string $eventClass, string $handlerClass): self
+    {
+        return new self(
+            "Listener '{$handlerClass}' for event '{$eventClass}' needs a delay of zero or more and at least one attempt",
+            $handlerClass,
+            $eventClass,
+        );
+    }
+
+    /**
+     * An async listener exists but a service its publications need is not bound.
+     *
+     * @param string $eventClass The declared event
+     * @param string $handlerClass The async listener
+     * @param string $service The missing service
+     *
+     * @return self
+     */
+    public static function notBound(string $eventClass, string $handlerClass, string $service): self
+    {
+        return new self(
+            "Listener '{$handlerClass}' is async for event '{$eventClass}' but no {$service} is bound",
+            $handlerClass,
+            $eventClass,
+        );
+    }
+
+    /**
+     * An async listener's event cannot be stored.
+     *
+     * @param string $eventClass The declared event
+     * @param string $handlerClass The async listener
+     * @param Throwable $reason Why the serializer refused it
+     *
+     * @return self
+     */
+    public static function unstorableEvent(string $eventClass, string $handlerClass, Throwable $reason): self
+    {
+        return new self(
+            "Listener '{$handlerClass}' is async but event '{$eventClass}' cannot be stored: {$reason->getMessage()}",
+            $handlerClass,
+            $eventClass,
+            previous: $reason,
+        );
+    }
+
+    /**
      * A declared listener event that is not a class.
      *
      * @param string $eventClass The declared event

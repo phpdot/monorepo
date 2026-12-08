@@ -29,11 +29,15 @@ final readonly class Listener
      * @param int $order Execution order (lower = first, default 0)
      * @param bool $async Run via queue instead of synchronously
      * @param int $priority Queue priority for async listeners (0-10, higher = more urgent)
+     * @param int $delay Seconds an async listener waits before it may run
+     * @param int $attempts How many times an async listener is tried before it is failed
      */
     public function __construct(
         public string $event,
         public int $order = 0,
         public bool $async = false,
         public int $priority = 0,
+        public int $delay = 0,
+        public int $attempts = 5,
     ) {}
 }

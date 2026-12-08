@@ -52,6 +52,41 @@ final class AsyncDispatchException extends EventException
     }
 
     /**
+     * The event has an async listener but is not a background event.
+     *
+     * @param string $handlerClass
+     * @param string $eventClass
+     *
+     * @return self
+     */
+    public static function notAsyncEvent(string $handlerClass, string $eventClass): self
+    {
+        return new self(
+            "Event '{$eventClass}' has the async listener '{$handlerClass}' but does not implement AsyncEvent",
+            $handlerClass,
+            $eventClass,
+        );
+    }
+
+    /**
+     * A service the async path needs is not bound in the container.
+     *
+     * @param string $handlerClass
+     * @param string $eventClass
+     * @param string $service
+     *
+     * @return self
+     */
+    public static function notBound(string $handlerClass, string $eventClass, string $service): self
+    {
+        return new self(
+            "Event '{$eventClass}' has the async listener '{$handlerClass}' but no {$service} is bound",
+            $handlerClass,
+            $eventClass,
+        );
+    }
+
+    /**
      * Get the handler class that was being queued.
      *
      * @return string

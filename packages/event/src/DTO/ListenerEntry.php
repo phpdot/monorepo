@@ -22,6 +22,8 @@ final readonly class ListenerEntry
      * @param bool $async Whether to dispatch via queue
      * @param int $priority Queue priority for async listeners (0-10)
      * @param bool $enabled Can be toggled via admin GUI
+     * @param int $delay Seconds an async listener waits before it may run
+     * @param int $attempts How many times an async listener is tried before it is failed
      */
     public function __construct(
         public string $eventClass,
@@ -30,5 +32,7 @@ final readonly class ListenerEntry
         public bool $async = false,
         public int $priority = 0,
         public bool $enabled = true,
+        public int $delay = 0,
+        public int $attempts = 5,
     ) {}
 }

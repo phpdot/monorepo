@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Unit;
 
-use PHPdot\Contracts\Event\AsyncDispatcherInterface;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\Event\StoppableEvent;
 use PHPdot\Event\EventDispatcher;
-use PHPdot\Event\Exception\AsyncDispatchException;
 use PHPdot\Event\Exception\ListenerException;
 use PHPdot\Event\ListenerProvider;
 use PHPdot\Event\Tests\Support\RecordingTracer;
@@ -35,7 +33,7 @@ final class EventDispatcherTest extends TestCase
         $provider->addListener(TestEvent::class, 'handler');
 
         $container = $this->createContainer(['handler' => $handler]);
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $container, new RecordingTracer());
 
         $dispatcher->dispatch(new TestEvent('hello'));
 
@@ -46,7 +44,7 @@ final class EventDispatcherTest extends TestCase
     public function returns_the_event_object(): void
     {
         $provider = new ListenerProvider();
-        $dispatcher = new EventDispatcher($provider, $this->createEmptyContainer(), $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $this->createEmptyContainer(), new RecordingTracer());
 
         $event = new TestEvent('original');
         $returned = $dispatcher->dispatch($event);
@@ -100,71 +98,10 @@ final class EventDispatcherTest extends TestCase
             'handlerC' => $handlerC,
         ]);
 
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $container, new RecordingTracer());
         $dispatcher->dispatch(new TestEvent('test'));
 
         self::assertSame(['A', 'B', 'C'], $order);
-    }
-
-    #[Test]
-    public function dispatches_async_listeners_to_queue(): void
-    {
-        $published = [];
-        $async = new class ($published) implements AsyncDispatcherInterface {
-            /** @param list<array{event: object, handler: string, priority: int}> $published */
-            public function __construct(private array &$published) {}
-
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void
-            {
-                $this->published[] = ['event' => $event, 'handler' => $handlerClass, 'priority' => $priority];
-            }
-        };
-
-        $provider = new ListenerProvider();
-        $provider->addListener(TestEvent::class, 'AsyncHandler', async: true, priority: 5);
-
-        $dispatcher = new EventDispatcher($provider, $this->createEmptyContainer(), $async, new RecordingTracer());
-        $dispatcher->dispatch(new TestEvent('async'));
-
-        self::assertCount(1, $published);
-        self::assertSame('AsyncHandler', $published[0]['handler']);
-        self::assertSame(5, $published[0]['priority']);
-    }
-
-    #[Test]
-    public function mixes_sync_and_async_listeners(): void
-    {
-        $syncCalled = false;
-        $asyncPublished = false;
-
-        $syncHandler = new class ($syncCalled) {
-            public function __construct(private bool &$called) {}
-
-            public function __invoke(object $event): void
-            {
-                $this->called = true;
-            }
-        };
-
-        $async = new class ($asyncPublished) implements AsyncDispatcherInterface {
-            public function __construct(private bool &$published) {}
-
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void
-            {
-                $this->published = true;
-            }
-        };
-
-        $provider = new ListenerProvider();
-        $provider->addListener(TestEvent::class, 'sync', order: 1);
-        $provider->addListener(TestEvent::class, 'async', order: 2, async: true);
-
-        $container = $this->createContainer(['sync' => $syncHandler]);
-        $dispatcher = new EventDispatcher($provider, $container, $async, new RecordingTracer());
-        $dispatcher->dispatch(new TestEvent('mixed'));
-
-        self::assertTrue($syncCalled);
-        self::assertTrue($asyncPublished);
     }
 
     #[Test]
@@ -197,7 +134,7 @@ final class EventDispatcherTest extends TestCase
         $provider->addListener(TestStoppableEvent::class, 'handlerB', order: 2);
 
         $container = $this->createContainer(['handlerA' => $handlerA, 'handlerB' => $handlerB]);
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $container, new RecordingTracer());
 
         $event = new TestStoppableEvent();
         $dispatcher->dispatch($event);
@@ -224,7 +161,7 @@ final class EventDispatcherTest extends TestCase
         $provider->addListener(TestStoppableEvent::class, 'handler');
 
         $container = $this->createContainer(['handler' => $handler]);
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $container, new RecordingTracer());
 
         $event = new TestStoppableEvent();
         $event->stopPropagation();
@@ -252,7 +189,7 @@ final class EventDispatcherTest extends TestCase
         ]);
 
         $container = $this->createContainer(['handler' => $handler]);
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $container, new RecordingTracer());
 
         $dispatcher->dispatch(new TestEvent('test'));
 
@@ -273,7 +210,7 @@ final class EventDispatcherTest extends TestCase
         $provider->addListener(TestEvent::class, 'broken');
 
         $container = $this->createContainer(['broken' => $handler]);
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $container, new RecordingTracer());
 
         try {
             $dispatcher->dispatch(new TestEvent('fail'));
@@ -292,35 +229,11 @@ final class EventDispatcherTest extends TestCase
         $provider->addListener(TestEvent::class, 'notCallable');
 
         $container = $this->createContainer(['notCallable' => 'just a string']);
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $container, new RecordingTracer());
 
         $this->expectException(ListenerException::class);
         $this->expectExceptionMessage('not callable');
         $dispatcher->dispatch(new TestEvent('fail'));
-    }
-
-    #[Test]
-    public function throws_async_dispatch_exception_on_queue_failure(): void
-    {
-        $async = new class implements AsyncDispatcherInterface {
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void
-            {
-                throw new \RuntimeException('Queue down');
-            }
-        };
-
-        $provider = new ListenerProvider();
-        $provider->addListener(TestEvent::class, 'asyncHandler', async: true);
-
-        $dispatcher = new EventDispatcher($provider, $this->createEmptyContainer(), $async, new RecordingTracer());
-
-        try {
-            $dispatcher->dispatch(new TestEvent('fail'));
-            self::fail('Expected AsyncDispatchException');
-        } catch (AsyncDispatchException $e) {
-            self::assertSame('asyncHandler', $e->getHandlerClass());
-            self::assertSame(TestEvent::class, $e->getEventClass());
-        }
     }
 
     #[Test]
@@ -335,7 +248,7 @@ final class EventDispatcherTest extends TestCase
         $provider->addListener(TestEvent::class, 'handler');
 
         $container = $this->createContainer(['handler' => $handler]);
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), $tracer);
+        $dispatcher = new EventDispatcher($provider, $container, $tracer);
 
         $dispatcher->dispatch(new TestEvent('log'));
 
@@ -361,7 +274,7 @@ final class EventDispatcherTest extends TestCase
         $provider->addListener(TestEvent::class, 'broken');
 
         $container = $this->createContainer(['broken' => $handler]);
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), $tracer);
+        $dispatcher = new EventDispatcher($provider, $container, $tracer);
 
         try {
             $dispatcher->dispatch(new TestEvent('fail'));
@@ -375,7 +288,7 @@ final class EventDispatcherTest extends TestCase
     public function dispatches_to_no_listeners_without_error(): void
     {
         $provider = new ListenerProvider();
-        $dispatcher = new EventDispatcher($provider, $this->createEmptyContainer(), $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $this->createEmptyContainer(), new RecordingTracer());
 
         $event = new TestEvent('no listeners');
         $result = $dispatcher->dispatch($event);
@@ -397,7 +310,7 @@ final class EventDispatcherTest extends TestCase
         $provider->addListener(MutableEvent::class, 'handler');
 
         $container = $this->createContainer(['handler' => $handler]);
-        $dispatcher = new EventDispatcher($provider, $container, $this->createNullAsync(), new RecordingTracer());
+        $dispatcher = new EventDispatcher($provider, $container, new RecordingTracer());
 
         $event = new MutableEvent();
         $dispatcher->dispatch($event);
@@ -431,13 +344,6 @@ final class EventDispatcherTest extends TestCase
     private function createEmptyContainer(): ContainerInterface
     {
         return $this->createContainer([]);
-    }
-
-    private function createNullAsync(): AsyncDispatcherInterface
-    {
-        return new class implements AsyncDispatcherInterface {
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void {}
-        };
     }
 }
 

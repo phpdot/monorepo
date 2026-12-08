@@ -21,11 +21,14 @@ namespace PHPdot\Event;
 
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
+use PHPdot\Contracts\Event\EventSerializerInterface;
+use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Event\Contract\ListenerRepositoryInterface;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\Exception\ListenerException;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\ListenerProviderInterface;
+use Throwable;
 
 /**
  * Boot-built and then read-only for the worker's life: load(), loadFromRepository(),
@@ -113,6 +116,8 @@ final class ListenerProvider implements ListenerProviderInterface
      * @param int $order
      * @param bool $async
      * @param int $priority
+     * @param int $delay
+     * @param int $attempts
      *
      * @return void
      */
@@ -122,6 +127,8 @@ final class ListenerProvider implements ListenerProviderInterface
         int $order = 0,
         bool $async = false,
         int $priority = 0,
+        int $delay = 0,
+        int $attempts = 5,
     ): void {
         $this->listeners[$eventClass][] = new ListenerEntry(
             eventClass: $eventClass,
@@ -129,6 +136,8 @@ final class ListenerProvider implements ListenerProviderInterface
             order: $order,
             async: $async,
             priority: $priority,
+            delay: $delay,
+            attempts: $attempts,
         );
         $this->resolvedCache = [];
     }
@@ -142,10 +151,56 @@ final class ListenerProvider implements ListenerProviderInterface
      */
     public function load(array $entries): void
     {
+        $this->assertStorable($entries);
+
         foreach ($entries as $entry) {
             $this->listeners[$entry->eventClass][] = $entry;
         }
         $this->resolvedCache = [];
+    }
+
+    /**
+     * Refuse, at boot, an async listener whose publications could not be recorded: no publication
+     * store or serializer bound, or an event the serializer cannot store. Checked only when the
+     * provider was given a container to ask.
+     *
+     * @param list<ListenerEntry> $entries
+     *
+     * @throws ListenerException
+     *
+     * @return void
+     */
+    private function assertStorable(array $entries): void
+    {
+        if ($this->container === null) {
+            return;
+        }
+
+        $serializer = null;
+
+        foreach ($entries as $entry) {
+            if (!$entry->async || !$entry->enabled) {
+                continue;
+            }
+
+            foreach ([PublicationStoreInterface::class, EventSerializerInterface::class] as $service) {
+                if (!$this->container->has($service)) {
+                    throw ListenerException::notBound($entry->eventClass, $entry->handlerClass, $service);
+                }
+            }
+
+            $serializer ??= $this->container->get(EventSerializerInterface::class);
+
+            if (!$serializer instanceof EventSerializerInterface || !class_exists($entry->eventClass)) {
+                continue;
+            }
+
+            try {
+                $serializer->validate($entry->eventClass);
+            } catch (Throwable $reason) {
+                throw ListenerException::unstorableEvent($entry->eventClass, $entry->handlerClass, $reason);
+            }
+        }
     }
 
     /**

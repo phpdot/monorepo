@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Integration;
 
-use PHPdot\Contracts\Event\AsyncDispatcherInterface;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\ListenerProvider;
 use PHPdot\Event\Provider\InMemoryListenerRepository;
-use PHPdot\Event\Provider\SyncOnlyDispatcher;
 use PHPdot\Event\Tests\Support\RecordingTracer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -79,34 +77,6 @@ final class DispatchFlowTest extends TestCase
             'reserved:42',
             'emailed:1',
         ], $log);
-    }
-
-    #[Test]
-    public function dispatches_with_sync_only_fallback(): void
-    {
-        $called = false;
-
-        $provider = new ListenerProvider();
-        $provider->addListener(OrderPlaced::class, 'asyncHandler', async: true, priority: 5);
-
-        $container = $this->createContainer([
-            'asyncHandler' => new class ($called) {
-                public function __construct(private bool &$called) {}
-
-                public function __invoke(OrderPlaced $event): void
-                {
-                    $this->called = true;
-                }
-            },
-        ]);
-
-        // SyncOnlyDispatcher runs "async" handlers synchronously
-        $async = new SyncOnlyDispatcher($container);
-        $dispatcher = new EventDispatcher($provider, $container, $async, new RecordingTracer());
-
-        $dispatcher->dispatch(new OrderPlaced(1, 1, 10.0));
-
-        self::assertTrue($called);
     }
 
     #[Test]
@@ -243,11 +213,7 @@ final class DispatchFlowTest extends TestCase
     private function createDispatcher(ListenerProvider $provider, array $services): EventDispatcher
     {
         $container = $this->createContainer($services);
-        $async = new class implements AsyncDispatcherInterface {
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void {}
-        };
-
-        return new EventDispatcher($provider, $container, $async, new RecordingTracer());
+        return new EventDispatcher($provider, $container, new RecordingTracer());
     }
 
     /**

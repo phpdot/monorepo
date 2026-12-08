@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Integration;
 
-use PHPdot\Contracts\Event\AsyncDispatcherInterface;
 use PHPdot\Event\Event\StoppableEvent;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\ListenerProvider;
@@ -149,72 +148,6 @@ final class StopPropagationTest extends TestCase
         self::assertSame(['A', 'B'], $log);
     }
 
-    #[Test]
-    public function also_stops_async_dispatches(): void
-    {
-        $asyncPublished = false;
-
-        $async = new class ($asyncPublished) implements AsyncDispatcherInterface {
-            public function __construct(private bool &$published) {}
-
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void
-            {
-                $this->published = true;
-            }
-        };
-
-        $provider = new ListenerProvider();
-        $provider->addListener(RouteMatchEvent::class, 'stopper', order: 1);
-        $provider->addListener(RouteMatchEvent::class, 'asyncHandler', order: 2, async: true);
-
-        $stopper = new class {
-            public function __invoke(RouteMatchEvent $event): void
-            {
-                $event->stopPropagation();
-            }
-        };
-
-        $container = $this->createContainer(['stopper' => $stopper]);
-        $dispatcher = new EventDispatcher($provider, $container, $async, new RecordingTracer());
-
-        $dispatcher->dispatch(new RouteMatchEvent('/test'));
-
-        self::assertFalse($asyncPublished, 'propagation stop halts every later listener, async ones included');
-    }
-
-    #[Test]
-    public function anAsyncListenerOrderedBeforeTheStopperStillPublishes(): void
-    {
-        $published = [];
-        $async = new class ($published) implements AsyncDispatcherInterface {
-            /** @param list<string> $published */
-            public function __construct(private array &$published) {}
-
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void
-            {
-                $this->published[] = $handlerClass;
-            }
-        };
-
-        $provider = new ListenerProvider();
-        $provider->addListener(RouteMatchEvent::class, 'asyncHandler', order: 1, async: true);
-        $provider->addListener(RouteMatchEvent::class, 'stopper', order: 2);
-
-        $stopper = new class {
-            public function __invoke(RouteMatchEvent $event): void
-            {
-                $event->stopPropagation();
-            }
-        };
-
-        $container = $this->createContainer(['stopper' => $stopper]);
-        $dispatcher = new EventDispatcher($provider, $container, $async, new RecordingTracer());
-
-        $dispatcher->dispatch(new RouteMatchEvent('/test'));
-
-        self::assertSame(['asyncHandler'], $published, 'the stopper halts only what comes after it');
-    }
-
     // ─── Helpers ───
 
     /**
@@ -223,11 +156,7 @@ final class StopPropagationTest extends TestCase
     private function createDispatcher(ListenerProvider $provider, array $services): EventDispatcher
     {
         $container = $this->createContainer($services);
-        $async = new class implements AsyncDispatcherInterface {
-            public function publishAsync(object $event, string $handlerClass, int $priority = 0): void {}
-        };
-
-        return new EventDispatcher($provider, $container, $async, new RecordingTracer());
+        return new EventDispatcher($provider, $container, new RecordingTracer());
     }
 
     /**
