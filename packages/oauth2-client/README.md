@@ -34,6 +34,10 @@ data; there is no code per provider.
 The application binds a PSR-18 client with its PSR-17 factories, a `CipherInterface` (such as
 `phpdot/crypto`) for the access half, and `phpdot/database` for the ready connection store.
 
+**The PSR-18 client you bind MUST have a timeout** (2 seconds suggested, for connecting and for
+the whole request). PSR-18 has no per-request timeout, so this package cannot set one: without it
+a provider that answers slowly holds a sign-in request, and a refresh pass, for as long as it likes.
+
 ## Installation
 
 ```bash

@@ -120,8 +120,13 @@ return [
 ];
 ```
 
-`HttpRangeSource` asks through any PSR-18 client (the client decides the timeout — keep it short)
-and asks for padded answers. A status other than 200, a failing client or an oversized answer all
+`HttpRangeSource` asks through any PSR-18 client and asks for padded answers.
+
+**The PSR-18 client you bind MUST have a timeout** (2 seconds suggested, for connecting and for
+the whole request). PSR-18 has no per-request timeout, so this package cannot set one: a client
+without it lets one slow answer hold a sign-up for as long as the service likes.
+
+ A status other than 200, a failing client or an oversized answer all
 mean "could not ask", which never stops a sign-up.
 
 `Breach\FakeBreachLookup` is for tests.

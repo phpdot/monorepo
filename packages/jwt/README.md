@@ -103,6 +103,10 @@ $document = Jwk::set([Jwk::fromPublicKey($publicKeyPem, 'ES256', 'key-1')]);
 | `Jwk` | Writes a public key as a JWK, and the key-set document |
 | `Algorithm` | The algorithms verified and signed, and each one's key type |
 
+**The PSR-18 client given to `RemoteKeySet` MUST have a timeout** (2 seconds suggested, for
+connecting and for the whole request). PSR-18 has no per-request timeout, so this package cannot
+set one: without it an issuer that answers slowly holds every verification that needs fresh keys.
+
 ## Testing
 
 ```bash
