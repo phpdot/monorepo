@@ -1,0 +1,309 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * A remembered browser is signed back in, its cookie replaced on every use, and a copied cookie signs its device out.
+ *
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
+namespace PHPdot\Iam\Tests\Unit\Http;
+
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
+use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Crypto\Config\CryptoConfig;
+use PHPdot\Crypto\Crypto;
+use PHPdot\Crypto\Key;
+use PHPdot\Database\Connection\Sqlite\SqliteConfig;
+use PHPdot\Database\DatabaseConnection;
+use PHPdot\Http\Factory\ResponseFactory;
+use PHPdot\Iam\Config\IamConfig;
+use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
+use PHPdot\Iam\Devices\Device;
+use PHPdot\Iam\Devices\DeviceCookie;
+use PHPdot\Iam\Devices\DeviceScope;
+use PHPdot\Iam\Devices\SignedInDevices;
+use PHPdot\Iam\Http\RememberMeMiddleware;
+use PHPdot\Iam\Remember\DatabaseRememberTokenStore;
+use PHPdot\Iam\Remember\Event\RememberTokenReused;
+use PHPdot\Iam\Remember\RememberMe;
+use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
+use PHPdot\Iam\Storage\IamSchema;
+use PHPdot\Iam\Tests\Support\ArrayContainer;
+use PHPdot\Iam\Tests\Support\FakeRememberedSignIn;
+use PHPdot\Iam\Tests\Support\RecordingDispatcher;
+use PHPdot\Iam\Tests\Support\RecordingTracer;
+use PHPdot\Iam\Tests\Support\TickingClock;
+use PHPdot\Routing\Router;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+final class RememberMeMiddlewareTest extends TestCase
+{
+    private const string HERE = '01a1d13d-3514-4cba-b6d9-bacef2bba0b2';
+
+    private const string REMEMBERED = '11111111-1111-4111-8111-111111111111';
+
+    private TickingClock $clock;
+
+    private DatabaseSessionRegistry $sessions;
+
+    private RememberMe $remember;
+
+    private FakeRememberedSignIn $signIn;
+
+    private DeviceScope $scope;
+
+    private Crypto $signer;
+
+    private RecordingTracer $tracer;
+
+    private RecordingDispatcher $events;
+
+    private RememberMeMiddleware $middleware;
+
+    private int $handled = 0;
+
+    protected function setUp(): void
+    {
+        $config = new IamConfig(signOutRoute: 'auth.signout');
+        $connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
+        new IamSchema($connection, $config)->install();
+
+        $router = new Router(new ArrayContainer([]), new ResponseFactory());
+        $router->setBaseUrl('https://app.test');
+        $router->get('/signin', static fn(): ResponseInterface => new Response())->name('auth.signin');
+        $router->post('/signout', static fn(): ResponseInterface => new Response())->name('auth.signout');
+
+        $this->clock = new TickingClock();
+        $this->sessions = new DatabaseSessionRegistry($connection, $this->clock, $config);
+        $tokens = new DatabaseRememberTokenStore($connection, $config);
+        $this->remember = new RememberMe($tokens, $this->sessions, $this->clock, $config);
+        $this->signIn = new FakeRememberedSignIn($this->sessions);
+        $this->scope = new DeviceScope();
+        $this->scope->set(new Device(self::HERE, '198.51.100.7', 'A browser', 'Amman', 'JO'));
+        $this->signer = new Crypto(new CryptoConfig(key: Key::generate()));
+        $this->tracer = new RecordingTracer();
+        $this->events = new RecordingDispatcher();
+        $this->middleware = new RememberMeMiddleware(
+            $this->signIn,
+            $this->remember,
+            new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($connection, $config), $this->clock),
+            $this->scope,
+            $this->signer,
+            new Psr17Factory(),
+            $config,
+            new ArrayContainer([Router::class => $router, TracerInterface::class => $this->tracer, EventDispatcherInterface::class => $this->events]),
+        );
+    }
+
+    #[Test]
+    public function aBrowserWithoutTheCookieGoesThroughUntouched(): void
+    {
+        $response = $this->send();
+
+        self::assertSame([204, [], 1, []], [$response->getStatusCode(), $response->getHeader('Set-Cookie'), $this->handled, $this->signIn->asked]);
+    }
+
+    #[Test]
+    public function aRememberedBrowserWhoseSessionEndedIsSignedBackInAndGivenAFreshCookie(): void
+    {
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $response = $this->send($cookie);
+        $set = $response->getHeader('Set-Cookie');
+
+        self::assertSame(['ada', 'user', self::REMEMBERED], [$this->signIn->asked[0]->identityId, $this->signIn->asked[0]->identityType, $this->signIn->asked[0]->deviceId]);
+        self::assertSame([self::REMEMBERED, '198.51.100.7', 'A browser', 'Amman', 'JO'], [$this->scope->current()?->id, $this->scope->current()?->ip, $this->scope->current()?->agent, $this->scope->current()?->city, $this->scope->current()?->country], 'the request acts as the remembered device from here on');
+        self::assertCount(2, $set);
+        self::assertSame(DeviceCookie::header($this->signer, new IamConfig(), self::REMEMBERED), $set[1], 'the browser is given the device id its remembering belongs to');
+        self::assertMatchesRegularExpression('/^__Host-remember=[0-9a-f]{32}\.[A-Za-z0-9_-]{43}; Max-Age=2592000; Path=\/; Secure; HttpOnly; SameSite=Lax$/D', $set[0]);
+
+        $fresh = substr(explode(';', $set[0])[0], strlen('__Host-remember='));
+
+        self::assertNotSame($cookie, $fresh);
+        self::assertNotNull($this->remember->proved($fresh));
+        self::assertSame($this->sessions->find((string) $this->signIn->current)?->endsAt, $this->clock->at + 30 * 86400);
+        self::assertSame([], $this->tracer->logs);
+    }
+
+    #[Test]
+    public function aSecondTabArrivingWithTheSameCookieIsLetInAndKeepsTheCookieTheFirstWasGiven(): void
+    {
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $this->send($cookie);
+        $this->signIn->current = null;
+        $this->clock->pass(5);
+
+        $response = $this->send($cookie);
+
+        self::assertCount(2, $this->signIn->asked);
+        self::assertNotNull($this->signIn->current);
+        self::assertSame([], $response->getHeader('Set-Cookie'), 'a second fresh cookie would strand the first');
+    }
+
+    #[Test]
+    public function aCookieThatComesBackLongAfterItWasSpentSignsItsDeviceOutAndRaisesTheAlarm(): void
+    {
+        $standing = $this->sessions->open('ada', 'user', new Device(self::REMEMBERED), 'token-1', 'password', 86400);
+        $elsewhere = $this->sessions->open('ada', 'user', new Device(self::HERE), 'token-2', 'password', 86400);
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $this->remember->redeem($cookie);
+        $next = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $this->clock->pass(61);
+
+        $response = $this->send($cookie);
+
+        self::assertSame([], $this->signIn->asked, 'a copy signs nobody in');
+        self::assertSame(['__Host-remember=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax'], $response->getHeader('Set-Cookie'));
+        self::assertNull($this->sessions->stands($standing, 'ada', 'user'));
+        self::assertSame('remember_token_reused', $this->sessions->find($standing)?->revokedReason);
+        self::assertNotNull($this->sessions->stands($elsewhere, 'ada', 'user'), 'the person\'s other devices are left alone');
+        self::assertNull($this->remember->proved($next), 'the rightful cookie dies with the copy: nobody can tell which is which');
+        self::assertEquals([new RememberTokenReused('ada', 'user', self::REMEMBERED)], $this->events->events);
+        self::assertSame([['warning', 'remember.token_reused'], ['notice', 'remember.refused']], array_map(static fn(array $log): array => [$log['level'], $log['message']], $this->tracer->logs));
+        self::assertSame('cookie_copied', $this->tracer->logs[1]['context']['reason'] ?? null);
+        self::assertSame(self::HERE, $this->scope->current()?->id);
+
+        $this->send($cookie);
+
+        self::assertCount(1, $this->events->events, 'the alarm is raised once');
+    }
+
+    #[Test]
+    public function aListenerThatBreaksDoesNotBreakTheRequest(): void
+    {
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $this->remember->redeem($cookie);
+        $this->clock->pass(61);
+        $this->events->fails = true;
+
+        self::assertSame(204, $this->send($cookie)->getStatusCode());
+        self::assertContains('remember.event_failed', array_column($this->tracer->logs, 'message'));
+    }
+
+    #[Test]
+    public function aCookieThatStandsForNobodyIsTakenAway(): void
+    {
+        $response = $this->send(str_repeat('0', 32) . '.' . str_repeat('A', 43));
+
+        self::assertSame([[], 1], [$this->signIn->asked, $this->handled]);
+        self::assertSame(['__Host-remember=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax'], $response->getHeader('Set-Cookie'));
+        self::assertSame(['cookie_not_alive', null], [$this->tracer->logs[0]['context']['reason'] ?? null, $this->tracer->logs[0]['context']['identity_id'] ?? null]);
+        self::assertSame(self::HERE, $this->scope->current()?->id);
+    }
+
+    #[Test]
+    public function aRememberedPersonWhoIsNoLongerAdmittedLosesTheRememberingOfTheDevice(): void
+    {
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $spare = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $this->signIn->admits = false;
+
+        $response = $this->send($cookie);
+
+        self::assertCount(1, $this->signIn->asked);
+        self::assertSame(['__Host-remember=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax'], $response->getHeader('Set-Cookie'));
+        self::assertNull($this->remember->proved($spare));
+        self::assertSame(['person_not_admitted', 'ada'], [$this->tracer->logs[0]['context']['reason'] ?? null, $this->tracer->logs[0]['context']['identity_id'] ?? null]);
+    }
+
+    #[Test]
+    public function aSignedInBrowserKeepsItsCookieUntilTheRequestAsksForAFreshOne(): void
+    {
+        $session = $this->sessions->open('ada', 'user', new Device(self::HERE), 'token-1', 'password', 3600);
+        $cookie = (string) $this->remember->issue('ada', 'user', self::HERE, $session);
+        $this->signIn->current = $session;
+
+        $response = $this->send($cookie);
+
+        self::assertSame([[], [], $session], [$response->getHeader('Set-Cookie'), $this->signIn->asked, $this->scope->session()]);
+        self::assertNotNull($this->remember->proved($cookie), 'a signed-in request spends nothing');
+
+        $this->scope->renew();
+        $set = $this->send($cookie)->getHeader('Set-Cookie');
+
+        self::assertCount(1, $set);
+        self::assertMatchesRegularExpression('/^__Host-remember=[0-9a-f]{32}\.[A-Za-z0-9_-]{43}; /', $set[0]);
+        self::assertStringNotContainsString($cookie, $set[0]);
+
+        self::assertSame(['__Host-remember=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax'], $this->send('not-a-cookie')->getHeader('Set-Cookie'), 'a cookie that proves nothing is not renewed');
+
+        $this->sessions->end($session, 'signed_out');
+
+        self::assertSame(['__Host-remember=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax'], $this->send($cookie)->getHeader('Set-Cookie'), 'nor is one renewed under a session that ended');
+        self::assertSame([], $this->send()->getHeader('Set-Cookie'), 'and a browser without the cookie is not given one');
+    }
+
+    #[Test]
+    public function aSignOutPostedAfterTheSessionEndedIsNotSignedBackInFirst(): void
+    {
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $spare = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+
+        $response = $this->send($cookie, 'POST', '/signout', ['Sec-Fetch-Site' => 'same-origin']);
+
+        self::assertSame([303, 'https://app.test/signin', 0, []], [$response->getStatusCode(), $response->getHeaderLine('Location'), $this->handled, $this->signIn->asked]);
+        self::assertSame(['__Host-remember=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax'], $response->getHeader('Set-Cookie'));
+        self::assertNull($this->remember->proved($cookie));
+        self::assertNull($this->remember->proved($spare));
+        self::assertSame('signout.remembered_device_ended', $this->tracer->logs[0]['message']);
+    }
+
+    #[Test]
+    public function aSignOutPostedFromAnotherSiteEndsNothing(): void
+    {
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $spare = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+
+        $response = $this->send($cookie, 'POST', '/signout', ['Sec-Fetch-Site' => 'cross-site']);
+
+        self::assertSame([204, 1], [$response->getStatusCode(), $this->handled]);
+        self::assertCount(1, $this->signIn->asked, 'it is treated as any other request; the application\'s own checks judge it');
+        self::assertNotNull($this->remember->proved($spare));
+
+        $other = (string) $this->remember->issue('bob', 'user', self::REMEMBERED);
+        $this->signIn->current = null;
+
+        self::assertSame(204, $this->send($other, 'GET', '/signout')->getStatusCode(), 'only a POST signs out');
+    }
+
+    #[Test]
+    public function aCookieTheApplicationSetItselfIsLeftAsItIs(): void
+    {
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $response = $this->send($cookie, own: '__Host-remember=; Max-Age=0; Path=/');
+
+        self::assertSame(['__Host-remember=; Max-Age=0; Path=/'], $response->getHeader('Set-Cookie'));
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function send(string|null $cookie = null, string $method = 'GET', string $path = '/mail', array $headers = [], string|null $own = null): ResponseInterface
+    {
+        $request = new ServerRequest($method, 'https://app.test' . $path, $headers)->withCookieParams($cookie === null ? [] : ['__Host-remember' => $cookie]);
+        $handled = &$this->handled;
+
+        return $this->middleware->process($request, new class ($handled, $own) implements RequestHandlerInterface {
+            public function __construct(
+                private int &$handled,
+                private readonly string|null $own,
+            ) {}
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                $this->handled++;
+
+                return $this->own === null ? new Response(204) : new Response(204, ['Set-Cookie' => $this->own]);
+            }
+        });
+    }
+}

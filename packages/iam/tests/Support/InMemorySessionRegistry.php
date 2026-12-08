@@ -96,7 +96,7 @@ final class InMemorySessionRegistry implements SessionRegistryInterface
         return $this->endWhere(static fn(SessionRecord $one): bool => $one->identityId === $identityId && $one->identityType === $identityType && $one->id !== $butSession, $reason);
     }
 
-    public function devices(string $identityId, string $identityType, string $thisDevice): array
+    public function devices(string $identityId, string $identityType, string $thisDevice, array $remembered = []): array
     {
         $now = $this->now();
         $latest = [];
@@ -104,7 +104,7 @@ final class InMemorySessionRegistry implements SessionRegistryInterface
         foreach ($this->sessions as $session) {
             $record = $session['record'];
 
-            if ($record->identityId !== $identityId || $record->identityType !== $identityType || !$record->alive($now)) {
+            if ($record->identityId !== $identityId || $record->identityType !== $identityType || $record->revokedAt !== null || (!$record->alive($now) && !in_array($record->deviceId, $remembered, true))) {
                 continue;
             }
 

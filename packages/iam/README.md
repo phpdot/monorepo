@@ -30,6 +30,7 @@ you wrote.
 | `phpdot/contracts` | `^0.7` |
 | `psr/clock` | `^1.0` |
 | `psr/container` | `^2.0` |
+| `psr/event-dispatcher` | `^1.0` |
 | `psr/http-factory` | `^1.0` |
 | `psr/http-message` | `^2.0` |
 | `psr/http-server-handler` | `^1.0` |

@@ -22,6 +22,12 @@ final class DeviceScope
 
     private bool $fresh = false;
 
+    private string|null $session = null;
+
+    private string|null $token = null;
+
+    private bool $renew = false;
+
     public function set(Device $device): void
     {
         $this->device = $device;
@@ -64,6 +70,39 @@ final class DeviceScope
     public function freshened(): bool
     {
         return $this->fresh;
+    }
+
+    /**
+     * Names the registered session and the remember token this request acts under.
+     */
+    public function acting(string|null $session, string|null $token): void
+    {
+        $this->session = $session;
+        $this->token = $token;
+    }
+
+    public function session(): string|null
+    {
+        return $this->session;
+    }
+
+    public function token(): string|null
+    {
+        return $this->token;
+    }
+
+    /**
+     * Asks for this browser's remember cookie to be replaced with the response, after the
+     * tokens of the others were revoked.
+     */
+    public function renew(): void
+    {
+        $this->renew = true;
+    }
+
+    public function renewing(): bool
+    {
+        return $this->renew;
     }
 
     public static function uuid(): string

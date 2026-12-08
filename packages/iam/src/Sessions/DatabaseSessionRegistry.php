@@ -112,20 +112,20 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
         );
     }
 
-    public function devices(string $identityId, string $identityType, string $thisDevice): array
+    public function devices(string $identityId, string $identityType, string $thisDevice, array $remembered = []): array
     {
         $now = $this->now();
         $rows = self::exactly($this->connection->select(
-            "SELECT identity_id, identity_type, device_id, device_label, agent, signed_in_with, city, country, ip, last_seen_at FROM {$this->table}
-             WHERE identity_id = ? AND identity_type = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC, id",
-            [$identityId, $identityType, $now],
+            "SELECT identity_id, identity_type, device_id, device_label, agent, signed_in_with, city, country, ip, last_seen_at, expires_at FROM {$this->table}
+             WHERE identity_id = ? AND identity_type = ? AND revoked_at IS NULL ORDER BY last_seen_at DESC, id",
+            [$identityId, $identityType],
         )->all(), ['identity_id' => $identityId, 'identity_type' => $identityType]);
         $entries = [];
 
         foreach ($rows as $row) {
             $device = self::text($row, 'device_id');
 
-            if (isset($entries[$device])) {
+            if (isset($entries[$device]) || (self::number($row, 'expires_at') <= $now && !in_array($device, $remembered, true))) {
                 continue;
             }
 

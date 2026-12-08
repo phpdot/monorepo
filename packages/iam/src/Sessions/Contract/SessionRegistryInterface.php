@@ -70,11 +70,14 @@ interface SessionRegistryInterface
 
     /**
      * The devices the identity is signed in on, the asking one first, then the most recently
-     * seen.
+     * seen. A device named as remembered is listed from its latest session that was not ended,
+     * even one that ran out: its browser will be signed back in.
+     *
+     * @param list<string> $remembered
      *
      * @return list<DeviceEntry>
      */
-    public function devices(string $identityId, string $identityType, string $thisDevice): array;
+    public function devices(string $identityId, string $identityType, string $thisDevice, array $remembered = []): array;
 
     /**
      * Among the sessions named, those that no longer stand — in one question.
