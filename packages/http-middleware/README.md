@@ -8,6 +8,7 @@ PSR-15 pipeline.
 | `Pipeline` | The PSR-15 dispatcher: runs a middleware list (outermost first) around a final handler. Itself a `RequestHandlerInterface`, so pipelines nest and any transport serves one directly. Stateless per call — one shared instance is coroutine-safe under Swoole. |
 | `LazyMiddleware` | Holds a middleware's class name and resolves it from a PSR-11 container inside each request, so a request-scoped middleware is never shared through a pipeline built once per worker. |
 | `StaticFiles` | Serves mapped folders and single files from disk with per-folder headers, ETag/304, `nosniff`, and a plain 404 for anything else under them. |
+| `CsrfMiddleware` | Refuses every request that is not `GET`, `HEAD` or `OPTIONS` unless it carries the CSRF token of its session; throws `CsrfTokenMismatch` (403) for the error handler to render. |
 | `JsonBodyMiddleware` | Decodes `application/json` request bodies into the request's parsed body; rejects malformed JSON with 400. |
 | `AjaxMiddleware` | Restricts a route to script-issued requests; a browser navigating to it gets a 404. A convenience, not a security control — the signals are client-supplied. |
 
@@ -126,6 +127,23 @@ new StaticFiles('/var/www/app/public', [
 - Only `GET` and `HEAD`, only files inside the entry they matched, and only these kinds: css, js, map, json,
   svg, png, jpg, webp, ico, woff2, woff. Anything else asked under an entry is a plain `404`; a path outside
   the map goes to the next handler.
+
+### CsrfMiddleware
+
+Deny by default: every method except `GET`, `HEAD` and `OPTIONS` must carry the token of its session, in the
+`X-CSRF-Token` header or the `_token` body field. The session is read from the request attribute the session
+middleware sets (`session` by default), as a `PHPdot\Contracts\Session\SessionInterface`.
+
+```php
+use PHPdot\HttpMiddleware\CsrfMiddleware;
+
+new CsrfMiddleware();                 // or new CsrfMiddleware($tracer) to log each refusal
+```
+
+It builds no response. A refused request throws `Exception\CsrfTokenMismatch`, which answers `403` from
+`getStatusCode()` and `csrf_token_mismatch` from `getErrorCode()`; place the middleware behind the error
+handler, and behind the session middleware and the body parser. A request refused for carrying no token
+mints none, so it leaves no session behind.
 
 ## Testing
 
