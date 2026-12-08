@@ -97,6 +97,10 @@ $rules = PasswordRules::for($policy, [
 ], about: [$email, $name]);
 ```
 
+`translations/en/password.php` holds English text for each `PasswordProblem`, keyed by its value
+(`password.errors.too_short`, … `password.errors.breached`). With `phpdot/package` the translator reads
+it by itself, and an application replaces any of them by defining the same key.
+
 ### Breached passwords
 
 `Contract\BreachLookup` answers `true`, `false`, or `null` when it could not answer. A lookup
