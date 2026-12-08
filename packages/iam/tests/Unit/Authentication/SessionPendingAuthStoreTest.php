@@ -65,6 +65,30 @@ final class SessionPendingAuthStoreTest extends TestCase
     }
 
     #[Test]
+    public function aRequirementKeepsItsAlternativesAndOneStoredWithoutThemReadsAsBefore(): void
+    {
+        $session = new ArraySession();
+        $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([Requirement::anyOf('totp', 'backup_code', 'passkey'), new Requirement('email', ['to' => 'inbox'])]), 0));
+
+        $restored = $store->get();
+
+        self::assertSame(['totp', 'backup_code', 'passkey'], $restored?->requirements->at(0)->factors());
+        self::assertSame(['email'], $restored->requirements->at(1)->factors());
+        self::assertSame(['to' => 'inbox'], $restored->requirements->at(1)->params);
+
+        $session->set('_pending_auth.requirements', [['factor' => 'otp', 'params' => []]]);
+
+        self::assertSame(['otp'], $store->get()?->current()->factors(), 'a sign-in begun before alternatives existed');
+
+        foreach (['passkey', ['passkey', 7], ['otp'], ['passkey', '']] as $unreadable) {
+            $session->set('_pending_auth.requirements', [['factor' => 'otp', 'params' => [], 'alternatives' => $unreadable]]);
+
+            self::assertNull($store->get(), 'never read as a different requirement');
+        }
+    }
+
+    #[Test]
     public function getIsNullWhenNothingIsStored(): void
     {
         $store = new SessionPendingAuthStore(new ArraySession(), new DefaultIdentityReconstructor());

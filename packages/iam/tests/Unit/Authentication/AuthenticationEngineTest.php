@@ -364,6 +364,74 @@ final class AuthenticationEngineTest extends TestCase
     }
 
     #[Test]
+    public function aRequirementOfSeveralFactorsIsMetByWhicheverOneIsProven(): void
+    {
+        $alice = new UserIdentity('alice');
+
+        foreach ([[new OtpCredentials('correct'), 'otp'], [new EmailCredentials('token'), 'email']] as [$proof, $factor]) {
+            $store = new MemoryPendingAuthStore();
+            $policy = $this->policy(new RequirementSet([Requirement::anyOf('otp', 'email')]));
+            $engine = $this->engine(
+                stages: [$this->passwordStage($alice), $this->checkingOtpStage($alice), $this->emailStage($alice)],
+                policy: $policy,
+                store: $store,
+            );
+
+            self::assertTrue($engine->attempt(new PasswordCredentials('alice', 'pw'))->isPending());
+            self::assertTrue($engine->attempt($proof)->isAuthenticated(), $factor);
+            self::assertNull($store->get());
+            self::assertSame(['password', $factor], $policy->seen[1]->completedFactors, 'the policy is told which one was proven');
+        }
+    }
+
+    #[Test]
+    public function aRequirementOfSeveralFactorsNeedsOnlyOneOfThemToHaveAStage(): void
+    {
+        $alice = new UserIdentity('alice');
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->emailStage($alice)],
+            policy: $this->policy(new RequirementSet([Requirement::anyOf('otp', 'email')])),
+            store: $store,
+        );
+
+        self::assertTrue($engine->attempt(new PasswordCredentials('alice', 'pw'))->isPending());
+        self::assertSame('unexpected_factor', $engine->attempt(new PasswordCredentials('alice', 'pw'))->reason);
+        self::assertNotNull($store->get());
+        self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
+
+        $none = $this->engine(
+            stages: [$this->passwordStage($alice)],
+            policy: $this->policy(new RequirementSet([Requirement::anyOf('otp', 'email')])),
+            store: new MemoryPendingAuthStore(),
+        );
+
+        self::assertSame('unsatisfiable_requirement', $none->attempt(new PasswordCredentials('alice', 'pw'))->reason);
+    }
+
+    #[Test]
+    public function aFactorOutsideTheRequirementIsNotTakenAndAWrongOneOfThemFails(): void
+    {
+        $alice = new UserIdentity('alice');
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->checkingOtpStage($alice), $this->emailStage($alice)],
+            policy: $this->policy(new RequirementSet([Requirement::anyOf('otp', 'passkey'), new Requirement('email')])),
+            store: $store,
+            pendingTries: 2,
+        );
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+
+        self::assertSame('unexpected_factor', $engine->attempt(new EmailCredentials('token'))->reason, 'email is the next step, not this one');
+        self::assertSame('bad_code', $engine->attempt(new OtpCredentials('wrong'))->reason);
+        self::assertTrue($engine->attempt(new OtpCredentials('correct'))->isPending());
+        self::assertSame(['email'], $store->get()?->current()->factors());
+        self::assertSame(['password', 'otp'], $store->get()?->provenFactors);
+        self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
+    }
+
+    #[Test]
     public function withMoreTriesAWrongProofKeepsThePendingSignInUntilTheLastOne(): void
     {
         $alice = new UserIdentity('alice');

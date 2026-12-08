@@ -27,6 +27,7 @@ use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Session\SessionInterface;
 use PHPdot\Iam\Authentication\Contract\IdentityReconstructorInterface;
 use PHPdot\Iam\Authentication\Contract\PendingAuthStoreInterface;
+use PHPdot\Iam\Exception\InvalidRequirementException;
 
 #[Scoped]
 #[Binds(PendingAuthStoreInterface::class)]
@@ -148,14 +149,14 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
     }
 
     /**
-     * @return list<array{factor: string, params: array<string, mixed>}>
+     * @return list<array{factor: string, params: array<string, mixed>, alternatives: list<string>}>
      */
     private function encode(RequirementSet $requirements): array
     {
         $encoded = [];
 
         foreach ($requirements->requirements as $requirement) {
-            $encoded[] = ['factor' => $requirement->factor, 'params' => $requirement->params];
+            $encoded[] = ['factor' => $requirement->factor, 'params' => $requirement->params, 'alternatives' => $requirement->alternatives];
         }
 
         return $encoded;
@@ -179,7 +180,17 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
                 continue;
             }
 
-            $requirements[] = new Requirement($factor, $this->stringKeyed($item['params'] ?? null));
+            $alternatives = $item['alternatives'] ?? [];
+
+            if (!is_array($alternatives) || !array_is_list($alternatives) || array_filter($alternatives, is_string(...)) !== $alternatives) {
+                return RequirementSet::none();
+            }
+
+            try {
+                $requirements[] = new Requirement($factor, $this->stringKeyed($item['params'] ?? null), $alternatives);
+            } catch (InvalidRequirementException) {
+                return RequirementSet::none();
+            }
         }
 
         return new RequirementSet($requirements);

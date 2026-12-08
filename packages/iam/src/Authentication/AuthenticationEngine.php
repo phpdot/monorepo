@@ -134,7 +134,7 @@ final readonly class AuthenticationEngine
         }
 
         foreach ($requirements->requirements as $requirement) {
-            if ($this->stageByFactor($requirement->factor) === null) {
+            if ($this->stagesFor($requirement) === []) {
                 return AuthenticationResult::failed('unsatisfiable_requirement');
             }
         }
@@ -162,16 +162,25 @@ final readonly class AuthenticationEngine
      */
     private function resume(PendingAuth $pending, CredentialsInterface $credentials, array $attributes): AuthenticationResult
     {
-        $requirement = $pending->current();
-        $stage = $this->stageByFactor($requirement->factor);
+        $candidates = $this->stagesFor($pending->current());
 
-        if ($stage === null) {
+        if ($candidates === []) {
             $this->store->clear();
 
             return AuthenticationResult::failed('unsatisfiable_requirement');
         }
 
-        if (!$stage->supports($credentials)) {
+        $stage = null;
+
+        foreach ($candidates as $candidate) {
+            if ($candidate->supports($credentials)) {
+                $stage = $candidate;
+
+                break;
+            }
+        }
+
+        if ($stage === null) {
             return AuthenticationResult::failed('unexpected_factor');
         }
 
@@ -196,7 +205,7 @@ final readonly class AuthenticationEngine
         $merged = array_merge($pending->attributes, $attributes);
         $proven = array_values(array_unique([
             ...$pending->provenFactors,
-            $pending->current()->factor,
+            $stage->factor(),
         ]));
 
         $fresh = $this->policy->requirementsFor(
@@ -205,7 +214,7 @@ final readonly class AuthenticationEngine
 
         $remaining = array_values(array_filter(
             $fresh->requirements,
-            static fn(Requirement $requirement): bool => !in_array($requirement->factor, $proven, true),
+            static fn(Requirement $requirement): bool => array_intersect($requirement->factors(), $proven) === [],
         ));
 
         if ($fresh->isEmpty() || $remaining === []) {
@@ -215,7 +224,7 @@ final readonly class AuthenticationEngine
         }
 
         foreach ($remaining as $demand) {
-            if ($this->stageByFactor($demand->factor) === null) {
+            if ($this->stagesFor($demand) === []) {
                 $this->store->clear();
 
                 return AuthenticationResult::failed('unsatisfiable_requirement');
@@ -247,15 +256,24 @@ final readonly class AuthenticationEngine
         return null;
     }
 
-    private function stageByFactor(string $factor): null|AuthenticationStageInterface
+    /**
+     * @return list<AuthenticationStageInterface> The stages that can satisfy the requirement, in the order it names its factors
+     */
+    private function stagesFor(Requirement $requirement): array
     {
-        foreach ($this->stages as $stage) {
-            if ($stage->factor() === $factor) {
-                return $stage;
+        $found = [];
+
+        foreach ($requirement->factors() as $factor) {
+            foreach ($this->stages as $stage) {
+                if ($stage->factor() === $factor) {
+                    $found[] = $stage;
+
+                    break;
+                }
             }
         }
 
-        return null;
+        return $found;
     }
 
     private function sameIdentity(IdentityInterface $a, IdentityInterface $b): bool
