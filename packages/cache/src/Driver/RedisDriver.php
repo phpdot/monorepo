@@ -12,22 +12,34 @@ declare(strict_types=1);
 namespace PHPdot\Cache\Driver;
 
 use PHPdot\Cache\DriverInterface;
-use PHPdot\Cache\Serializer;
+use PHPdot\Cache\Exception\InvalidNamespaceException;
+use PHPdot\Cache\Payload;
+use PHPdot\Contracts\Crypt\SignerInterface;
 
 final class RedisDriver implements DriverInterface
 {
+    private readonly Payload $payload;
+
     /**
      * Create the Redis-backed cache driver.
      *
-     * @param \Redis $redis Redis connection instance.
-     * @param string $prefix Key prefix for namespacing.
-     * @param Serializer $serializer Value serializer.
+     * @param \Redis $redis Connected Redis client.
+     * @param string $prefix Key prefix the cache owns; clear() removes every key under it.
+     * @param SignerInterface|null $signer Signs every value for its key when given, so a value written by anyone else is a miss.
+     *
+     * @throws InvalidNamespaceException When the prefix is empty.
      */
     public function __construct(
         private readonly \Redis $redis,
-        private readonly string $prefix = '',
-        private readonly Serializer $serializer = new Serializer(),
-    ) {}
+        private readonly string $prefix,
+        SignerInterface|null $signer = null,
+    ) {
+        if ($prefix === '') {
+            throw InvalidNamespaceException::emptyPrefix();
+        }
+
+        $this->payload = new Payload($signer);
+    }
 
     /**
      * {@inheritDoc}
@@ -40,7 +52,7 @@ final class RedisDriver implements DriverInterface
             return null;
         }
 
-        return $this->serializer->unserialize($result);
+        return $this->payload->open($this->prefix . $key, $result);
     }
 
     /**
@@ -48,8 +60,12 @@ final class RedisDriver implements DriverInterface
      */
     public function set(string $key, mixed $value, int $ttl = 0): bool
     {
-        $data = $this->serializer->serialize($value);
         $prefixed = $this->prefix . $key;
+        $data = $this->payload->seal($prefixed, $value);
+
+        if ($data === null) {
+            return false;
+        }
 
         if ($ttl > 0) {
             return $this->redis->setex($prefixed, $ttl, $data);
@@ -71,10 +87,6 @@ final class RedisDriver implements DriverInterface
      */
     public function clear(): bool
     {
-        if ($this->prefix === '') {
-            return $this->redis->flushDB();
-        }
-
         $cursor = null;
         $pattern = $this->prefix . '*';
 
@@ -94,9 +106,7 @@ final class RedisDriver implements DriverInterface
      */
     public function has(string $key): bool
     {
-        $result = $this->redis->exists($this->prefix . $key);
-
-        return (\is_int($result) ? $result : 0) > 0;
+        return $this->get($key) !== null;
     }
 
     /**
@@ -116,8 +126,10 @@ final class RedisDriver implements DriverInterface
         foreach ($keys as $i => $key) {
             $val = $values[$i] ?? false;
 
-            if (\is_string($val)) {
-                $results[$key] = $this->serializer->unserialize($val);
+            $value = \is_string($val) ? $this->payload->open($this->prefix . $key, $val) : null;
+
+            if ($value !== null) {
+                $results[$key] = $value;
             }
         }
 
@@ -133,12 +145,25 @@ final class RedisDriver implements DriverInterface
             return true;
         }
 
-        $this->redis->multi(\Redis::PIPELINE);
+        $sealed = [];
+        $success = true;
 
         foreach ($values as $key => $value) {
-            $data = $this->serializer->serialize($value);
             $prefixed = $this->prefix . $key;
+            $data = $this->payload->seal($prefixed, $value);
 
+            if ($data === null) {
+                $success = false;
+
+                continue;
+            }
+
+            $sealed[$prefixed] = $data;
+        }
+
+        $this->redis->multi(\Redis::PIPELINE);
+
+        foreach ($sealed as $prefixed => $data) {
             if ($ttl > 0) {
                 $this->redis->setex($prefixed, $ttl, $data);
             } else {
@@ -148,7 +173,7 @@ final class RedisDriver implements DriverInterface
 
         $this->redis->exec();
 
-        return true;
+        return $success;
     }
 
     /**

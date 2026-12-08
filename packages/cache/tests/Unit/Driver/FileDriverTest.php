@@ -134,7 +134,7 @@ final class FileDriverTest extends TestCase
         $obj->name = 'test';
         $obj->items = [1, 2, 3];
         $this->driver->set('object', $obj);
-        self::assertEquals($obj, $this->driver->get('object'));
+        self::assertSame(['name' => 'test', 'items' => [1, 2, 3]], $this->driver->get('object'));
     }
 
     #[Test]
