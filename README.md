@@ -37,6 +37,7 @@ The 42 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/mcp`](packages/mcp) | Model Context Protocol server for the PHPdot ecosystem — attribute-discovered tools, permission-filtered exposure per actor, Streamable HTTP through the official SDK, sessions shared across Swoole workers. |
 | [`phpdot/mongodb`](packages/mongodb) | Resilient MongoDB client with fluent CRUD builders, Document object, exception translation, and query logging. |
 | [`phpdot/package`](packages/package) | Package discovery and definition loading for the PHPdot container. |
+| [`phpdot/password`](packages/password) | Passwords: Argon2id hashing with a rotating pepper, an acceptance policy (length, patterns, common, personal, breached) and a k-anonymity breach lookup. |
 | [`phpdot/path`](packages/path) | Project-root discovery and named path resolution for PHPdot, configured via phpdot/config. |
 | [`phpdot/pool`](packages/pool) | Generic coroutine-safe connection pool for Swoole. Holds any object. Channel-based with idle cleanup, optional heartbeat, and leak prevention. |
 | [`phpdot/psr3-bridge`](packages/psr3-bridge) | PSR-3 logger bridge into the PHPdot writer pipeline. |

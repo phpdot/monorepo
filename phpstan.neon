@@ -38,6 +38,7 @@ parameters:
         - packages/mcp/src
         - packages/mongodb/src
         - packages/package/src
+        - packages/password/src
         - packages/path/src
         - packages/pool/src
         - packages/psr3-bridge/src
