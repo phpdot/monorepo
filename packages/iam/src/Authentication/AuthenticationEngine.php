@@ -83,10 +83,16 @@ final readonly class AuthenticationEngine
                 return AuthenticationResult::failed('pending_expired');
             }
 
-            return $this->concluded($this->resume($pending, $credentials, $attributes), $throttleKey);
+            $result = $this->concluded($this->resume($pending, $credentials, $attributes), $throttleKey);
+
+            if ($result->isAuthenticated() && $pending->account !== '') {
+                $this->throttle->clear($pending->account);
+            }
+
+            return $result;
         }
 
-        return $this->concluded($this->begin($credentials, $attributes), $throttleKey);
+        return $this->concluded($this->begin($credentials, $attributes, $throttleKey), $throttleKey);
     }
 
     /**
@@ -112,7 +118,7 @@ final readonly class AuthenticationEngine
     /**
      * @param array<string, mixed> $attributes
      */
-    private function begin(CredentialsInterface $credentials, array $attributes): AuthenticationResult
+    private function begin(CredentialsInterface $credentials, array $attributes, string $account): AuthenticationResult
     {
         $stage = $this->identifyingStage($credentials);
         if ($stage === null) {
@@ -146,6 +152,8 @@ final readonly class AuthenticationEngine
             $attributes,
             $this->clock->now()->modify(sprintf('+%d seconds', $this->pendingTtl)),
             [$stage->factor()],
+            0,
+            $account,
         );
         $this->store->put($pending);
 
@@ -239,6 +247,7 @@ final readonly class AuthenticationEngine
             $pending->expiresAt,
             $proven,
             $pending->tries,
+            $pending->account,
         );
         $this->store->put($rebuilt);
 

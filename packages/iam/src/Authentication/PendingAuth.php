@@ -29,6 +29,7 @@ final readonly class PendingAuth
      * @param list<string> $provenFactors Every factor proven so far, the identifying one first — carried as
      *                                    state because the remaining requirements shrink as factors are satisfied
      * @param array<string, mixed> $attributes Context snapshot taken at the fresh attempt, kept to resume safely
+     * @param string $account The throttle key the sign-in began under, cleared when the whole sign-in is done; empty when none is kept
      * @param int $tries Wrong proofs given since the sign-in began; they belong to the whole sign-in, not to one step
      */
     public function __construct(
@@ -39,6 +40,7 @@ final readonly class PendingAuth
         public null|DateTimeImmutable $expiresAt = null,
         public array $provenFactors = [],
         public int $tries = 0,
+        public string $account = '',
     ) {
         if ($tries < 0) {
             throw new InvalidRequirementException("PendingAuth tries {$tries} cannot be negative.");
@@ -88,6 +90,7 @@ final readonly class PendingAuth
             $this->expiresAt,
             $this->provenFactors,
             $this->tries,
+            $this->account,
         );
     }
 
@@ -104,6 +107,7 @@ final readonly class PendingAuth
             $this->expiresAt,
             $this->provenFactors,
             $this->tries + 1,
+            $this->account,
         );
     }
 }

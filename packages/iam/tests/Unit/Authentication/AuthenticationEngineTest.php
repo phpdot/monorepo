@@ -339,6 +339,72 @@ final class AuthenticationEngineTest extends TestCase
     }
 
     #[Test]
+    public function aSignInOfTwoStepsClearsTheThrottleOnlyWhenItIsWhole(): void
+    {
+        $alice = new UserIdentity('alice');
+        $throttle = new CountingThrottle();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->otpStage($alice)],
+            policy: $this->policy(new RequirementSet([new Requirement('otp')])),
+            store: new MemoryPendingAuthStore(),
+            throttle: $throttle,
+        );
+
+        self::assertTrue($engine->attempt(new PasswordCredentials('alice', 'pw'))->isPending());
+        self::assertSame([], $throttle->cleared, 'a right password alone clears nothing');
+
+        self::assertTrue($engine->attempt(new OtpCredentials('code'))->isAuthenticated());
+        self::assertSame(['pending:user:alice', 'account:alice'], $throttle->cleared, 'the step that finished it, and the account the sign-in began under');
+    }
+
+    #[Test]
+    public function theAccountIsRememberedThroughEveryStepAndAWrongStepClearsNothing(): void
+    {
+        $alice = new UserIdentity('alice');
+        $throttle = new CountingThrottle();
+        $store = new MemoryPendingAuthStore();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->checkingOtpStage($alice), $this->emailStage($alice)],
+            policy: $this->policy(new RequirementSet([new Requirement('otp'), new Requirement('email')])),
+            store: $store,
+            throttle: $throttle,
+            pendingTries: 2,
+        );
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        self::assertSame('account:alice', $store->get()?->account);
+
+        $engine->attempt(new OtpCredentials('wrong'));
+        self::assertSame('account:alice', $store->get()?->account);
+
+        self::assertTrue($engine->attempt(new OtpCredentials('correct'))->isPending());
+        self::assertSame('account:alice', $store->get()?->account);
+        self::assertSame([], $throttle->cleared);
+
+        self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
+        self::assertSame(['pending:user:alice', 'account:alice'], $throttle->cleared);
+    }
+
+    #[Test]
+    public function aSignInThatEndsOnAWrongStepLeavesTheAccountCounted(): void
+    {
+        $alice = new UserIdentity('alice');
+        $throttle = new CountingThrottle();
+        $engine = $this->engine(
+            stages: [$this->passwordStage($alice), $this->otpStage($alice, success: false)],
+            policy: $this->policy(new RequirementSet([new Requirement('otp')])),
+            store: new MemoryPendingAuthStore(),
+            throttle: $throttle,
+        );
+
+        $engine->attempt(new PasswordCredentials('alice', 'pw'));
+        $engine->attempt(new OtpCredentials('wrong'));
+
+        self::assertSame([], $throttle->cleared);
+        self::assertSame(['pending:user:alice'], $throttle->failures);
+    }
+
+    #[Test]
     public function aThrottledResumeKeepsThePendingLogin(): void
     {
         $alice = new UserIdentity('alice');

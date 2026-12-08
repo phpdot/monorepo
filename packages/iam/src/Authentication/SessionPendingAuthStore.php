@@ -49,6 +49,8 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
 
     private const string TRIES_KEY = '_pending_auth.tries';
 
+    private const string ACCOUNT_KEY = '_pending_auth.account';
+
     public function __construct(
         private SessionInterface $session,
         private IdentityReconstructorInterface $reconstructor,
@@ -63,6 +65,7 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
         $this->session->set(self::ATTRIBUTES_KEY, $pending->attributes);
         $this->session->set(self::PROVEN_KEY, $pending->provenFactors);
         $this->session->set(self::TRIES_KEY, $pending->tries);
+        $this->session->set(self::ACCOUNT_KEY, $pending->account);
 
         if ($pending->expiresAt !== null) {
             $this->session->set(self::EXPIRES_KEY, $pending->expiresAt->format(DateTimeInterface::ATOM));
@@ -100,6 +103,12 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
             return null;
         }
 
+        $account = $this->session->has(self::ACCOUNT_KEY) ? $this->session->get(self::ACCOUNT_KEY) : '';
+
+        if (!is_string($account)) {
+            return null;
+        }
+
         $attributes = $this->stringKeyed($this->session->get(self::ATTRIBUTES_KEY));
 
         $expiresAt = null;
@@ -129,6 +138,7 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
             $expiresAt,
             $proven,
             $tries,
+            $account,
         );
     }
 
@@ -143,6 +153,7 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
             self::EXPIRES_KEY,
             self::PROVEN_KEY,
             self::TRIES_KEY,
+            self::ACCOUNT_KEY,
         ] as $key) {
             $this->session->remove($key);
         }

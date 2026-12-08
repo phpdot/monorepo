@@ -89,6 +89,30 @@ final class SessionPendingAuthStoreTest extends TestCase
     }
 
     #[Test]
+    public function theAccountTheSignInBeganUnderIsKept(): void
+    {
+        $session = new ArraySession();
+        $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, account: 'account:ada@example.com'));
+
+        self::assertSame('account:ada@example.com', $store->get()?->account);
+
+        foreach ([7, ['account:bob@example.com']] as $unreadable) {
+            $session->set('_pending_auth.account', $unreadable);
+
+            self::assertNull($store->get());
+        }
+
+        $session->remove('_pending_auth.account');
+
+        self::assertSame('', $store->get()?->account, 'a sign-in begun before the account was kept');
+
+        $store->clear();
+
+        self::assertFalse($session->has('_pending_auth.account'));
+    }
+
+    #[Test]
     public function getIsNullWhenNothingIsStored(): void
     {
         $store = new SessionPendingAuthStore(new ArraySession(), new DefaultIdentityReconstructor());
