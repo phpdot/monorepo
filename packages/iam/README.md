@@ -204,6 +204,9 @@ $result = $engine->attempt(new PasswordCredentials($email, $password));
 - **`Sessions\SignIn::enter()`** registers the session. Bind `IdentityRevalidatorInterface` to
   `Sessions\StandingRevalidator` first: while the trusting revalidator is bound, `enter()` throws
   `Exception\SessionsNotChecked`, because an ended session would keep working.
+- **The words of a failure.** `translations/en/iam.php` holds English text for every reason a result fails with,
+  as `iam.errors.<reason>` (`iam.errors.throttled`, `iam.errors.code_expired`, …). With `phpdot/package` the
+  translator reads it by itself, and an application replaces any of them by defining the same key.
 
 ## The second step
 
