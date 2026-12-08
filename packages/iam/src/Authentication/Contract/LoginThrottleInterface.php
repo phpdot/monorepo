@@ -21,6 +21,12 @@ namespace PHPdot\Iam\Authentication\Contract;
 interface LoginThrottleInterface
 {
     /**
+     * The key of an attempt whose credentials name no account: count it for where it comes
+     * from, never as an account.
+     */
+    public const string NO_ACCOUNT = 'no-account';
+
+    /**
      * Whether an attempt under this key may run.
      *
      * @param string $key The throttle key

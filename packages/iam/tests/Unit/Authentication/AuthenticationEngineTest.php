@@ -9,6 +9,7 @@ use PHPdot\Iam\Authentication\AuthenticationResult;
 use PHPdot\Iam\Authentication\CacheSignInCutoff;
 use PHPdot\Iam\Authentication\Contract\CredentialsInterface;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
+use PHPdot\Iam\Authentication\Contract\NamesNoAccountInterface;
 use PHPdot\Iam\Authentication\NullThrottle;
 use PHPdot\Iam\Authentication\PasswordCredentials;
 use PHPdot\Iam\Authentication\PendingAuth;
@@ -615,6 +616,23 @@ final class AuthenticationEngineTest extends TestCase
 
         self::assertSame($began, $store->get()?->began, 'the next step is the same sign-in');
         self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
+    }
+
+    #[Test]
+    public function credentialsThatNameNoAccountAreThrottledUnderOneKeyThatSaysSo(): void
+    {
+        $alice = new UserIdentity('alice');
+        $throttle = new CountingThrottle();
+        $nameless = new class implements CredentialsInterface, NamesNoAccountInterface {};
+        $stage = new FakeStage('passkey', $nameless::class, static fn(): AuthenticationResult => AuthenticationResult::authenticated($alice));
+        $engine = $this->engine(stages: [$stage], policy: $this->policy(RequirementSet::none()), store: new MemoryPendingAuthStore(), throttle: $throttle);
+
+        self::assertTrue($engine->attempt($nameless)->isAuthenticated());
+        self::assertSame([LoginThrottleInterface::NO_ACCOUNT], $throttle->cleared);
+
+        $throttle->closed = true;
+
+        self::assertSame('throttled', $engine->attempt($nameless)->reason);
     }
 
     #[Test]

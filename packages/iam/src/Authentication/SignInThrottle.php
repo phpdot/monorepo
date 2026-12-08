@@ -6,6 +6,7 @@ declare(strict_types=1);
  * The default sign-in throttle. Every attempt is counted as it is asked, before anyone is
  * looked for: against the account from this address, and against the address alone. A guesser
  * closes an account only to their own address, so its owner still signs in from elsewhere.
+ * An attempt that names no account is counted against the address alone.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -52,7 +53,7 @@ final readonly class SignInThrottle implements LoginThrottleInterface
             }
         }
 
-        $pair = $this->limiter->spend($this->pair($key), $this->config->throttleAccountAttempts, $this->config->throttleSeconds);
+        $pair = $key === self::NO_ACCOUNT || $this->limiter->spend($this->pair($key), $this->config->throttleAccountAttempts, $this->config->throttleSeconds);
         $address = $this->limiter->spend($this->address(), $this->config->throttleAddressAttempts, $this->config->throttleSeconds);
 
         return $pair && $address;
@@ -69,7 +70,10 @@ final readonly class SignInThrottle implements LoginThrottleInterface
      */
     public function clear(string $key): void
     {
-        $this->limiter->clear($this->pair($key));
+        if ($key !== self::NO_ACCOUNT) {
+            $this->limiter->clear($this->pair($key));
+        }
+
         $this->limiter->refund($this->address());
     }
 

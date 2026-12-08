@@ -29,6 +29,7 @@ use PHPdot\Iam\Authentication\Contract\AuthenticationStageInterface;
 use PHPdot\Iam\Authentication\Contract\CredentialsInterface;
 use PHPdot\Iam\Authentication\Contract\IdentifiesAccountInterface;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
+use PHPdot\Iam\Authentication\Contract\NamesNoAccountInterface;
 use PHPdot\Iam\Authentication\Contract\PendingAuthStoreInterface;
 use PHPdot\Iam\Authentication\Contract\SignInCutoffInterface;
 use PHPdot\Iam\Clock\SystemClock;
@@ -75,11 +76,12 @@ final readonly class AuthenticationEngine
             return AuthenticationResult::failed('pending_cut_off');
         }
 
-        $throttleKey = $pending !== null
-            ? 'pending:' . $pending->identity->type() . ':' . (string) ($pending->identity->id() ?? '')
-            : 'account:' . ($credentials instanceof IdentifiesAccountInterface
-                ? $credentials->accountIdentifier()
-                : $credentials::class);
+        $throttleKey = match (true) {
+            $pending !== null => 'pending:' . $pending->identity->type() . ':' . (string) ($pending->identity->id() ?? ''),
+            $credentials instanceof IdentifiesAccountInterface => 'account:' . $credentials->accountIdentifier(),
+            $credentials instanceof NamesNoAccountInterface => LoginThrottleInterface::NO_ACCOUNT,
+            default => 'account:' . $credentials::class,
+        };
 
         if (!$this->throttle->allows($throttleKey)) {
             return AuthenticationResult::failed('throttled');

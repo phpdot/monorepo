@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Tests\Unit\Authentication;
 
 use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
 use PHPdot\Iam\Authentication\SignInThrottle;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Identities\IdentityContext;
@@ -151,6 +152,24 @@ final class SignInThrottleTest extends TestCase
         $this->throttle->registerFailure('account:bob@example.com');
 
         self::assertSame([], $this->tracer->logs, 'reported once per attempt, when it is asked');
+    }
+
+    #[Test]
+    public function aSignInThatNamesNoAccountIsCountedForItsAddressAlone(): void
+    {
+        for ($attempt = 1; $attempt <= 20; $attempt++) {
+            self::assertTrue($this->throttle->allows(LoginThrottleInterface::NO_ACCOUNT), "attempt {$attempt}: people behind one address do not close each other out at five");
+        }
+
+        $this->throttle->clear(LoginThrottleInterface::NO_ACCOUNT);
+
+        self::assertTrue($this->throttle->allows(LoginThrottleInterface::NO_ACCOUNT), 'a right answer takes its own attempt off the address');
+        self::assertFalse($this->throttle->allows(LoginThrottleInterface::NO_ACCOUNT), 'the address is at its own mark');
+        self::assertFalse($this->throttle->allows('account:ada@example.com'), 'for whoever comes from it');
+
+        $this->from('203.0.113.9');
+
+        self::assertTrue($this->throttle->allows(LoginThrottleInterface::NO_ACCOUNT));
     }
 
     #[Test]
