@@ -244,7 +244,8 @@ use PHPdot\HttpMiddleware\JsonRedirects;
 new JsonRedirects($responseFactory, $streamFactory);
 ```
 
-Every `Set-Cookie` of the redirect is kept. A script that asks for a page is redirected as usual, and a
+Every `Set-Cookie` of the redirect is kept; the answer is `Cache-Control: no-store`, and both it and the
+redirect it replaces carry `Vary: Accept`, so no cache hands one caller the other's answer. A script that asks for a page is redirected as usual, and a
 `304` is left alone. `JsonRedirects::wantsJson($request)` answers the same question for a controller.
 
 ### LocaleMiddleware

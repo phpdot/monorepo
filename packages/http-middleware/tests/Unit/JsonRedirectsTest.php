@@ -32,6 +32,8 @@ final class JsonRedirectsTest extends TestCase
         self::assertSame(['redirect' => '/welcome'], json_decode((string) $asked->getBody(), true));
         self::assertSame(['__Host-remember=kept; Path=/; Secure', 'session=abc; Path=/'], $asked->getHeader('Set-Cookie'));
         self::assertFalse($asked->hasHeader('Location'));
+        self::assertSame('no-store', $asked->getHeaderLine('Cache-Control'));
+        self::assertSame('Accept', $asked->getHeaderLine('Vary'));
     }
 
     /**
@@ -49,6 +51,7 @@ final class JsonRedirectsTest extends TestCase
         $plain = $this->ask($accept, 303, ['Location' => '/welcome']);
 
         self::assertSame([303, '/welcome'], [$plain->getStatusCode(), $plain->getHeaderLine('Location')]);
+        self::assertSame('Accept', $plain->getHeaderLine('Vary'));
     }
 
     #[Test]

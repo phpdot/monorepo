@@ -41,12 +41,18 @@ final readonly class JsonRedirects implements MiddlewareInterface
         $status = $response->getStatusCode();
         $location = $response->getHeaderLine('Location');
 
-        if ($status < 300 || $status >= 400 || $location === '' || !self::wantsJson($request)) {
+        if ($status < 300 || $status >= 400 || $location === '') {
             return $response;
+        }
+
+        if (!self::wantsJson($request)) {
+            return $response->withAddedHeader('Vary', 'Accept');
         }
 
         $answer = $this->responses->createResponse(200)
             ->withHeader('Content-Type', 'application/json')
+            ->withHeader('Cache-Control', 'no-store')
+            ->withHeader('Vary', 'Accept')
             ->withBody($this->streams->createStream(json_encode(
                 ['redirect' => $location],
                 JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE,
