@@ -26,7 +26,6 @@ use PHPdot\Iam\Exception\UnknownRoleException;
 use PHPdot\Iam\Identities\Types\ClientIdentity;
 use PHPdot\Iam\Identities\Types\CliIdentity;
 use PHPdot\Iam\Identities\Types\GuestIdentity;
-use PHPdot\Iam\Identities\Types\SystemIdentity;
 use PHPdot\Iam\Identities\Types\UserIdentity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -56,22 +55,6 @@ final class SeedRepositoriesTest extends TestCase
         self::assertSame('guest', $guest->name);
         self::assertTrue($root->is_system);
         self::assertTrue($guest->is_system);
-
-        $system = $repository->findOne(new RolesFilterDTO(ids: [3]));
-
-        self::assertNotNull($system);
-        self::assertSame('system', $system->name);
-        self::assertTrue($system->is_system);
-    }
-
-    #[Test]
-    public function aNamedProcessAlwaysHoldsTheSystemRoleAndNothingAssignedToIt(): void
-    {
-        $roles = new SeedRoleRepository(new MemoryPermissionCatalog([]), [new Role(0, 'hr-editor')]);
-        $repository = new SeedAssignmentRepository($roles, ['system:cdc:drain' => ['hr-editor']]);
-
-        self::assertSame([3], $repository->rolesFor(new SystemIdentity('cdc:drain')));
-        self::assertSame([3], $repository->rolesFor(new SystemIdentity('scheduler')));
     }
 
     #[Test]
@@ -80,38 +63,17 @@ final class SeedRepositoriesTest extends TestCase
         $roles = new SeedRoleRepository(new MemoryPermissionCatalog([]), [new Role(0, 'hr-editor')]);
         $repository = new SeedAssignmentRepository($roles, ['client:key-7' => ['hr-editor']]);
 
-        self::assertSame([4], $repository->rolesFor(new ClientIdentity('key-7')));
+        self::assertSame([3], $repository->rolesFor(new ClientIdentity('key-7')));
         self::assertSame([], $repository->rolesFor(new ClientIdentity('key-8')));
     }
 
     #[Test]
-    public function thePersonAtTheConsoleAlwaysHoldsRoot(): void
+    public function whateverRunsFromTheConsoleAlwaysHoldsRoot(): void
     {
         $roles = new SeedRoleRepository(new MemoryPermissionCatalog([]));
         $repository = new SeedAssignmentRepository($roles);
 
         self::assertSame([1], $repository->rolesFor(new CliIdentity()));
-    }
-
-    #[Test]
-    public function theSystemRoleHoldsTheEntireCatalogLikeRootAndStaysItsOwnRole(): void
-    {
-        $repository = new SeedRoleRepository(new MemoryPermissionCatalog([
-            new DiscoveredPermission('hr.employee.edit', 'Edit employees', '', false, 'Fixture::class'),
-            new DiscoveredPermission('system.server.restart', 'Restart the server', '', true, 'Fixture::class'),
-        ]));
-
-        self::assertSame(['hr.employee.edit', 'system.server.restart'], $repository->permissionsOf(3));
-        self::assertSame($repository->permissionsOf(1), $repository->permissionsOf(3));
-        self::assertSame('system', $repository->findOne(new RolesFilterDTO(ids: [3]))?->name);
-    }
-
-    #[Test]
-    public function theSystemRoleNameIsReservedLikeRootAndGuest(): void
-    {
-        $this->expectException(SystemRoleException::class);
-
-        new SeedRoleRepository(new MemoryPermissionCatalog([]), [new Role(0, 'system', 'A host override.')]);
     }
 
     #[Test]
@@ -122,9 +84,9 @@ final class SeedRepositoriesTest extends TestCase
             roles: [new Role(0, 'hr-editor', 'HR editor'), new Role(0, 'site-editor')],
         );
 
-        self::assertSame('hr-editor', $repository->findOne(new RolesFilterDTO(ids: [4]))?->name);
-        self::assertSame('site-editor', $repository->findOne(new RolesFilterDTO(ids: [5]))?->name);
-        self::assertNull($repository->findOne(new RolesFilterDTO(ids: [6])));
+        self::assertSame('hr-editor', $repository->findOne(new RolesFilterDTO(ids: [3]))?->name);
+        self::assertSame('site-editor', $repository->findOne(new RolesFilterDTO(ids: [4]))?->name);
+        self::assertNull($repository->findOne(new RolesFilterDTO(ids: [5])));
     }
 
     #[Test]
@@ -150,7 +112,7 @@ final class SeedRepositoriesTest extends TestCase
             grants: ['hr-editor' => ['hr.employee.edit'], 'guest' => ['site.pages.view']],
         );
 
-        self::assertSame(['hr.employee.edit'], $repository->permissionsOf(4));
+        self::assertSame(['hr.employee.edit'], $repository->permissionsOf(3));
         self::assertSame(['site.pages.view'], $repository->permissionsOf(2));
         self::assertSame([], $repository->permissionsOf(99));
     }
@@ -187,8 +149,8 @@ final class SeedRepositoriesTest extends TestCase
 
         $matched = $repository->search(new RolesFilterDTO(page: 2, perPage: 2));
 
-        self::assertSame(6, $matched->page->total);
-        self::assertSame(['system', 'one'], array_map(
+        self::assertSame(5, $matched->page->total);
+        self::assertSame(['one', 'two'], array_map(
             static fn($role): string => $role->name,
             $matched->page->items,
         ));
@@ -214,7 +176,7 @@ final class SeedRepositoriesTest extends TestCase
             $counts[$role->name] = $role->_grants;
         }
 
-        self::assertSame(['root' => 0, 'guest' => 0, 'system' => 0, 'hr-editor' => 2], $counts);
+        self::assertSame(['root' => 0, 'guest' => 0, 'hr-editor' => 2], $counts);
     }
 
     #[Test]
@@ -228,7 +190,7 @@ final class SeedRepositoriesTest extends TestCase
         $lookups = $repository->lookups(new RolesFilterDTO(q: 'hr'));
 
         self::assertCount(1, $lookups);
-        self::assertSame(4, $lookups[0]->id);
+        self::assertSame(3, $lookups[0]->id);
         self::assertSame('hr-editor', $lookups[0]->name);
     }
 

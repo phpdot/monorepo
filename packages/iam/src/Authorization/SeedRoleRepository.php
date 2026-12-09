@@ -5,13 +5,12 @@ declare(strict_types=1);
 /**
  * Seed-backed roles and grants, immutable after construction — the memory
  * implementation for every deployment until the SQL repositories arrive.
- * Ids are minted deterministically: root is 1, guest is 2, system is 3, and every seeded
+ * Ids are minted deterministically: root is 1, guest is 2, and every seeded
  * role takes the next id in wiring order — a stable law both seeds and their
  * wiring can rely on, because nothing here can mutate and drift. The system
  * roles always exist: `root`, auto-granted the ENTIRE catalog at construction
- * ("sync" in memory form — root is data, never a code bypass), `system`,
- * granted the same entire catalog and kept apart so a process is told from a
- * person, and `guest`, holding exactly the grants the seeds give it. Mutations throw: an in-memory
+ * ("sync" in memory form — root is data, never a code bypass), and `guest`,
+ * holding exactly the grants the seeds give it. Mutations throw: an in-memory
  * write would be worker-local and lost on reload — grants live in seed wiring
  * until they live in tables.
  *
@@ -42,8 +41,6 @@ final readonly class SeedRoleRepository implements RoleRepositoryInterface
 
     private const int GUEST_ID = 2;
 
-    private const int SYSTEM_ID = 3;
-
     /**
      * @var array<int, Role>
      */
@@ -69,10 +66,9 @@ final readonly class SeedRoleRepository implements RoleRepositoryInterface
         $byId = [
             self::ROOT_ID => new Role(self::ROOT_ID, 'root', 'Holds the entire permission catalog.', isSystem: true),
             self::GUEST_ID => new Role(self::GUEST_ID, 'guest', 'Unauthenticated visitors.', isSystem: true),
-            self::SYSTEM_ID => new Role(self::SYSTEM_ID, 'system', 'Named processes nobody is behind; holds the entire permission catalog.', isSystem: true),
         ];
 
-        $next = 4;
+        $next = 3;
 
         foreach ($roles as $role) {
             if (in_array($role->name, Role::RESERVED, true)) {
@@ -98,7 +94,7 @@ final readonly class SeedRoleRepository implements RoleRepositoryInterface
 
         $allKeys = array_map(static fn($permission) => $permission->key, $catalog->all());
 
-        $resolved = [self::ROOT_ID => $allKeys, self::SYSTEM_ID => $allKeys];
+        $resolved = [self::ROOT_ID => $allKeys];
 
         foreach ($grants as $name => $keys) {
             $id = $idsByName[$name] ?? throw UnknownRoleException::named($name);

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * The person at the console: a command or a migration run by hand. A daemon or a worker
- * nobody is behind is a SystemIdentity, named after what it runs.
+ * Whatever is started from the console: a command, a migration, a worker or a daemon,
+ * whoever starts it. There is one fixed identity per process; the id is the literal 'cli'.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
