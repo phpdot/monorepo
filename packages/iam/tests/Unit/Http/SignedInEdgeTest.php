@@ -96,7 +96,7 @@ final class SignedInEdgeTest extends TestCase
 
         self::assertSame(303, $response->getStatusCode());
         self::assertSame('https://app.test/signin?return=%2Fmail%2F5', $response->getHeaderLine('Location'), 'the host is the configured one, never the request\'s');
-        self::assertSame([['channel' => 'auth', 'level' => 'info', 'message' => 'access.signin_required', 'context' => ['method' => 'GET', 'path' => '/mail/5']]], $tracer->logs);
+        self::assertSame([['channel' => 'security', 'level' => 'info', 'message' => 'access.signin_required', 'context' => ['method' => 'GET', 'path' => '/mail/5']]], $tracer->logs);
     }
 
     #[Test]

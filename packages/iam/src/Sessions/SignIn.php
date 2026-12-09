@@ -127,7 +127,7 @@ final readonly class SignIn implements RememberedSignInInterface
             $this->registry->end($registered, 'ended_meanwhile');
             $this->authenticator->deauthenticate();
             $this->scope->keepDevice();
-            $this->tracer()?->channel('auth')->notice('signin.refused', ['reason' => 'ended_meanwhile', 'identity_id' => $id]);
+            $this->tracer()?->channel('security')->notice('signin.refused', ['reason' => 'ended_meanwhile', 'identity_id' => $id]);
 
             return null;
         }
@@ -140,7 +140,7 @@ final readonly class SignIn implements RememberedSignInInterface
             $this->known->carry($came, $renewed, $id, $type);
         }
 
-        $this->tracer()?->channel('auth')->info('signin.succeeded', ['identity_id' => $id, 'via' => $via]);
+        $this->tracer()?->channel('security')->info('signin.succeeded', ['identity_id' => $id, 'via' => $via]);
 
         return $registered;
     }
@@ -188,7 +188,7 @@ final readonly class SignIn implements RememberedSignInInterface
         $this->session->remove(self::SESSION_KEY);
         $this->authenticator->deauthenticate();
         $this->scope->acting(null, null);
-        $this->tracer()?->channel('auth')->info('signout.done', ['identity_id' => $identity === null ? null : (string) $identity->id()]);
+        $this->tracer()?->channel('security')->info('signout.done', ['identity_id' => $identity === null ? null : (string) $identity->id()]);
     }
 
     private function tracer(): TracerInterface|null

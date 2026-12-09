@@ -125,7 +125,7 @@ final class RouteGuardsTest extends TestCase
             self::assertSame(403, $refused->getStatusCode());
         }
 
-        self::assertSame([['channel' => 'auth', 'level' => 'notice', 'message' => 'access.denied', 'context' => ['method' => 'GET', 'path' => '/hr', 'required' => ['hr.employee.view']]]], $tracer->logs);
+        self::assertSame([['channel' => 'security', 'level' => 'notice', 'message' => 'access.denied', 'context' => ['method' => 'GET', 'path' => '/hr', 'required' => ['hr.employee.view']]]], $tracer->logs);
     }
 
     #[Test]

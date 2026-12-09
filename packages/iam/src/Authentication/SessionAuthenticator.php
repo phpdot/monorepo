@@ -91,7 +91,7 @@ final readonly class SessionAuthenticator implements AuthenticatorInterface
         }
 
         $this->deauthenticate();
-        $this->tracer()?->channel('auth')->notice('session.ended', ['reason' => 'identity_revoked']);
+        $this->tracer()?->channel('security')->notice('session.ended', ['reason' => 'identity_revoked']);
 
         return null;
     }

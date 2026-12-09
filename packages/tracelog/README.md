@@ -78,14 +78,14 @@ An application that prefers a different backend registers its own `WriterInterfa
 
 ### Channels → one file each
 
-A channel is just a name carried on the record (`$tracer->channel('auth')`). tracelog gives each its own file, creating the handler lazily on first use and evicting the least-recently-used one once `maxChannels` is reached:
+A channel is just a name carried on the record (`$tracer->channel('security')`). tracelog gives each its own file, creating the handler lazily on first use and evicting the least-recently-used one once `maxChannels` is reached:
 
 ```
 var/logs/
 ├── app.log       # default channel
 ├── http.log      # $tracer->channel('http')
-├── auth.log      # $tracer->channel('auth')
-└── db.log        # $tracer->channel('db')
+├── security.log  # $tracer->channel('security')
+└── notes.log     # $tracer->channel('notes'), an application's own name
 ```
 
 All channels in one request share the same `trace_id`, so a single trace can be reassembled across files.

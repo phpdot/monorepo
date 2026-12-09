@@ -47,7 +47,7 @@ final readonly class Refusal
     {
         $path = $request->getUri()->getPath();
 
-        $this->tracer()?->channel('auth')->info('access.signin_required', ['method' => $request->getMethod(), 'path' => $path]);
+        $this->tracer()?->channel('security')->info('access.signin_required', ['method' => $request->getMethod(), 'path' => $path]);
 
         if ($request->getMethod() !== 'GET' || !self::prefersHtml($request->getHeaderLine('Accept'))) {
             throw new NotSignedIn();
@@ -76,7 +76,7 @@ final readonly class Refusal
     {
         $path = $request->getUri()->getPath();
 
-        $this->tracer()?->channel('auth')->notice('access.denied', ['method' => $request->getMethod(), 'path' => $path, 'required' => $required]);
+        $this->tracer()?->channel('security')->notice('access.denied', ['method' => $request->getMethod(), 'path' => $path, 'required' => $required]);
 
         throw AuthorizationDeniedException::denied($request->getMethod() . ' ' . $path);
     }

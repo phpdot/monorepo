@@ -79,19 +79,19 @@ final readonly class SignInCodes
         try {
             $delivered = $this->delivery->deliver($id, $type, new Secret($this->code($code)), $this->config->signInCodeSeconds);
         } catch (Throwable $failure) {
-            $this->tracer()?->channel('auth')->error('signin.code_delivery_failed', ['identity_id' => $id, 'reason' => $failure::class]);
+            $this->tracer()?->channel('security')->error('signin.code_delivery_failed', ['identity_id' => $id, 'reason' => $failure::class]);
             $delivered = false;
         }
 
         if (!$delivered) {
             $this->store->drop($code, $now);
-            $this->tracer()?->channel('auth')->notice('signin.code_held', ['identity_id' => $id]);
+            $this->tracer()?->channel('security')->notice('signin.code_held', ['identity_id' => $id]);
 
             return false;
         }
 
         $this->store->keepOnly($id, $type, $code, $now);
-        $this->tracer()?->channel('auth')->info('signin.code_sent', ['identity_id' => $id]);
+        $this->tracer()?->channel('security')->info('signin.code_sent', ['identity_id' => $id]);
 
         return true;
     }
@@ -164,7 +164,7 @@ final readonly class SignInCodes
 
     private function refused(string $identityId, string $reason): void
     {
-        $this->tracer()?->channel('auth')->notice('signin.code_refused', ['identity_id' => $identityId, 'reason' => $reason]);
+        $this->tracer()?->channel('security')->notice('signin.code_refused', ['identity_id' => $identityId, 'reason' => $reason]);
     }
 
     private function tracer(): TracerInterface|null

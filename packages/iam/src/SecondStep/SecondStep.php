@@ -145,7 +145,7 @@ final readonly class SecondStep
             $this->alone($identityId, $identityType, 'second_step_on');
         }
 
-        $this->tracer()?->channel('auth')->info('second_step.app_on', ['identity_id' => $identityId]);
+        $this->tracer()?->channel('security')->info('second_step.app_on', ['identity_id' => $identityId]);
         $this->announce($identityId, $identityType, SecondStepChanged::ON);
 
         return $codes;
@@ -166,7 +166,7 @@ final readonly class SecondStep
 
         $codes = $this->fresh($identityId, $identityType, $this->now());
 
-        $this->tracer()?->channel('auth')->info('second_step.new_codes', ['identity_id' => $identityId]);
+        $this->tracer()?->channel('security')->info('second_step.new_codes', ['identity_id' => $identityId]);
         $this->announce($identityId, $identityType, SecondStepChanged::NEW_CODES);
 
         return $codes;
@@ -197,7 +197,7 @@ final readonly class SecondStep
             $this->announce($identityId, $identityType, SecondStepChanged::OFF);
         }
 
-        $this->tracer()?->channel('auth')->info('second_step.app_removed', ['identity_id' => $identityId]);
+        $this->tracer()?->channel('security')->info('second_step.app_removed', ['identity_id' => $identityId]);
 
         return $off;
     }
@@ -250,7 +250,7 @@ final readonly class SecondStep
             return $removed === null ? PasskeyRemoval::LastWayIn : PasskeyRemoval::NoSuchPasskey;
         }
 
-        $this->tracer()?->channel('auth')->info('second_step.passkey_removed', ['identity_id' => $identityId]);
+        $this->tracer()?->channel('security')->info('second_step.passkey_removed', ['identity_id' => $identityId]);
 
         if ($this->on($identityId, $identityType)) {
             $this->announce($identityId, $identityType, SecondStepChanged::PASSKEY_REMOVED);
@@ -300,7 +300,7 @@ final readonly class SecondStep
         $left = $this->left($identityId, $identityType);
 
         if ($left === 0) {
-            $this->tracer()?->channel('auth')->warning('second_step.closed', ['identity_id' => $identityId, 'kind' => $kind, 'confirming' => $confirming]);
+            $this->tracer()?->channel('security')->warning('second_step.closed', ['identity_id' => $identityId, 'kind' => $kind, 'confirming' => $confirming]);
             $this->dispatch(new SecondStepClosed($identityId, $identityType, $kind, $confirming));
         }
 
@@ -341,7 +341,7 @@ final readonly class SecondStep
         try {
             $service = $this->container->get(Passkeys::class);
         } catch (ContainerExceptionInterface $unbuildable) {
-            $this->tracer()?->channel('auth')->error('second_step.passkeys_unavailable', ['reason' => $unbuildable::class]);
+            $this->tracer()?->channel('security')->error('second_step.passkeys_unavailable', ['reason' => $unbuildable::class]);
 
             return null;
         }
@@ -363,7 +363,7 @@ final readonly class SecondStep
             return false;
         }
 
-        $this->tracer()?->channel('auth')->notice('second_step.backup_code_used', ['identity_id' => $identityId]);
+        $this->tracer()?->channel('security')->notice('second_step.backup_code_used', ['identity_id' => $identityId]);
         $this->announce($identityId, $identityType, SecondStepChanged::CODE_USED);
 
         return true;
@@ -380,7 +380,7 @@ final readonly class SecondStep
         try {
             return $this->cipher->decrypt($sealed, self::purpose($identityId));
         } catch (Throwable $failure) {
-            $this->tracer()?->channel('auth')->error('second_step.secret_unreadable', ['identity_id' => $identityId, 'reason' => $failure::class]);
+            $this->tracer()?->channel('security')->error('second_step.secret_unreadable', ['identity_id' => $identityId, 'reason' => $failure::class]);
 
             return null;
         }
@@ -424,7 +424,7 @@ final readonly class SecondStep
 
     private function refused(string $identityId, string $reason): void
     {
-        $this->tracer()?->channel('auth')->notice('second_step.refused', ['identity_id' => $identityId, 'reason' => $reason]);
+        $this->tracer()?->channel('security')->notice('second_step.refused', ['identity_id' => $identityId, 'reason' => $reason]);
     }
 
     private function tracer(): TracerInterface|null

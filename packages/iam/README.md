@@ -114,7 +114,7 @@ $next = SafeReturn::inside($query['return'] ?? null) ?? '/';
 
 - A session whose identity no longer exists, or that the revalidator refuses, is ended the
   moment `SessionAuthenticator::current()` reads it: the keys are removed, the session is
-  invalidated, and `session.ended` (`identity_revoked`) is noted on the `auth` channel.
+  invalidated, and `session.ended` (`identity_revoked`) is noted on the `security` channel.
 - `RequireSignedIn` answers a browser asking for a page — a `GET` whose `Accept` prefers
   `text/html` — with a 303 to the sign-in route (`iam.signInRoute`, default `auth.signin`)
   carrying `?return=` when the path is safe. Anything else (an API read with

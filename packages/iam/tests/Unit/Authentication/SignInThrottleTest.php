@@ -143,7 +143,7 @@ final class SignInThrottleTest extends TestCase
             $this->context->setRequest($request);
 
             self::assertTrue($this->throttle->allows('account:bob@example.com'));
-            self::assertSame([['auth', 'warning', 'signin.no_client_address']], array_map(static fn(array $log): array => [$log['channel'], $log['level'], $log['message']], $this->tracer->logs));
+            self::assertSame([['security', 'warning', 'signin.no_client_address']], array_map(static fn(array $log): array => [$log['channel'], $log['level'], $log['message']], $this->tracer->logs));
             self::assertStringNotContainsString('bob@example.com', json_encode($this->tracer->logs, JSON_THROW_ON_ERROR), 'the account is not written to the log');
         }
 

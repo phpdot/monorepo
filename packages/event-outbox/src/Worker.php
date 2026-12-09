@@ -161,7 +161,7 @@ final readonly class Worker
     {
         $this->store->fail($publication->id, $reason, $permanent);
 
-        $this->tracer?->channel('event')->error($permanent ? 'event.listener_failed' : 'event.listener_retrying', [
+        $this->tracer?->channel('queue')->error($permanent ? 'event.listener_failed' : 'event.listener_retrying', [
             'publication' => $publication->id,
             'event' => $publication->eventType,
             'listener' => $publication->listener,
