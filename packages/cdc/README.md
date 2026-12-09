@@ -115,6 +115,11 @@ One line per message: `dispatched`, `backfill, skipped`, `no listener, skipped`,
 A listener that throws costs only itself: the other listeners of the change still hear it, the
 failure is logged as `cdc.change_lost` on the `queue` channel, and the next message is taken.
 
+When the container binds `PHPdot\Contracts\Logs\TraceKernelInterface` (`phpdot/logs` does), each
+change that is told to a listener is its own unit of work, named `cdc <table> <action>`, with its
+own trace: everything its listeners log carries that trace, and it ends in error when a listener
+failed. A message nobody is told about opens none.
+
 ### Wiring
 
 ```php
