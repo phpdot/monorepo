@@ -69,6 +69,6 @@ $handler = new class ($factory) implements RequestHandlerInterface {
     }
 };
 
-$server = new Server(new ServerConfig(workerNum: 1, hookFlags: 0));
-$server->attach(new HttpServer($factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
+$server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1, hookFlags: 0));
+$server->attach(new HttpServer(\PHPdot\Server\Tests\Support\Services::traced(), $factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
 $server->serve($handler);

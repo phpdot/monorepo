@@ -90,7 +90,7 @@ final class LifecycleEventRegistry
                 $server->shutdown();
             });
 
-            self::fanOut($listeners, OnStartInterface::class, 'start', static function (OnStartInterface $listener) use ($server): void {
+            self::fanOut($server, $listeners, OnStartInterface::class, 'start', static function (OnStartInterface $listener) use ($server): void {
                 $listener->onStart($server);
             });
         });
@@ -101,13 +101,13 @@ final class LifecycleEventRegistry
                     $server->shutdown();
                 }
                 : static function (): void {});
-            self::fanOut($listeners, OnManagerStartInterface::class, 'managerStart', static function (OnManagerStartInterface $listener) use ($server): void {
+            self::fanOut($server, $listeners, OnManagerStartInterface::class, 'managerStart', static function (OnManagerStartInterface $listener) use ($server): void {
                 $listener->onManagerStart($server);
             });
         });
 
         $master->on('managerStop', static function () use ($server, $listeners): void {
-            self::fanOut($listeners, OnManagerStopInterface::class, 'managerStop', static function (OnManagerStopInterface $listener) use ($server): void {
+            self::fanOut($server, $listeners, OnManagerStopInterface::class, 'managerStop', static function (OnManagerStopInterface $listener) use ($server): void {
                 $listener->onManagerStop($server);
             });
         });
@@ -116,19 +116,19 @@ final class LifecycleEventRegistry
             if (!($isBase && $workerId === 0)) {
                 \Swoole\Process::signal(SIGINT, static function (): void {});
             }
-            self::fanOut($listeners, OnWorkerStartInterface::class, 'workerStart', static function (OnWorkerStartInterface $listener) use ($server, $workerId): void {
+            self::fanOut($server, $listeners, OnWorkerStartInterface::class, 'workerStart', static function (OnWorkerStartInterface $listener) use ($server, $workerId): void {
                 $listener->onWorkerStart($server, $workerId);
             });
         });
 
         $master->on('workerStop', static function (SwooleServer $s, int $workerId) use ($server, $listeners): void {
-            self::fanOut($listeners, OnWorkerStopInterface::class, 'workerStop', static function (OnWorkerStopInterface $listener) use ($server, $workerId): void {
+            self::fanOut($server, $listeners, OnWorkerStopInterface::class, 'workerStop', static function (OnWorkerStopInterface $listener) use ($server, $workerId): void {
                 $listener->onWorkerStop($server, $workerId);
             });
         });
 
         $master->on('workerExit', function (SwooleServer $s, int $workerId) use ($server, $listeners): void {
-            self::fanOut($listeners, OnWorkerExitInterface::class, 'workerExit', static function (OnWorkerExitInterface $listener) use ($server, $workerId): void {
+            self::fanOut($server, $listeners, OnWorkerExitInterface::class, 'workerExit', static function (OnWorkerExitInterface $listener) use ($server, $workerId): void {
                 $listener->onWorkerExit($server, $workerId);
             });
 
@@ -152,31 +152,31 @@ final class LifecycleEventRegistry
         });
 
         $master->on('workerError', static function (SwooleServer $s, int $workerId, int $workerPid, int $exitCode, int $signal) use ($server, $listeners): void {
-            self::fanOut($listeners, OnWorkerErrorInterface::class, 'workerError', static function (OnWorkerErrorInterface $listener) use ($server, $workerId, $workerPid, $exitCode, $signal): void {
+            self::fanOut($server, $listeners, OnWorkerErrorInterface::class, 'workerError', static function (OnWorkerErrorInterface $listener) use ($server, $workerId, $workerPid, $exitCode, $signal): void {
                 $listener->onWorkerError($server, $workerId, $workerPid, $exitCode, $signal);
             });
         });
 
         $master->on('beforeShutdown', static function () use ($server, $listeners): void {
-            self::fanOut($listeners, OnBeforeShutdownInterface::class, 'beforeShutdown', static function (OnBeforeShutdownInterface $listener) use ($server): void {
+            self::fanOut($server, $listeners, OnBeforeShutdownInterface::class, 'beforeShutdown', static function (OnBeforeShutdownInterface $listener) use ($server): void {
                 $listener->onBeforeShutdown($server);
             });
         });
 
         $master->on('shutdown', static function () use ($server, $listeners): void {
-            self::fanOut($listeners, OnShutdownInterface::class, 'shutdown', static function (OnShutdownInterface $listener) use ($server): void {
+            self::fanOut($server, $listeners, OnShutdownInterface::class, 'shutdown', static function (OnShutdownInterface $listener) use ($server): void {
                 $listener->onShutdown($server);
             });
         });
 
         $master->on('beforeReload', static function () use ($server, $listeners): void {
-            self::fanOut($listeners, OnBeforeReloadInterface::class, 'beforeReload', static function (OnBeforeReloadInterface $listener) use ($server): void {
+            self::fanOut($server, $listeners, OnBeforeReloadInterface::class, 'beforeReload', static function (OnBeforeReloadInterface $listener) use ($server): void {
                 $listener->onBeforeReload($server);
             });
         });
 
         $master->on('afterReload', static function () use ($server, $listeners): void {
-            self::fanOut($listeners, OnAfterReloadInterface::class, 'afterReload', static function (OnAfterReloadInterface $listener) use ($server): void {
+            self::fanOut($server, $listeners, OnAfterReloadInterface::class, 'afterReload', static function (OnAfterReloadInterface $listener) use ($server): void {
                 $listener->onAfterReload($server);
             });
         });
@@ -198,14 +198,14 @@ final class LifecycleEventRegistry
      *
      * @return void
      */
-    private static function fanOut(array $listeners, string $interface, string $event, \Closure $call): void
+    private static function fanOut(Server $server, array $listeners, string $interface, string $event, \Closure $call): void
     {
         foreach ($listeners as $listener) {
             if (!$listener instanceof $interface) {
                 continue;
             }
 
-            self::invoke($call, $listener, $event);
+            self::invoke($server, $call, $listener, $event);
         }
     }
 
@@ -221,17 +221,12 @@ final class LifecycleEventRegistry
      *
      * @return void
      */
-    private static function invoke(\Closure $call, object $listener, string $event): void
+    private static function invoke(Server $server, \Closure $call, object $listener, string $event): void
     {
         try {
             $call($listener);
         } catch (\Throwable $e) {
-            error_log(sprintf(
-                '[server-lifecycle] %s failed on %s: %s',
-                $listener::class,
-                $event,
-                $e->getMessage(),
-            ));
+            $server->tracer()->channel('http')->error('server.lifecycle_failed', ['listener' => $listener::class, 'event' => $event, 'error' => $e->getMessage()]);
         }
     }
 

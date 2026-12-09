@@ -72,7 +72,7 @@ final class ServerFactory
      * Attach every enabled transport, subscribe discovered #[ServerListener]
      * classes, and return the ready server.
      *
-     * @throws ServerException When no transport is enabled.
+     * @throws ServerException When no transport is enabled, or a #[ServerListener] is misdeclared.
      *
      * @return Server
      */
@@ -81,7 +81,7 @@ final class ServerFactory
         $attached = 0;
 
         if ($this->http->enabled) {
-            $this->server->attach(new HttpServer($this->responseFactory, $this->http));
+            $this->server->attach(new HttpServer($this->container, $this->responseFactory, $this->http));
             ++$attached;
         }
 
@@ -121,10 +121,10 @@ final class ServerFactory
     {
         $result = new ListenerScan()->run($this->listenerDirs);
 
-        foreach ($result['skipped'] as $class) {
-            error_log(sprintf(
-                '[server-listener] %s ignored — a #[ServerListener] needs __invoke(SomeLifecycleEvent $event).',
-                $class,
+        if ($result['skipped'] !== []) {
+            throw new ServerException(sprintf(
+                'A #[ServerListener] needs __invoke(SomeLifecycleEvent $event): %s.',
+                implode(', ', $result['skipped']),
             ));
         }
 

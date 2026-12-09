@@ -19,8 +19,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Server\Http;
 
-use DateTimeImmutable;
-use DateTimeZone;
 use PHPdot\Contracts\Server\SseHandlerInterface;
 use PHPdot\Contracts\Server\WebSocketHandlerInterface;
 use PHPdot\Server\Config\HttpServerConfig;
@@ -30,6 +28,7 @@ use PHPdot\Server\Converter\RequestConverter;
 use PHPdot\Server\Converter\ResponseConverter;
 use PHPdot\Server\Exception\ServerException;
 use PHPdot\Server\Server;
+use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\UploadedFileFactoryInterface;
@@ -95,10 +94,12 @@ final class HttpServer implements Transport, OnWorkerExitInterface
     /**
      * Create the HTTP server over its config, handler, and PSR-17 factory.
      *
+     * @param ContainerInterface $container Asked for a tracer when a throwable escapes the handler, never before
      * @param ServerRequestFactoryInterface&UriFactoryInterface&StreamFactoryInterface&UploadedFileFactoryInterface $factory
      * @param HttpServerConfig $config Bind address + HTTP-specific settings.
      */
     public function __construct(
+        private readonly ContainerInterface $container,
         private readonly ServerRequestFactoryInterface&UriFactoryInterface&StreamFactoryInterface&UploadedFileFactoryInterface $factory,
         private readonly HttpServerConfig $config = new HttpServerConfig(),
     ) {
@@ -289,7 +290,7 @@ final class HttpServer implements Transport, OnWorkerExitInterface
                     $master->close($activeFd);
                 }
             } catch (Throwable $e) {
-                $this->unhandled($e);
+                new LastResort($this->container)->record($e);
 
                 if ($started) {
                     if ($resp->isWritable()) {
@@ -311,29 +312,6 @@ final class HttpServer implements Transport, OnWorkerExitInterface
             }
         });
 
-    }
-
-    /**
-     * Record a throwable that escaped the handler. The answer says nothing of
-     * it, so this line is the only place it can be found.
-     *
-     * @param Throwable $e The throwable that reached the server
-     *
-     * @return void
-     */
-    private function unhandled(Throwable $e): void
-    {
-        error_log((string) json_encode([
-            'timestamp' => new DateTimeImmutable('now', new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.uP'),
-            'level_name' => 'CRITICAL',
-            'message' => 'server.unhandled',
-            'context' => [
-                'exception' => $e::class,
-                'message' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ],
-        ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES));
     }
 
     /**

@@ -107,8 +107,8 @@ $handler = new class ($factory) implements RequestHandlerInterface, SseHandlerIn
     }
 };
 
-$server = new Server($master);
-$server->attach(new HttpServer(new HttpFactory(), $http));
+$server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), $master);
+$server->attach(new HttpServer(\PHPdot\Server\Tests\Support\Services::traced(), new HttpFactory(), $http));
 
 /*
  * The real Heartbeat pair over the compose Redis, subscribed by hand — the

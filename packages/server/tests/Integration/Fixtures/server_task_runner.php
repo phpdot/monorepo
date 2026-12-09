@@ -35,8 +35,8 @@ if ($port <= 0) {
 
 $factory = new ResponseFactory();
 
-$server = new Server(new ServerConfig(workerNum: 1, taskWorkerNum: 1, hookFlags: SWOOLE_HOOK_ALL));
-$server->attach(new HttpServer($factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
+$server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1, taskWorkerNum: 1, hookFlags: SWOOLE_HOOK_ALL));
+$server->attach(new HttpServer(\PHPdot\Server\Tests\Support\Services::traced(), $factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
 
 $taskDispatcher = new TaskDispatcher($server);
 

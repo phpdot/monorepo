@@ -83,9 +83,9 @@ $endpoint = new McpEndpoint(
 
 $notFound = $factory->createResponse(404);
 
-$server = new Server(new ServerConfig(workerNum: 2, hookFlags: SWOOLE_HOOK_ALL));
+$server = new Server(new Container([]), new ServerConfig(workerNum: 2, hookFlags: SWOOLE_HOOK_ALL));
 
-$server->attach(new HttpServer($factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
+$server->attach(new HttpServer(new Container([]), $factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
 $server->serve(new class ($endpoint, $notFound) implements RequestHandlerInterface {
     public function __construct(
         private readonly McpEndpoint $mcp,

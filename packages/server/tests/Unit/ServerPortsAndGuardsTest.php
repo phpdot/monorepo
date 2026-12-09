@@ -29,7 +29,7 @@ final class ServerPortsAndGuardsTest extends TestCase
     {
         $port = $this->freePort('[::1]');
 
-        $server = new Server();
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced());
         $server->attach($this->transport('::1', $port, SWOOLE_SOCK_TCP6));
 
         $server->ensurePortsAvailable();
@@ -41,7 +41,7 @@ final class ServerPortsAndGuardsTest extends TestCase
     {
         [$holder, $port] = $this->holdPort('[::1]');
 
-        $server = new Server();
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced());
         $server->attach($this->transport('::1', $port, SWOOLE_SOCK_TCP6));
 
         try {
@@ -58,7 +58,7 @@ final class ServerPortsAndGuardsTest extends TestCase
     {
         [$holder, $port] = $this->holdPort('127.0.0.1');
 
-        $server = new Server();
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced());
         $server->attach($this->transport('127.0.0.1', $port, SWOOLE_SOCK_TCP));
 
         try {
@@ -74,7 +74,7 @@ final class ServerPortsAndGuardsTest extends TestCase
     {
         [$holder, $port] = $this->holdPort('127.0.0.1');
 
-        $server = new Server();
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced());
         $server->attach($this->transport('127.0.0.1', $port, SWOOLE_SOCK_TCP | SWOOLE_SSL));
 
         try {
@@ -91,7 +91,7 @@ final class ServerPortsAndGuardsTest extends TestCase
         // A TCP listener on the number says nothing about the UDP port.
         [$holder, $port] = $this->holdPort('127.0.0.1');
 
-        $server = new Server();
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced());
         $server->attach($this->transport('127.0.0.1', $port, SWOOLE_SOCK_UDP));
 
         try {
@@ -105,7 +105,7 @@ final class ServerPortsAndGuardsTest extends TestCase
     #[Test]
     public function serveCanOnlyBeCalledOnce(): void
     {
-        $server = new Server();
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced());
         $server->attach($this->transport('127.0.0.1', $this->freePort('127.0.0.1'), SWOOLE_SOCK_TCP, registerThrows: true));
 
         try {

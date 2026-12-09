@@ -104,10 +104,17 @@ use PHPdot\Server\Server;
 
 $factory = new ResponseFactory();
 
-$server = new Server(new ServerConfig(workerNum: 4));
-$server->attach(new HttpServer($factory, new HttpServerConfig(port: 8080)));
+$server = new Server($container, new ServerConfig(workerNum: 4));
+$server->attach(new HttpServer($container, $factory, new HttpServerConfig(port: 8080)));
 $server->serve($handler); // any PSR-15 RequestHandlerInterface — blocks on the event loop
 ```
+
+`$container` is any PSR-11 container that binds `PHPdot\Contracts\Logs\TracerInterface`. The server
+writes its own lines (`server.unhandled`, `server.listener_failed`, `server.lifecycle_failed`,
+`server.recycling_disabled`) on the `http` channel, and asks the container for the tracer at the
+moment it writes, never before the fork. With no tracer bound, writing throws; only
+`server.unhandled`, the last line of defence, falls back to stderr. A misdeclared
+`#[ServerListener]` stops the start.
 
 ### The CLI
 
@@ -159,7 +166,7 @@ the primary transport (it owns the main port). `TcpServer` adds a raw-TCP port a
 use PHPdot\Server\Config\TcpServerConfig;
 use PHPdot\Server\Tcp\TcpServer;
 
-$server->attach(new HttpServer($factory, $httpConfig));
+$server->attach(new HttpServer($container, $factory, $httpConfig));
 $server->attach(new TcpServer(new TcpServerConfig(port: 9501)));
 $server->serve($handler); // handler also implements TcpHandlerInterface
 ```

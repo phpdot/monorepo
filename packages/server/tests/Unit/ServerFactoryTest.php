@@ -33,7 +33,7 @@ final class ServerFactoryTest extends TestCase
     public function nothingEnabledFailsAtCreation(): void
     {
         $factory = new ServerFactory(
-            new Server(new ServerConfig(workerNum: 1)),
+            new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1)),
             new HttpServerConfig(enabled: false),
             new TcpServerConfig(enabled: false),
             new ResponseFactory(),
@@ -49,7 +49,7 @@ final class ServerFactoryTest extends TestCase
     #[Test]
     public function enabledHttpTransportIsAttached(): void
     {
-        $server = new Server(new ServerConfig(workerNum: 1));
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1));
 
         $factory = new ServerFactory(
             $server,
@@ -66,7 +66,7 @@ final class ServerFactoryTest extends TestCase
     #[Test]
     public function disabledHttpLeavesNoHttpPorts(): void
     {
-        $server = new Server(new ServerConfig(workerNum: 1));
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1));
 
         $factory = new ServerFactory(
             $server,
@@ -81,17 +81,23 @@ final class ServerFactoryTest extends TestCase
     }
 
     #[Test]
-    public function listenerDiscoveryLoadsNothingIntoThePreForkProcess(): void
+    public function aMisdeclaredListenerStopsTheStartAndNothingIsLoadedIntoThePreForkProcess(): void
     {
         $factory = new ServerFactory(
-            new Server(new ServerConfig(workerNum: 1)),
+            new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1)),
             new HttpServerConfig(enabled: true, host: '127.0.0.1', port: 18124),
             new TcpServerConfig(enabled: false),
             new ResponseFactory(),
             $this->stubContainer(),
         );
 
-        $factory->discover([dirname(__DIR__) . '/Fixtures/Listener'])->create();
+        try {
+            $factory->discover([dirname(__DIR__) . '/Fixtures/Listener'])->create();
+            self::fail('a misdeclared #[ServerListener] was ignored');
+        } catch (ServerException $refused) {
+            self::assertStringContainsString('needs __invoke(SomeLifecycleEvent $event)', $refused->getMessage());
+            self::assertStringContainsString('ScanBroken', $refused->getMessage());
+        }
 
         self::assertFalse(
             class_exists(ScanProbe::class, false),
