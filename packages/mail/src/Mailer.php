@@ -17,6 +17,7 @@ namespace PHPdot\Mail;
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Event\Envelope;
+use PHPdot\Contracts\Event\EnvelopeFactoryInterface;
 use PHPdot\Mail\Contract\MailerInterface;
 use PHPdot\Mail\Exception\MailException;
 use PHPdot\Mail\Message\Message;
@@ -61,7 +62,13 @@ final class Mailer implements MailerInterface
             throw new MailException('A queued message needs at least one recipient.');
         }
 
-        $events->dispatch(MailQueued::of($message, Envelope::seal(gmdate('Y-m-d\TH:i:sP'), null, null, '')));
+        $envelopes = $this->container->has(EnvelopeFactoryInterface::class)
+            ? $this->container->get(EnvelopeFactoryInterface::class)
+            : null;
+
+        $events->dispatch(MailQueued::of($message, $envelopes instanceof EnvelopeFactoryInterface
+            ? $envelopes->seal()
+            : Envelope::seal(gmdate('Y-m-d\TH:i:sP'), null, null, '')));
     }
 
     public function message(): Message

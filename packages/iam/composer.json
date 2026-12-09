@@ -42,6 +42,7 @@
         "phpdot/crypto": "^0.7",
         "phpdot/database": "^0.7",
         "phpdot/http": "^0.7",
+        "phpdot/logs": "^0.7",
         "phpdot/rate-limit": "^0.7",
         "phpdot/routing": "^0.7",
         "phpdot/session": "^0.7",

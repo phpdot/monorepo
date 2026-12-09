@@ -16,6 +16,7 @@ use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
+use PHPdot\Contracts\Event\EnvelopeFactoryInterface;
 use PHPdot\Event\Attribute\Listener;
 use PHPdot\Event\Discovery\AttributeListenerDiscovery;
 use PHPdot\EventOutbox\EventSerializer;
@@ -53,6 +54,38 @@ final class MailQueueTest extends TestCase
         self::assertInstanceOf(AsyncEventInterface::class, $dispatched[0]);
         self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $dispatched[0]->envelope->event_id);
         self::assertSame('Your report', $dispatched[0]->subject);
+    }
+
+    #[Test]
+    public function aQueuedMessageCarriesTheEnvelopeOfTheRunThatQueuedIt(): void
+    {
+        $dispatched = [];
+        $sealed = Envelope::seal('2026-12-09T10:00:00+00:00', null, 'user:42', '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01');
+        $envelopes = new class ($sealed) implements EnvelopeFactoryInterface {
+            public function __construct(private readonly Envelope $sealed) {}
+
+            public function seal(): Envelope
+            {
+                return $this->sealed;
+            }
+        };
+
+        $this->mailer($dispatched, $envelopes)->queue($this->message());
+
+        self::assertInstanceOf(MailQueued::class, $dispatched[0]);
+        self::assertSame($sealed, $dispatched[0]->envelope);
+    }
+
+    #[Test]
+    public function withNobodyToSealItAQueuedMessageNamesNoActorAndNoTrace(): void
+    {
+        $dispatched = [];
+
+        $this->mailer($dispatched)->queue($this->message());
+
+        self::assertInstanceOf(MailQueued::class, $dispatched[0]);
+        self::assertNull($dispatched[0]->envelope->actor_id);
+        self::assertSame('', $dispatched[0]->envelope->traceparent);
     }
 
     #[Test]
@@ -242,21 +275,24 @@ final class MailQueueTest extends TestCase
     /**
      * @param list<object> $dispatched
      */
-    private function mailer(array &$dispatched): Mailer
+    private function mailer(array &$dispatched, EnvelopeFactoryInterface|null $envelopes = null): Mailer
     {
         $events = $this->dispatcher($dispatched);
 
-        $container = new class ($events) implements ContainerInterface {
-            public function __construct(private readonly EventDispatcherInterface $events) {}
+        $container = new class ($events, $envelopes) implements ContainerInterface {
+            public function __construct(
+                private readonly EventDispatcherInterface $events,
+                private readonly EnvelopeFactoryInterface|null $envelopes,
+            ) {}
 
             public function get(string $id): mixed
             {
-                return $this->events;
+                return $id === EnvelopeFactoryInterface::class ? $this->envelopes : $this->events;
             }
 
             public function has(string $id): bool
             {
-                return $id === EventDispatcherInterface::class;
+                return $id === EventDispatcherInterface::class || ($id === EnvelopeFactoryInterface::class && $this->envelopes !== null);
             }
         };
 

@@ -64,9 +64,9 @@ final readonly class PasswordResetRequested implements AsyncEventInterface
     ) {}
 }
 
-$db->transaction(function () use ($user, $token, $events): void {
+$db->transaction(function () use ($user, $token, $events, $envelopes): void {
     $resets->store($user, $token);
-    $events->dispatch(new PasswordResetRequested(Envelope::seal($now, null, $user->id, $traceparent), $user->email, $token));
+    $events->dispatch(new PasswordResetRequested($envelopes->seal(), $user->email, $token));
 });
 
 #[Listener(PasswordResetRequested::class, async: true, priority: 10)]
@@ -75,6 +75,11 @@ final readonly class SendPasswordResetMail
     public function __invoke(PasswordResetRequested $event): void { /* in a worker, after the commit */ }
 }
 ```
+
+`$envelopes` is a `PHPdot\Contracts\Event\EnvelopeFactoryInterface`: it seals the envelope from
+the run the event is raised in — now, who is running, the trace — so neither is passed by hand.
+`phpdot/iam` binds one; `Envelope::seal()` remains for code that has no factory.
+
 
 Nothing else is written. If the transaction rolls back, the listener never runs. If the queue is
 down, the publication waits. If the listener throws, it is tried again later.

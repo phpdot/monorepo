@@ -26,6 +26,7 @@ use PHPdot\Iam\Authorization\DTO\AssignmentsSearchDTO;
 use PHPdot\Iam\Authorization\DTO\RolesFilterDTO;
 use PHPdot\Iam\Exception\MemoryStorageException;
 use PHPdot\Iam\Exception\UnknownRoleException;
+use PHPdot\Iam\Identities\Actor;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Identities\Types\CliIdentity;
 use PHPdot\Iam\Identities\Types\GuestIdentity;
@@ -91,7 +92,7 @@ final readonly class SeedAssignmentRepository implements AssignmentRepositoryInt
             return $rootId === null ? [] : [$rootId];
         }
 
-        return $this->assignments[$identity->type() . ':' . (string) ($identity->id() ?? '')] ?? [];
+        return $this->assignments[Actor::key($identity)] ?? [];
     }
 
     /**
