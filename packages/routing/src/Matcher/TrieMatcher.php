@@ -19,7 +19,10 @@ declare(strict_types=1);
 
 namespace PHPdot\Routing\Matcher;
 
+use Closure;
+use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Routing\Contract\MatcherInterface;
+use PHPdot\Routing\Exception\RoutingException;
 use PHPdot\Routing\Route\Route;
 
 final class TrieMatcher implements MatcherInterface
@@ -31,6 +34,7 @@ final class TrieMatcher implements MatcherInterface
      */
     public function __construct(
         private readonly TrieNode $root,
+        private readonly Closure|null $open = null,
     ) {}
 
     /**
@@ -119,10 +123,12 @@ final class TrieMatcher implements MatcherInterface
         }
 
         foreach ($node->dynamicChildren as $child) {
-            if (preg_match('/^' . $child['regex'] . '$/', $segment) === 1) {
+            $value = $this->value($child, $segment);
+
+            if ($value !== null) {
                 $prevParams = $params;
                 $prevTypes = $paramTypes;
-                $params[$child['name']] = $segment;
+                $params[$child['name']] = $value;
                 $paramTypes[$child['name']] = $child['pattern'];
 
                 $result = $this->findMatch(
@@ -187,7 +193,7 @@ final class TrieMatcher implements MatcherInterface
         }
 
         foreach ($node->dynamicChildren as $child) {
-            if (preg_match('/^' . $child['regex'] . '$/', $segment) === 1) {
+            if ($this->value($child, $segment) !== null) {
                 $allowed = array_merge(
                     $allowed,
                     $this->collectAllowed($child['node'], $segments, $depth + 1, $host),
@@ -327,5 +333,32 @@ final class TrieMatcher implements MatcherInterface
         }
 
         return $cast;
+    }
+
+    /**
+     * The value a segment gives a parameter, or null when the segment is not that parameter:
+     * a sealed one is opened first, and what it opens to must be of the declared type.
+     *
+     * @param array{name: string, pattern: string|null, regex: string, seal: string|null, node: TrieNode} $child
+     *
+     * @throws RoutingException When a sealed parameter is met and nothing can open it
+     */
+    private function value(array $child, string $segment): string|null
+    {
+        if ($child['seal'] !== null) {
+            if ($this->open === null) {
+                throw new RoutingException("Parameter '{$child['name']}' is sealed and nothing can open it: bind " . CipherInterface::class . '.');
+            }
+
+            $opened = ($this->open)($segment, $child['seal']);
+
+            if (!is_string($opened)) {
+                return null;
+            }
+
+            $segment = $opened;
+        }
+
+        return preg_match('/^' . $child['regex'] . ($child['seal'] !== null ? '$/D' : '$/'), $segment) === 1 ? $segment : null;
     }
 }

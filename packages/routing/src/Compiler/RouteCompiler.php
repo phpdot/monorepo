@@ -59,6 +59,27 @@ final class RouteCompiler
     {
         $segments = $route->getSegments();
         $where = $route->getWhere();
+        $sealed = [];
+
+        foreach ($segments as $segment) {
+            $parsed = $this->patterns->parseSegment($segment, $where);
+
+            if ($parsed !== null && $parsed['sealed']) {
+                $sealed[] = $parsed['name'];
+            }
+        }
+
+        foreach ($route->sealedByName() as $named) {
+            if ($named === '*' ? $sealed === [] : !in_array($named, $sealed, true)) {
+                throw new RoutingException("Route '{$route->getPattern()}' names a purpose with ->seals() for a parameter it does not seal: mark it, such as {id:uuid|sealed}.");
+            }
+        }
+
+        foreach (count($sealed) > 1 ? $sealed : [] as $name) {
+            if ($route->sealsAllAlike($name)) {
+                throw new RoutingException("Route '{$route->getPattern()}' seals " . count($sealed) . " parameters: name the purpose of each, ->seals(['id' => 'app.thing', ...]).");
+            }
+        }
 
         $optionalIndex = $this->findOptionalIndex($segments, $where);
 
@@ -117,9 +138,15 @@ final class RouteCompiler
                 return;
             }
 
+            $seal = $parsed['sealed'] ? $route->sealPurpose($parsed['name']) : null;
+
+            if ($parsed['sealed'] && $seal === null) {
+                throw new RoutingException("Route '{$route->getPattern()}' seals '{$parsed['name']}' but names no purpose: add ->seals('app.thing').");
+            }
+
             $found = false;
             foreach ($node->dynamicChildren as &$child) {
-                if ($child['name'] === $parsed['name'] && $child['regex'] === $parsed['regex']) {
+                if ($child['name'] === $parsed['name'] && $child['regex'] === $parsed['regex'] && $child['seal'] === $seal) {
                     $node = $child['node'];
                     $found = true;
                     break;
@@ -133,6 +160,7 @@ final class RouteCompiler
                     'name' => $parsed['name'],
                     'pattern' => $parsed['type'] !== '' ? $parsed['type'] : null,
                     'regex' => $parsed['regex'],
+                    'seal' => $seal,
                     'node' => $newNode,
                 ];
                 $node = $newNode;

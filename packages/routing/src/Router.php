@@ -16,6 +16,7 @@ namespace PHPdot\Routing;
 
 use Closure;
 use PHPdot\Container\Attribute\Singleton;
+use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Routing\Compiler\PatternRegistry;
 use PHPdot\Routing\Compiler\RouteCompiler;
 use PHPdot\Routing\Contract\ControllerInterface;
@@ -40,6 +41,7 @@ use Psr\Http\Message\UriInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Throwable;
 
 #[Singleton]
 class Router implements RequestHandlerInterface
@@ -369,7 +371,7 @@ class Router implements RequestHandlerInterface
     {
         $compiler = new RouteCompiler($this->patterns);
         $root = $compiler->compile($this->routes);
-        $this->matcher = new TrieMatcher($root);
+        $this->matcher = new TrieMatcher($root, $this->sealOpener());
     }
 
     /**
@@ -470,7 +472,7 @@ class Router implements RequestHandlerInterface
      */
     public function getUrlGenerator(): UrlGenerator
     {
-        return new UrlGenerator($this->routes, $this->basePath, $this->baseUrl);
+        return new UrlGenerator($this->routes, $this->basePath, $this->baseUrl, $this->patterns, $this->cipher());
     }
 
     /**
@@ -608,6 +610,36 @@ class Router implements RequestHandlerInterface
     public static function splitSegments(string $path): array
     {
         return Path::segments($path);
+    }
+
+    /**
+     * Opens a sealed route parameter: the value sealed for that purpose, or null when the
+     * text does not open. Null itself when the application binds no cipher.
+     *
+     * @return (Closure(string, string): (string|null))|null
+     */
+    protected function sealOpener(): Closure|null
+    {
+        $cipher = $this->cipher();
+
+        if ($cipher === null) {
+            return null;
+        }
+
+        return static function (string $sealed, string $purpose) use ($cipher): string|null {
+            try {
+                return $cipher->decrypt($sealed, $purpose);
+            } catch (Throwable) {
+                return null;
+            }
+        };
+    }
+
+    private function cipher(): CipherInterface|null
+    {
+        $cipher = $this->container->has(CipherInterface::class) ? $this->container->get(CipherInterface::class) : null;
+
+        return $cipher instanceof CipherInterface ? $cipher : null;
     }
 
     /**

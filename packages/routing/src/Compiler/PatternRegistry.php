@@ -74,18 +74,22 @@ final class PatternRegistry
     }
 
     /**
-     * Parse a dynamic segment like {id:int}, {name}, {id?}, {id:int?}, {path:*}.
+     * Parse a dynamic segment like {id:int}, {name}, {id?}, {id:int?}, {path:*}, {id:uuid|sealed}.
      *
-     * Returns null for static (non-parameter) segments.
+     * Returns null for static (non-parameter) segments. `|sealed` means "sealed, carrying a
+     * value of that type" — never "that type or sealed": the URL holds the sealed text, and
+     * `regex` is what the opened value must match.
      *
      * @param string $segment URL segment to parse
      * @param array<string, string> $where Route-level constraint overrides
      *
-     * @return array{name: string, type: string, regex: string, optional: bool, wildcard: bool}|null
+     * @throws RoutingException When a sealed parameter names no known type, or is a catch-all
+     *
+     * @return array{name: string, type: string, regex: string, optional: bool, wildcard: bool, sealed: bool}|null
      */
     public function parseSegment(string $segment, array $where = []): array|null
     {
-        if (preg_match('/^\{(?P<n>[a-zA-Z_]\w*)(?::(?P<type>[a-zA-Z_*][a-zA-Z0-9_*]*))?(?P<opt>\?)?\}$/', $segment, $m) !== 1) {
+        if (preg_match('/^\{(?P<n>[a-zA-Z_]\w*)(?::(?P<type>[a-zA-Z_*][a-zA-Z0-9_*]*))?(?P<sealed>\|sealed)?(?P<opt>\?)?\}$/', $segment, $m) !== 1) {
             return null;
         }
 
@@ -93,9 +97,14 @@ final class PatternRegistry
         $type = $m['type'] ?? '';
         $optional = ($m['opt'] ?? '') === '?';
         $wildcard = $type === '*';
+        $sealed = ($m['sealed'] ?? '') !== '';
 
         if (isset($where[$name])) {
             $type = $where[$name];
+        }
+
+        if ($sealed && ($wildcard || !$this->has($type))) {
+            throw new RoutingException("A sealed parameter says what it carries, such as {{$name}:uuid|sealed}: '{$segment}' names no known type.");
         }
 
         if ($wildcard) {
@@ -105,6 +114,7 @@ final class PatternRegistry
                 'regex' => '.+',
                 'optional' => false,
                 'wildcard' => true,
+                'sealed' => false,
             ];
         }
 
@@ -119,6 +129,7 @@ final class PatternRegistry
             'regex' => $regex,
             'optional' => $optional,
             'wildcard' => false,
+            'sealed' => $sealed,
         ];
     }
 
