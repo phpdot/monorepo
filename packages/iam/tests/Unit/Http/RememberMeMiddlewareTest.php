@@ -240,7 +240,7 @@ final class RememberMeMiddlewareTest extends TestCase
         } catch (RuntimeException) {
             self::assertNotNull($this->sessions->stands($standing, 'ada', 'user'), 'the sign-out went back with the alarm');
             self::assertNull($this->sessions->find($standing)?->revokedReason);
-            self::assertNotContains('remember.token_reused', array_column($this->tracer->logs, 'message'));
+            self::assertContains('remember.token_reused', array_column($this->tracer->logs, 'message'), 'a copy that was met is always written down, whatever becomes of the alarm');
         }
 
         $this->events->fails = false;

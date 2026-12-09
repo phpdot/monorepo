@@ -189,13 +189,13 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
     {
         $this->devices->signOut($remembered->identityId, $remembered->identityType, $remembered->deviceId, 'remember_token_reused');
 
+        $this->tracer()?->channel('auth')->warning('remember.token_reused', ['identity_id' => $remembered->identityId]);
+
         $events = $this->container->has(EventDispatcherInterface::class) ? $this->container->get(EventDispatcherInterface::class) : null;
 
         if ($events instanceof EventDispatcherInterface) {
             $events->dispatch(new RememberTokenReused($remembered->identityId, $remembered->identityType, $remembered->deviceId));
         }
-
-        $this->tracer()?->channel('auth')->warning('remember.token_reused', ['identity_id' => $remembered->identityId]);
     }
 
     private function router(): Router
