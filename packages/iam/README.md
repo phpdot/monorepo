@@ -188,6 +188,12 @@ Where only text travels, an identity is written as `Identities\Actor::key()` wri
 `Identities\CurrentEnvelopes` is bound to `PHPdot\Contracts\Event\EnvelopeFactoryInterface`: it
 seals a background event's envelope with that key, the time and the current trace.
 
+`Identities\ActorRunner` is bound to `PHPdot\Contracts\Security\ActorRunnerInterface`:
+`runAs('user:42', $work)` runs the work as that actor and puts back whoever was running before,
+also when the work throws. The actor lives in the running coroutine's own context, so two pieces
+of work running at once in one worker never see each other's actor, and a coroutine the work
+starts runs as the same actor. A queue worker uses it to run each listener as the event's actor.
+
 A session never becomes a `ClientIdentity`: the identity a session is rebuilt from is a person
 or the guest.
 

@@ -24,7 +24,9 @@ use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\PermanentFailure;
 use PHPdot\Contracts\Event\Publication;
 use PHPdot\Contracts\Event\PublicationStoreInterface;
+use PHPdot\Contracts\Logs\TraceKernelInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Contracts\Security\ActorRunnerInterface;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\ListenerProvider;
 use PHPdot\EventOutbox\Exception\UnknownListenerException;
@@ -38,7 +40,7 @@ final readonly class Worker
      * @param PublicationStoreInterface $store The registry
      * @param EventSerializerInterface $serializer Rebuilds the event
      * @param ListenerProvider $listeners Knows which listeners are async, and how often each is tried
-     * @param ContainerInterface $container Resolves the listener
+     * @param ContainerInterface $container Resolves the listener; asked for an ActorRunnerInterface and a TraceKernelInterface when they are bound
      * @param (Closure(Envelope): void)|null $before Runs before the listener, with the event's envelope
      * @param TracerInterface|null $tracer Logs failures
      */
@@ -76,7 +78,20 @@ final readonly class Worker
             return $this->failed($publication, UnknownListenerException::attemptsSpent($publication->listener, $publication->attempts - 1), true);
         }
 
-        try {
+        $traces = $this->container->has(TraceKernelInterface::class) ? $this->container->get(TraceKernelInterface::class) : null;
+        $run = fn(): WorkOutcome => $this->run($publication, $event, $entry, $traces instanceof TraceKernelInterface);
+
+        return $traces instanceof TraceKernelInterface
+            ? $traces->handle($publication->listener, $run, $event->envelope->traceparent === '' ? null : $event->envelope->traceparent)
+            : $run();
+    }
+
+    /**
+     * Run the listener as whoever caused the event, and record how it went.
+     */
+    private function run(Publication $publication, AsyncEventInterface $event, ListenerEntry $entry, bool $traced): WorkOutcome
+    {
+        $work = function () use ($publication, $event): void {
             if ($this->before !== null) {
                 ($this->before)($event->envelope);
             }
@@ -88,11 +103,25 @@ final readonly class Worker
             }
 
             $listener($event);
+        };
+
+        try {
+            $actors = $this->container->has(ActorRunnerInterface::class) ? $this->container->get(ActorRunnerInterface::class) : null;
+
+            if ($actors instanceof ActorRunnerInterface && $event->envelope->actor_id !== null) {
+                $actors->runAs($event->envelope->actor_id, $work);
+            } else {
+                $work();
+            }
         } catch (Throwable $failure) {
+            if ($traced) {
+                $this->tracer?->current()->setStatus('error', $failure->getMessage());
+            }
+
             return $this->failed($publication, $failure, $failure instanceof PermanentFailure || $publication->attempts >= $entry->attempts);
         }
 
-        $this->store->complete($id);
+        $this->store->complete($publication->id);
 
         return WorkOutcome::Completed;
     }

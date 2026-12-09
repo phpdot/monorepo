@@ -151,8 +151,21 @@ while the first is still running: raise the lease above the slowest listener.
 
 ### Before each listener
 
-`Worker` takes an optional `Closure(Envelope): void` that runs before the listener — the place
-to tell the database who the event's actor is, for example. It opens no transaction of its own.
+Each listener runs as whoever caused the event and under the event's trace, when the container
+binds the two contracts that do it (both optional):
+
+- `PHPdot\Contracts\Security\ActorRunnerInterface` — the listener runs as the envelope's
+  `actor_id`, and the worker's own identity is back afterwards, whether the listener returned or
+  threw. An event with no actor runs as whatever the worker itself runs as. An actor that names
+  nobody is a failed attempt; the listener does not run. `phpdot/iam` binds one, and keeps
+  the actor per coroutine, so listeners may overlap in one worker.
+- `PHPdot\Contracts\Logs\TraceKernelInterface` — the listener runs in its own unit of work named
+  after the listener, continuing the envelope's `traceparent` (a new trace when it is empty).
+  A failure is recorded inside that trace. `phpdot/logs` binds one.
+
+`Worker` also takes an optional `Closure(Envelope): void` that runs before the listener, inside
+both — the place to tell the database who the event's actor is, for example. It opens no
+transaction of its own.
 
 ### Testing an application
 
