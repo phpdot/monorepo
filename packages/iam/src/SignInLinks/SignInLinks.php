@@ -23,7 +23,6 @@ use PHPdot\Iam\SignInLinks\Event\SignInLinkConnected;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
-use Throwable;
 
 #[Scoped]
 final readonly class SignInLinks
@@ -115,11 +114,7 @@ final readonly class SignInLinks
         $events = $this->container !== null && $this->container->has(EventDispatcherInterface::class) ? $this->container->get(EventDispatcherInterface::class) : null;
 
         if ($events instanceof EventDispatcherInterface) {
-            try {
-                $events->dispatch(new SignInLinkConnected($identityId, $identityType, $waiting['provider'], $waiting['subject']));
-            } catch (Throwable $failure) {
-                $this->tracer()?->channel('auth')->error('signin_link.event_failed', ['reason' => $failure::class]);
-            }
+            $events->dispatch(new SignInLinkConnected($identityId, $identityType, $waiting['provider'], $waiting['subject']));
         }
 
         return true;

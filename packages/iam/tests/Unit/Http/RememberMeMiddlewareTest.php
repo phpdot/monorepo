@@ -15,6 +15,7 @@ use Closure;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
+use PHPdot\Contracts\Database\TransactionInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Crypto\Config\CryptoConfig;
 use PHPdot\Crypto\Crypto;
@@ -48,6 +49,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
 
 final class RememberMeMiddlewareTest extends TestCase
 {
@@ -73,6 +75,11 @@ final class RememberMeMiddlewareTest extends TestCase
 
     private RememberMeMiddleware $middleware;
 
+    private DatabaseConnection $connection;
+
+    /** @var array<string, mixed> */
+    private array $services = [];
+
     private SignedInDevices $devices;
 
     private int $handled = 0;
@@ -80,7 +87,7 @@ final class RememberMeMiddlewareTest extends TestCase
     protected function setUp(): void
     {
         $config = new IamConfig(signOutRoute: 'auth.signout');
-        $connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
+        $connection = $this->connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
         new IamSchema($connection, $config)->install();
 
         $router = new Router(new ArrayContainer([]), new ResponseFactory());
@@ -99,16 +106,34 @@ final class RememberMeMiddlewareTest extends TestCase
         $this->tracer = new RecordingTracer();
         $this->events = new RecordingDispatcher();
         $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($connection, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
-        $this->middleware = new RememberMeMiddleware(
-            $this->signIn,
-            $this->remember,
-            $this->devices,
-            $this->scope,
-            $this->signer,
-            new Psr17Factory(),
-            $config,
-            new ArrayContainer([Router::class => $router, TracerInterface::class => $this->tracer, EventDispatcherInterface::class => $this->events]),
-        );
+        $this->services = [Router::class => $router, TracerInterface::class => $this->tracer, EventDispatcherInterface::class => $this->events];
+        $this->middleware = $this->middleware($config, $this->services);
+    }
+
+    /**
+     * @param array<string, mixed> $services
+     */
+    private function middleware(IamConfig $config, array $services): RememberMeMiddleware
+    {
+        return new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, new ArrayContainer($services));
+    }
+
+    /**
+     * The same middleware, in an application whose store gives it a transaction.
+     */
+    private function inOneUnit(): void
+    {
+        $connection = $this->connection;
+        $unit = new class ($connection) implements TransactionInterface {
+            public function __construct(private readonly DatabaseConnection $connection) {}
+
+            public function transaction(Closure $work): mixed
+            {
+                return $this->connection->transaction(static fn(): mixed => $work());
+            }
+        };
+
+        $this->middleware = $this->middleware(new IamConfig(signOutRoute: 'auth.signout'), $this->services + [TransactionInterface::class => $unit]);
     }
 
     #[Test]
@@ -184,15 +209,62 @@ final class RememberMeMiddlewareTest extends TestCase
     }
 
     #[Test]
-    public function aListenerThatBreaksDoesNotBreakTheRequest(): void
+    public function anAlarmThatCannotBeRecordedFailsTheRequest(): void
     {
         $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
         $this->remember->redeem($cookie);
         $this->clock->pass(61);
         $this->events->fails = true;
 
-        self::assertSame(204, $this->send($cookie)->getStatusCode());
-        self::assertContains('remember.event_failed', array_column($this->tracer->logs, 'message'));
+        try {
+            $this->send($cookie);
+            self::fail('a copied cookie was met and the alarm was lost without a word');
+        } catch (RuntimeException) {
+            self::assertNotContains('remember.event_failed', array_column($this->tracer->logs, 'message'));
+        }
+    }
+
+    #[Test]
+    public function withATransactionAnAlarmThatCannotBeRecordedLeavesTheDeviceSignedIn(): void
+    {
+        $this->inOneUnit();
+        $standing = $this->sessions->open('ada', 'user', new Device(self::REMEMBERED), 'token-1', 'password', 86400);
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $this->remember->redeem($cookie);
+        $this->clock->pass(61);
+        $this->events->fails = true;
+
+        try {
+            $this->send($cookie);
+            self::fail('the alarm was lost without a word');
+        } catch (RuntimeException) {
+            self::assertNotNull($this->sessions->stands($standing, 'ada', 'user'), 'the sign-out went back with the alarm');
+            self::assertNull($this->sessions->find($standing)?->revokedReason);
+            self::assertNotContains('remember.token_reused', array_column($this->tracer->logs, 'message'));
+        }
+
+        $this->events->fails = false;
+        $this->send($cookie);
+
+        self::assertSame('remember_token_reused', $this->sessions->find($standing)?->revokedReason, 'the next time the cookie comes, the device is signed out');
+        self::assertEquals([new RememberTokenReused('ada', 'user', self::REMEMBERED)], $this->events->events);
+    }
+
+    #[Test]
+    public function withoutATransactionTheSignOutStandsEvenWhenTheAlarmIsLost(): void
+    {
+        $standing = $this->sessions->open('ada', 'user', new Device(self::REMEMBERED), 'token-1', 'password', 86400);
+        $cookie = (string) $this->remember->issue('ada', 'user', self::REMEMBERED);
+        $this->remember->redeem($cookie);
+        $this->clock->pass(61);
+        $this->events->fails = true;
+
+        try {
+            $this->send($cookie);
+            self::fail('the alarm was lost without a word');
+        } catch (RuntimeException) {
+            self::assertSame('remember_token_reused', $this->sessions->find($standing)?->revokedReason);
+        }
     }
 
     #[Test]

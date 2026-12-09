@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Http;
 
 use PHPdot\Contracts\Crypt\SignerInterface;
+use PHPdot\Contracts\Database\TransactionInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\Device;
@@ -31,7 +32,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
-use Throwable;
+use SensitiveParameter;
 
 final readonly class RememberMeMiddleware implements MiddlewareInterface
 {
@@ -43,7 +44,7 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
      * @param SignerInterface $signer
      * @param ResponseFactoryInterface $responses
      * @param IamConfig $config
-     * @param ContainerInterface $container Asked for the router when a sign-out is answered, and for a tracer and an event dispatcher when they are bound
+     * @param ContainerInterface $container Asked for the router when a sign-out is answered, and for a tracer, an event dispatcher and a transaction when they are bound
      */
     public function __construct(
         private RememberedSignInInterface $signIn,
@@ -78,11 +79,7 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
             return SetCookies::with($this->responses->createResponse(303)->withHeader('Location', $this->router()->url($this->config->signInRoute)), $this->remember->clearing());
         }
 
-        $remembered = $this->remember->redeem($cookie);
-
-        if ($remembered !== null && $remembered->copied) {
-            $this->copied($remembered);
-        }
+        $remembered = $this->redeemed($cookie);
 
         $here = $this->scope->current();
 
@@ -165,22 +162,40 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
             && $request->getUri()->getPath() === (string) parse_url($this->router()->url($this->config->signOutRoute), PHP_URL_PATH);
     }
 
+    /**
+     * Spends the cookie and, when it is a copy, signs its device out and raises the alarm —
+     * together: no application service stands above a middleware to wrap them, so when a
+     * transaction is bound they are one unit here, and an alarm that cannot be recorded leaves
+     * the device, and the cookie, as they were.
+     */
+    private function redeemed(#[SensitiveParameter] string $cookie): Redemption|null
+    {
+        $unit = $this->container->has(TransactionInterface::class) ? $this->container->get(TransactionInterface::class) : null;
+
+        $work = function () use ($cookie): Redemption|null {
+            $remembered = $this->remember->redeem($cookie);
+
+            if ($remembered !== null && $remembered->copied) {
+                $this->copied($remembered);
+            }
+
+            return $remembered;
+        };
+
+        return $unit instanceof TransactionInterface ? $unit->transaction($work) : $work();
+    }
+
     private function copied(Redemption $remembered): void
     {
         $this->devices->signOut($remembered->identityId, $remembered->identityType, $remembered->deviceId, 'remember_token_reused');
-        $this->tracer()?->channel('auth')->warning('remember.token_reused', ['identity_id' => $remembered->identityId]);
 
         $events = $this->container->has(EventDispatcherInterface::class) ? $this->container->get(EventDispatcherInterface::class) : null;
 
-        if (!$events instanceof EventDispatcherInterface) {
-            return;
+        if ($events instanceof EventDispatcherInterface) {
+            $events->dispatch(new RememberTokenReused($remembered->identityId, $remembered->identityType, $remembered->deviceId));
         }
 
-        try {
-            $events->dispatch(new RememberTokenReused($remembered->identityId, $remembered->identityType, $remembered->deviceId));
-        } catch (Throwable $failure) {
-            $this->tracer()?->channel('auth')->error('remember.event_failed', ['reason' => $failure->getMessage()]);
-        }
+        $this->tracer()?->channel('auth')->warning('remember.token_reused', ['identity_id' => $remembered->identityId]);
     }
 
     private function router(): Router

@@ -49,6 +49,7 @@ use PHPdot\Totp\Secret\Secret as AppSecret;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use RuntimeException;
 
 final class SecondStepTest extends TestCase
 {
@@ -346,22 +347,21 @@ final class SecondStepTest extends TestCase
     }
 
     #[Test]
-    public function aBrokenListenerNeverStopsTheSecondStep(): void
+    public function anEventThatCannotBeRecordedFailsTheSecondStepItBelongsTo(): void
     {
+        $this->armed();
         $this->events->fails = true;
 
-        [$secret, $codes] = $this->armed();
-
-        self::assertCount(10, $codes);
-        self::assertTrue($this->second->on('ada', 'user'));
-        self::assertTrue($this->answer($codes[0], SecondStep::BACKUP)->right);
-
-        for ($try = 1; $try <= 5; $try++) {
+        for ($try = 1; $try <= 4; $try++) {
             $this->answer('000000');
         }
 
-        self::assertTrue($this->answer($this->code($secret))->closed);
-        self::assertContains('second_step.event_failed', array_column($this->tracer->logs, 'message'));
+        try {
+            $this->answer('000000');
+            self::fail('the closing of the second step was not told and nobody knew');
+        } catch (RuntimeException) {
+            self::assertNotContains('second_step.event_failed', array_column($this->tracer->logs, 'message'));
+        }
     }
 
     /**
