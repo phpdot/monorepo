@@ -7,6 +7,7 @@ namespace PHPdot\Mcp\Tests\Support;
 use PHPdot\Iam\Authorization\Contract\AuthorizerInterface;
 use PHPdot\Iam\Authorization\IamResource;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
+use PHPdot\Iam\Identities\Types\GuestIdentity;
 
 /**
  * An Authorizer over a fixed permission set, with or without an identity —
@@ -55,8 +56,8 @@ final class FakeAuthorizer implements AuthorizerInterface
         return false;
     }
 
-    public function identity(): IdentityInterface|null
+    public function identity(): IdentityInterface
     {
-        return $this->identified ? new FakeIdentity() : null;
+        return $this->identified ? new FakeIdentity() : new GuestIdentity();
     }
 }

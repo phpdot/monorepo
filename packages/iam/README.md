@@ -105,8 +105,8 @@ and `--limit`.
 ### The HTTP edge
 
 ```php
-use PHPdot\Iam\Http\IdentityMiddleware;   // puts the signed-in identity on IdentityContext
-use PHPdot\Iam\Http\RequireSignedIn;      // lets only signed-in people through
+use PHPdot\Iam\Http\IdentityMiddleware;   // puts the signed-in identity, or the guest, on IdentityContext
+use PHPdot\Iam\Http\RequireSignedIn;      // lets everyone but the guest through
 use PHPdot\Iam\Http\SafeReturn;
 
 $next = SafeReturn::inside($query['return'] ?? null) ?? '/';
@@ -119,6 +119,32 @@ $next = SafeReturn::inside($query['return'] ?? null) ?? '/';
   default `auth.signin`) carrying `?return=` when the path is safe; any other method throws
   `Exception\NotSignedIn`, which the error handler renders as 401. It needs `phpdot/routing`.
 - `SafeReturn::inside()` accepts a plain path inside the site and nothing else.
+
+### Who is running
+
+Every entry point puts an identity on `IdentityContext` before any application code runs.
+Nothing runs as nobody.
+
+| Identity | `type:id` | Who |
+|---|---|---|
+| `UserIdentity` | `user:<id>` | A signed-in person |
+| `GuestIdentity` | `guest` | A request nobody signed in to; `IdentityMiddleware` sets it |
+| `ClientIdentity` | `client:<id>` | A machine holding an API key of its own. A token acting for a person is that person's `UserIdentity` |
+| `CliIdentity` | `cli:cli` | The person at the console |
+| `SystemIdentity` | `system:<name>` | A daemon, a scheduled job, a queue worker, named after what it runs (`system:cdc:drain`) |
+
+```php
+$context->identity();        // who is running; throws NoIdentityException when nobody was set
+$context->authenticated();   // false for the guest, true for everyone else
+```
+
+`current()` still answers `null` before an entry point has set anyone; application code calls
+`identity()`, so a missing identity is a failure at once and never "no one". The authorizer does
+the same: `has()`, `hasAny()`, `hasAll()` and `identity()` throw `NoIdentityException` instead of
+answering no.
+
+A session never becomes a `SystemIdentity` or a `ClientIdentity`: the identity a session is
+rebuilt from is a person or the guest.
 
 ### Usernames
 
@@ -347,8 +373,10 @@ address roles and mirrored permissions **by id** — a name is unique data a per
 address. Permission keys stay strings exactly where a key is the currency: the check path
 (`has`, `hasAny`, `hasAll`, `can`) and `permissionsOf()`. Terms every adapter must hold:
 
-- **Reserved system roles** — `root` and `guest` always exist, are undeletable, and `root` implies
-  every permission. `guest` carries the grants an anonymous actor holds.
+- **Reserved system roles** — `root`, `guest` and `system` always exist, are undeletable and are
+  never assigned by hand. `root` implies every permission and is what the person at the console holds; `system`
+  holds every permission too, and stays its own role so a process is told from a person;
+  `guest` carries the grants an anonymous actor holds.
 - **Permission status** — the closed vocabulary `active` / `orphaned`. A key the scanner no longer
   declares is `orphaned`, granting it is refused, and grant resolution over it answers false:
   un-declaring a permission revokes it.

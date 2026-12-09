@@ -113,9 +113,9 @@ final class DefaultAuthorizer implements AuthorizerInterface
     /**
      * @inheritDoc
      */
-    public function identity(): null|IdentityInterface
+    public function identity(): IdentityInterface
     {
-        return $this->context->current();
+        return $this->context->identity();
     }
 
     /**
@@ -125,14 +125,7 @@ final class DefaultAuthorizer implements AuthorizerInterface
      */
     private function effectivePermissions(): array
     {
-        $identity = $this->context->current();
-
-        if ($identity === null) {
-            $this->cachedFor = null;
-            $this->permissions = [];
-
-            return [];
-        }
+        $identity = $this->context->identity();
 
         $actorKey = $identity->type() . ':' . (string) ($identity->id() ?? '');
 

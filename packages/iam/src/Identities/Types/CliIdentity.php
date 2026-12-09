@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * A process/console actor — a command, a queue worker, a migration. There is a
- * single, fixed identity per process; the id is the literal 'cli'.
+ * The person at the console: a command or a migration run by hand. A daemon or a worker
+ * nobody is behind is a SystemIdentity, named after what it runs.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT

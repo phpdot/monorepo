@@ -18,8 +18,10 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Identities;
 
 use PHPdot\Container\Attribute\Scoped;
+use PHPdot\Iam\Exception\NoIdentityException;
 use PHPdot\Iam\Identities\Contract\Context\RequestDetailsInterface;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
+use PHPdot\Iam\Identities\Types\GuestIdentity;
 
 #[Scoped(inherit: true)]
 final class IdentityContext
@@ -31,6 +33,26 @@ final class IdentityContext
     public function current(): null|IdentityInterface
     {
         return $this->current;
+    }
+
+    /**
+     * Who is running this code.
+     *
+     * @throws NoIdentityException When the entry point set nobody: a bug, never "no one"
+     */
+    public function identity(): IdentityInterface
+    {
+        return $this->current ?? throw NoIdentityException::unset();
+    }
+
+    /**
+     * Whether someone real is running this code: anyone but the guest.
+     *
+     * @throws NoIdentityException When the entry point set nobody
+     */
+    public function authenticated(): bool
+    {
+        return !$this->identity() instanceof GuestIdentity;
     }
 
     public function setCurrent(null|IdentityInterface $identity): void

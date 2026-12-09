@@ -19,11 +19,13 @@ use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Iam\Authentication\DefaultIdentityReconstructor;
 use PHPdot\Iam\Authentication\SessionAuthenticator;
 use PHPdot\Iam\Config\IamConfig;
+use PHPdot\Iam\Exception\NoIdentityException;
 use PHPdot\Iam\Exception\NotSignedIn;
 use PHPdot\Iam\Http\IdentityMiddleware;
 use PHPdot\Iam\Http\RequireSignedIn;
 use PHPdot\Iam\Http\SafeReturn;
 use PHPdot\Iam\Identities\IdentityContext;
+use PHPdot\Iam\Identities\Types\GuestIdentity;
 use PHPdot\Iam\Identities\Types\UserIdentity;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
 use PHPdot\Iam\Tests\Support\RecordingTracer;
@@ -47,7 +49,7 @@ final class SignedInEdgeTest extends TestCase
         $middleware = new IdentityMiddleware($authenticator, $context);
 
         $middleware->process(new ServerRequest('GET', 'https://app.test/'), self::handler());
-        self::assertNull($context->current());
+        self::assertInstanceOf(GuestIdentity::class, $context->current(), 'a request nobody signed in to runs as the guest, never as nobody');
 
         $authenticator->authenticate(new UserIdentity('alice'));
         $middleware->process(new ServerRequest('GET', 'https://app.test/'), self::handler());
@@ -55,7 +57,23 @@ final class SignedInEdgeTest extends TestCase
 
         $authenticator->deauthenticate();
         $middleware->process(new ServerRequest('GET', 'https://app.test/'), self::handler());
-        self::assertNull($context->current(), 'the context never keeps an identity the request does not have');
+        self::assertInstanceOf(GuestIdentity::class, $context->current(), 'the context never keeps an identity the request does not have');
+    }
+
+    #[Test]
+    public function aGuestIsNotSignedIn(): void
+    {
+        $this->expectException(NotSignedIn::class);
+
+        self::guard(self::guest())->process(new ServerRequest('POST', 'https://app.test/mail/5'), self::handler());
+    }
+
+    #[Test]
+    public function aGuardReachedBeforeAnyIdentityWasSetIsABug(): void
+    {
+        $this->expectException(NoIdentityException::class);
+
+        self::guard(new IdentityContext())->process(new ServerRequest('GET', 'https://app.test/mail'), self::handler());
     }
 
     #[Test]
@@ -71,7 +89,7 @@ final class SignedInEdgeTest extends TestCase
     public function aPageRequestIsSentToTheSignInPageWithTheAddressToComeBackTo(): void
     {
         $tracer = new RecordingTracer();
-        $response = self::guard(new IdentityContext(), $tracer)->process(new ServerRequest('GET', 'https://attacker.test/mail/5?tab=2'), self::handler());
+        $response = self::guard(self::guest(), $tracer)->process(new ServerRequest('GET', 'https://attacker.test/mail/5?tab=2'), self::handler());
 
         self::assertSame(303, $response->getStatusCode());
         self::assertSame('https://app.test/signin?return=%2Fmail%2F5', $response->getHeaderLine('Location'), 'the host is the configured one, never the request\'s');
@@ -81,7 +99,7 @@ final class SignedInEdgeTest extends TestCase
     #[Test]
     public function anAddressThatDoesNotStayInsideTheSiteIsNotCarried(): void
     {
-        $response = self::guard(new IdentityContext())->process(new ServerRequest('GET', 'https://app.test/%2F%2Fevil.test/x'), self::handler());
+        $response = self::guard(self::guest())->process(new ServerRequest('GET', 'https://app.test/%2F%2Fevil.test/x'), self::handler());
 
         self::assertSame('https://app.test/signin', $response->getHeaderLine('Location'));
     }
@@ -91,7 +109,7 @@ final class SignedInEdgeTest extends TestCase
     {
         foreach (['POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as $method) {
             try {
-                self::guard(new IdentityContext())->process(new ServerRequest($method, 'https://app.test/mail/5'), self::handler());
+                self::guard(self::guest())->process(new ServerRequest($method, 'https://app.test/mail/5'), self::handler());
                 self::fail("{$method} went through");
             } catch (NotSignedIn $refused) {
                 self::assertSame([401, 'not_signed_in'], [$refused->getStatusCode(), $refused->getErrorCode()]);
@@ -109,6 +127,14 @@ final class SignedInEdgeTest extends TestCase
         foreach (['', 'mail', '//evil.test', '/\\evil.test', 'https://evil.test/', '/mail?next=//evil.test', '/mail#x', '/a b', "/mail\n", '/%2f%2fevil.test', '/' . str_repeat('a', 401), null, 5, ['/mail']] as $outside) {
             self::assertNull(SafeReturn::inside($outside), json_encode($outside) . ' was taken as inside');
         }
+    }
+
+    private static function guest(): IdentityContext
+    {
+        $context = new IdentityContext();
+        $context->setCurrent(new GuestIdentity());
+
+        return $context;
     }
 
     private static function guard(IdentityContext $context, RecordingTracer|null $tracer = null): RequireSignedIn

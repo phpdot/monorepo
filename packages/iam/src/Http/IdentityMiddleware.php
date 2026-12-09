@@ -13,6 +13,7 @@ namespace PHPdot\Iam\Http;
 
 use PHPdot\Iam\Authentication\Contract\AuthenticatorInterface;
 use PHPdot\Iam\Identities\IdentityContext;
+use PHPdot\Iam\Identities\Types\GuestIdentity;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -27,7 +28,7 @@ final readonly class IdentityMiddleware implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $this->context->setCurrent($this->authenticator->current());
+        $this->context->setCurrent($this->authenticator->current() ?? new GuestIdentity());
 
         return $handler->handle($request);
     }

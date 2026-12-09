@@ -9,7 +9,7 @@ declare(strict_types=1);
  * always a stored record: ids are minted by the seed wiring or read from
  * storage, and a not-yet-stored role is a RoleSaveDTO, never this. The NAME
  * is the one human identifier, unique data a person reads. is_system marks
- * the reserved undeletable roles (root, guest). Fail-fast: empty or
+ * the reserved undeletable roles (root, guest, system). Fail-fast: empty or
  * oversized names never construct.
  *
  * @author Omar Hamdan <omar@phpdot.com>
@@ -22,13 +22,18 @@ use PHPdot\Iam\Exception\InvalidRoleNameException;
 
 final readonly class Role
 {
+    /**
+     * The roles that always exist and that nobody creates, renames or assigns.
+     */
+    public const array RESERVED = ['root', 'guest', 'system'];
+
     private const int MAX_NAME_LENGTH = 64;
 
     /**
      * @param int $id The storage id
      * @param string $name The identifier and display name ('admin')
      * @param string $description What this grouping is for
-     * @param bool $isSystem Reserved role — undeletable (root, guest)
+     * @param bool $isSystem Reserved role — undeletable (root, guest, system)
      */
     public function __construct(
         public int $id,

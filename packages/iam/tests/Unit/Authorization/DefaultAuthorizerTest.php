@@ -14,6 +14,7 @@ use PHPdot\Iam\Authorization\Role;
 use PHPdot\Iam\Authorization\SeedAssignmentRepository;
 use PHPdot\Iam\Authorization\SeedRoleRepository;
 use PHPdot\Iam\Exception\InvalidPolicyException;
+use PHPdot\Iam\Exception\NoIdentityException;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Identities\IdentityContext;
 use PHPdot\Iam\Identities\Types\GuestIdentity;
@@ -35,16 +36,23 @@ use stdClass;
 final class DefaultAuthorizerTest extends TestCase
 {
     #[Test]
-    public function noIdentityMeansEveryAnswerIsFalse(): void
+    public function askingWithNoIdentitySetIsABugNotARefusal(): void
     {
         $authorizer = $this->authorizer(new IdentityContext());
 
-        self::assertFalse($authorizer->has('hr.employee.edit'));
-        self::assertFalse($authorizer->hasAny(['hr.employee.edit', 'site.pages.view']));
-        self::assertFalse($authorizer->hasAny([]));
-        self::assertFalse($authorizer->hasAll(['hr.employee.edit']));
-        self::assertFalse($authorizer->hasAll([]));
-        self::assertNull($authorizer->identity());
+        foreach ([
+            static fn(): bool => $authorizer->has('hr.employee.edit'),
+            static fn(): bool => $authorizer->hasAny(['hr.employee.edit']),
+            static fn(): bool => $authorizer->hasAll(['hr.employee.edit']),
+            static fn(): object => $authorizer->identity(),
+        ] as $question) {
+            try {
+                $question();
+                self::fail('a question was answered with nobody set');
+            } catch (NoIdentityException) {
+                self::addToAssertionCount(1);
+            }
+        }
     }
 
     #[Test]

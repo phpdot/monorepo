@@ -27,7 +27,7 @@ final readonly class RoleEntityDTO implements EntityDTO
      * @param int $id The role id — the key every edge and grant refers to
      * @param string $name The unique display name
      * @param string $description What this grouping is for
-     * @param bool $is_system Reserved role (root, guest) — undeletable, host-provisioned
+     * @param bool $is_system Reserved role (root, guest, system) — undeletable, host-provisioned
      *
      * A leading underscore marks a field the query COMPUTED from the role's
      * OWN grant edges; null means it was not asked for. Facts other modules

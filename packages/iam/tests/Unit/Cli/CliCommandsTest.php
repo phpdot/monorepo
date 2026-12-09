@@ -115,6 +115,25 @@ final class CliCommandsTest extends TestCase
     }
 
     #[Test]
+    public function aNamedProcessAndAnApiClientCanBeAskedAbout(): void
+    {
+        $tester = new CommandTester(new HasCommand($this->provider()));
+
+        self::assertSame(Command::SUCCESS, $tester->execute(['identity' => 'system:cdc:drain', 'permission' => 'hr.employee.edit']), 'a named process holds the whole catalog');
+        self::assertSame(Command::FAILURE, $tester->execute(['identity' => 'client:key-7', 'permission' => 'hr.employee.edit']));
+        self::assertStringNotContainsString('Unknown identity', $tester->getDisplay());
+    }
+
+    #[Test]
+    public function aSystemIdentityWithoutAProperNameFailsWithAFailureExit(): void
+    {
+        $tester = new CommandTester(new HasCommand($this->provider()));
+
+        self::assertSame(Command::FAILURE, $tester->execute(['identity' => 'system:Not A Name', 'permission' => 'hr.employee.edit']));
+        self::assertStringContainsString('System identity [Not A Name]', $tester->getDisplay());
+    }
+
+    #[Test]
     public function anUnknownIdentityTypeFailsWithAFailureExit(): void
     {
         $tester = new CommandTester(new HasCommand($this->provider()));
@@ -170,7 +189,7 @@ final class CliCommandsTest extends TestCase
         $display = $tester->getDisplay();
 
         self::assertStringContainsString('actor user:42', $display);
-        self::assertStringContainsString('hr-editor (#3)', $display);
+        self::assertStringContainsString('hr-editor (#4)', $display);
         self::assertStringContainsString('role hr-editor grants [hr.employee.edit]', $display);
         self::assertStringContainsString('ALLOW', $display);
     }
