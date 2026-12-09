@@ -107,10 +107,10 @@ final class CommandsTest extends TestCase
         $this->connection->transaction(fn(): object => $this->dispatcher->dispatch($this->changed('user-1')));
 
         self::assertSame(0, $this->listener->calls, 'never during the request');
-        self::assertSame([0, "Relayed 1.\n"], $this->trimmed('events:relay --once'));
+        self::assertSame([0, "Relayed 1.\n"], $this->trimmed('events:relay'));
         self::assertSame(0, $this->console('events:work')[0]);
         self::assertSame(1, $this->listener->calls);
-        self::assertSame([0, "Relayed 0.\n"], $this->trimmed('events:relay --once'));
+        self::assertSame([0, "Relayed 0.\n"], $this->trimmed('events:relay'));
         self::assertSame(0, $this->console('events:monitor')[0]);
         self::assertSame(['completed' => 1], $this->store->counts());
     }
@@ -125,7 +125,7 @@ final class CommandsTest extends TestCase
                 throw new RuntimeException('the password change failed');
             });
         } catch (RuntimeException) {
-            self::assertSame([0, "Relayed 0.\n"], $this->trimmed('events:relay --once'));
+            self::assertSame([0, "Relayed 0.\n"], $this->trimmed('events:relay'));
         }
 
         $this->console('events:work');
@@ -139,7 +139,7 @@ final class CommandsTest extends TestCase
     {
         $this->listener->fails = new PermanentFailure('no such address');
         $this->dispatcher->dispatch($this->changed('user-1'));
-        $this->console('events:relay --once');
+        $this->console('events:relay');
         $this->console('events:work');
 
         [$exit, $listing] = $this->console('events:failed');
@@ -155,7 +155,7 @@ final class CommandsTest extends TestCase
         self::assertSame(0, $this->console("events:retry {$id}")[0]);
 
         $this->listener->fails = null;
-        $this->console('events:relay --once');
+        $this->console('events:relay');
         $this->console('events:work');
 
         self::assertSame(2, $this->listener->calls);
@@ -174,7 +174,7 @@ final class CommandsTest extends TestCase
             $this->dispatcher->dispatch($this->changed($user));
         }
 
-        $this->console('events:relay --once');
+        $this->console('events:relay');
         $this->console('events:work');
 
         self::assertSame(['failed' => 3], $this->store->counts());
@@ -187,7 +187,7 @@ final class CommandsTest extends TestCase
     {
         self::assertSame(1, $this->console('events:prune --days=soon')[0]);
         self::assertSame(1, $this->console('events:failed --limit=0')[0]);
-        self::assertSame(1, $this->console('events:relay --once --interval=-5')[0]);
+        self::assertSame(1, $this->console('events:relay --interval=-5')[0]);
     }
 
     #[Test]
@@ -196,7 +196,7 @@ final class CommandsTest extends TestCase
         $this->dispatcher->dispatch($this->changed('user-1'));
         $this->transport->refuseAfter = 0;
 
-        [$exit, $said] = $this->console('events:relay --once');
+        [$exit, $said] = $this->console('events:relay');
 
         self::assertSame(1, $exit);
         self::assertStringContainsString('pass failed: broker unreachable', $said);
@@ -217,6 +217,16 @@ final class CommandsTest extends TestCase
         $exit = $this->app->run(new StringInput($commandLine), $output);
 
         return [$exit, $output->fetch()];
+    }
+
+    #[Test]
+    public function relayingMakesOnePassUnlessToldToWatch(): void
+    {
+        $options = array_keys($this->app->find('events:relay')->getDefinition()->getOptions());
+
+        self::assertContains('watch', $options);
+        self::assertNotContains('once', $options);
+        self::assertSame(1, $this->console('events:relay --once')[0], 'the old flag is refused, not silently ignored');
     }
 
     /**

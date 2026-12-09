@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * events:relay — hand the publications that are due to the workers, pass after pass.
+ * events:relay — hand the publications that are due to the workers: one pass, or pass after
+ * pass with --watch.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -22,7 +23,7 @@ use Throwable;
 
 #[AsCommand(
     name: 'events:relay',
-    description: 'Relay due event publications to the workers. Runs until stopped; killing it loses nothing.',
+    description: 'Relay due event publications to the workers: one pass, or with --watch until stopped. Killing it loses nothing.',
 )]
 final class RelayCommand extends Command
 {
@@ -37,7 +38,7 @@ final class RelayCommand extends Command
 
     protected function configure(): void
     {
-        $this->addOption('once', null, InputOption::VALUE_NONE, 'Make one pass and exit');
+        $this->addOption('watch', null, InputOption::VALUE_NONE, 'Keep making passes until stopped');
         $this->addOption('interval', null, InputOption::VALUE_REQUIRED, 'Milliseconds between passes', (string) $this->config->relayIntervalMs);
     }
 
@@ -49,7 +50,7 @@ final class RelayCommand extends Command
             return self::FAILURE;
         }
 
-        $once = $input->getOption('once') === true;
+        $once = $input->getOption('watch') !== true;
 
         if (!$once) {
             $this->comment($output, sprintf('relaying — every %dms', $interval));

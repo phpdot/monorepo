@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Runs the refresher until stopped.
+ * Runs the refresher: one pass, or until stopped with --watch.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -22,7 +22,7 @@ use Throwable;
 
 #[AsCommand(
     name: 'oauth:refresh',
-    description: 'Renew the access tokens that are about to run out. Runs until stopped; several may run at once.',
+    description: 'Renew the access tokens that are about to run out: one pass, or with --watch until stopped. Several may run at once.',
 )]
 final class RefreshCommand extends Command
 {
@@ -35,7 +35,7 @@ final class RefreshCommand extends Command
 
     protected function configure(): void
     {
-        $this->addOption('once', null, InputOption::VALUE_NONE, 'Make one pass and exit');
+        $this->addOption('watch', null, InputOption::VALUE_NONE, 'Keep making passes until stopped');
         $this->addOption('interval', null, InputOption::VALUE_REQUIRED, 'Milliseconds between passes', (string) $this->config->intervalMs);
     }
 
@@ -50,7 +50,7 @@ final class RefreshCommand extends Command
             return self::FAILURE;
         }
 
-        $once = $input->getOption('once') === true;
+        $once = $input->getOption('watch') !== true;
 
         do {
             try {
