@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace PHPdot\Routing\Route;
 
 use Closure;
+use PHPdot\Routing\Exception\RoutingException;
 use PHPdot\Routing\Router;
 use PHPdot\Routing\Traits\HttpMethodsTrait;
 use PHPdot\Routing\Utils\Path;
@@ -194,6 +195,59 @@ final class RouteGroup
         }
 
         return $this;
+    }
+
+    /**
+     * Names the thing the sealed ids of the group's routes belong to: `->seals('notes.note')`,
+     * or one purpose per parameter. A route's own seals() wins, and so does a group inside this one.
+     *
+     * @param string|array<string, string> $purpose The purpose of every sealed parameter, or one per parameter
+     *
+     * @throws RoutingException When a purpose is empty, or no route of the group seals a parameter
+     *
+     * @return self Fluent return
+     */
+    public function seals(string|array $purpose): self
+    {
+        $purposes = is_array($purpose) ? $purpose : ['*' => $purpose];
+
+        if (in_array('', $purposes, true)) {
+            throw new RoutingException('A group seals a parameter for an empty purpose.');
+        }
+
+        $routes = $this->everyRoute();
+        $patterns = $this->router->getPatterns();
+        $sealing = false;
+
+        foreach ($routes as $route) {
+            foreach ($route->getSegments() as $segment) {
+                $sealing = $sealing || (($patterns->parseSegment($segment, $route->getWhere())['sealed'] ?? false) === true);
+            }
+        }
+
+        if (!$sealing) {
+            throw new RoutingException('A group names a purpose with ->seals() and none of its routes seals a parameter: mark one, such as {id:uuid|sealed}.');
+        }
+
+        foreach ($routes as $route) {
+            $route->sealsFromGroup($purposes);
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return list<Route> The group's routes and those of every group inside it
+     */
+    private function everyRoute(): array
+    {
+        $routes = array_values($this->routes);
+
+        foreach ($this->groups as $group) {
+            $routes = [...$routes, ...$group->everyRoute()];
+        }
+
+        return $routes;
     }
 
     /**

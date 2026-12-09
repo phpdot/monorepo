@@ -52,6 +52,16 @@ final class Route
     private bool $exposed = false;
 
     /**
+     * @var array<string, string> Sealed parameter → the purpose its id is sealed for; '*' for every sealed parameter
+     */
+    private array $seals = [];
+
+    /**
+     * @var array<string, string> The same, as named by the groups the route sits in
+     */
+    private array $groupSeals = [];
+
+    /**
      * One compiled route: its methods, pattern, parsed segments, and handler.
      *
      * @param array<string> $methods HTTP methods this route responds to
@@ -191,6 +201,74 @@ final class Route
     {
         $this->where[$key] = $type;
         return $this;
+    }
+
+    /**
+     * Names the thing a sealed parameter's id belongs to, with the application in front:
+     * `->seals('notes.note')`. One sealed id then works on every route sealing for that thing.
+     * A route with several sealed parameters names each: `->seals(['id' => 'notes.note', 'folder' => 'notes.folder'])`.
+     *
+     * @param string|array<string, string> $purpose The purpose of every sealed parameter, or one per parameter
+     *
+     * @throws RoutingException When a purpose is empty
+     *
+     * @return self Fluent return
+     */
+    public function seals(string|array $purpose): self
+    {
+        foreach (is_array($purpose) ? $purpose : ['*' => $purpose] as $parameter => $thing) {
+            if ($thing === '') {
+                throw new RoutingException("Route '{$this->pattern}' seals a parameter for an empty purpose.");
+            }
+
+            $this->seals[$parameter] = $thing;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Takes the purposes a group named for its routes. What the route names itself wins, and
+     * a nearer group wins over one around it.
+     *
+     * @param array<string, string> $purposes Sealed parameter → purpose; '*' for every sealed parameter
+     *
+     * @internal Called by RouteGroup::seals()
+     */
+    public function sealsFromGroup(array $purposes): void
+    {
+        $this->groupSeals += $purposes;
+    }
+
+    /**
+     * Whether the route itself named a purpose, and for which parameters ('*' for every one).
+     *
+     * @return list<string>
+     */
+    public function sealedByName(): array
+    {
+        return array_keys($this->seals);
+    }
+
+    /**
+     * Whether the parameter's purpose is one named for every sealed parameter, which only a
+     * route with a single sealed parameter may rely on.
+     */
+    public function sealsAllAlike(string $parameter): bool
+    {
+        if (isset($this->seals[$parameter])) {
+            return false;
+        }
+
+        return isset($this->seals['*']) || (!isset($this->groupSeals[$parameter]) && isset($this->groupSeals['*']));
+    }
+
+    /**
+     * The purpose a sealed parameter's id is sealed for, or null when neither the route nor its group names one.
+     */
+    public function sealPurpose(string $parameter): string|null
+    {
+        return $this->seals[$parameter] ?? $this->seals['*'] ?? $this->groupSeals[$parameter] ?? $this->groupSeals['*'] ?? null;
     }
 
     /**

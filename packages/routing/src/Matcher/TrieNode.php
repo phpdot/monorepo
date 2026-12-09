@@ -24,7 +24,7 @@ final class TrieNode
     public array $staticChildren = [];
 
     /**
-     * @var array<array{name: string, pattern: string|null, regex: string, node: TrieNode}>
+     * @var array<array{name: string, pattern: string|null, regex: string, seal: string|null, node: TrieNode}>
      */
     public array $dynamicChildren = [];
 

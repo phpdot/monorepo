@@ -31,6 +31,7 @@ final class RoutesCatalogTest extends TestCase
         $this->router = $this->routerWith(static function (Router $router): void {
             $router->get('/mail/{id:uuid}', static fn(): ResponseInterface => new Response())->name('mail.open')->expose();
             $router->get('/calendar', static fn(): ResponseInterface => new Response())->name('calendar')->expose();
+            $router->get('/notes/{id:uuid|sealed}', static fn(): ResponseInterface => new Response())->name('notes.show')->seals('notes.note')->expose();
             $router->get('/admin', static fn(): ResponseInterface => new Response())->name('admin');
             $router->get('/inbox', static fn(): ResponseInterface => new Response())->name('apps:inbox')->expose()
                 ->scope(new RouteScope('apps')->host('apps.net5.example'));
@@ -55,7 +56,8 @@ final class RoutesCatalogTest extends TestCase
             'window.phpdot=window.phpdot||{};window.phpdot.routes={'
             . '"apps:inbox":"https://apps.net5.example/inbox",'
             . '"calendar":"https://net5.example/calendar",'
-            . '"mail.open":"https://net5.example/mail/{id}"};',
+            . '"mail.open":"https://net5.example/mail/{id}",'
+            . '"notes.show":"https://net5.example/notes/{id}"};',
             (string) $response->getBody(),
         );
     }

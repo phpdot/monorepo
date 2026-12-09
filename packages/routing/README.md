@@ -19,6 +19,7 @@ URL generation.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
+| `phpdot/contracts` | `^0.7` |
 | `psr/container` | `^2.0` |
 | `psr/http-factory` | `^1.0` |
 | `psr/http-message` | `^2.0` |
@@ -62,6 +63,40 @@ $router->group('/admin', function (RouteGroup $group) {
 
 `UrlGenerator` builds URLs for named routes in reverse, and PSR-15 middleware runs as a pipeline around
 the matched handler.
+
+### Sealed ids
+
+An id in a URL is sealed: the address bar, the history and a shared link never show it, and a
+guessed or copied-together id opens nothing.
+
+```php
+$router->get('/notes/{id:uuid|sealed}', [NoteController::class, 'show'])->name('notes.show')->seals('notes.note');
+$router->get('/notes/{id:uuid|sealed}/edit', [NoteController::class, 'edit'])->name('notes.edit')->seals('notes.note');
+
+$router->url('notes.show', ['id' => $note->id]);   // https://example.com/notes/v1.1.Hk3…
+```
+
+- `{id:uuid|sealed}` means **sealed, carrying a uuid** — never "a uuid or a sealed value". The
+  type before `|sealed` is required and is what the opened value must be (`int`, `uuid`, or any
+  registered type). A plain id in that place is a 404.
+- `->seals('notes.note')` names the thing the id belongs to, with the application in front. It
+  is the purpose the id is sealed for, passed to the cipher as it is: one sealed id works on
+  every route sealing for `notes.note` (show, edit, delete) and on no other. A route with
+  several sealed parameters names each: `->seals(['id' => 'notes.note', 'folder' => 'notes.folder'])`.
+  A group names it once for its routes — `$router->group('/notes', ...)->seals('notes.note')` — a
+  route's own `seals()` wins over its group's, and an inner group over an outer one. Naming a
+  purpose where nothing is sealed (a route, or a group none of whose routes seals a parameter)
+  is an error at boot.
+- The router opens the id before any middleware or controller: the controller receives the
+  plain id, an `int` as an int. What does not open, was sealed for another thing, or opens to
+  something that is not of the declared type is a 404 that reaches nothing.
+- `url()` and `path()` seal the id; a value that is not of the declared type is refused. The
+  same id seals to a different text every time, and every one of them opens.
+- Sealing needs a `PHPdot\Contracts\Crypt\CipherInterface` in the container (`phpdot/crypto`).
+  A sealed parameter with no type, no purpose or no cipher is an error, never a 404.
+- Only parameters marked `|sealed` are sealed: page numbers, slugs and names stay as they are.
+  The exposed route templates keep `{id}`; the page fills it with a sealed id the server gave
+  it, which the application makes with `$cipher->encrypt($id, 'notes.note')`.
 
 ### Absolute URLs
 

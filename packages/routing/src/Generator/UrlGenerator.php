@@ -16,6 +16,8 @@ declare(strict_types=1);
 namespace PHPdot\Routing\Generator;
 
 use Closure;
+use PHPdot\Contracts\Crypt\CipherInterface;
+use PHPdot\Routing\Compiler\PatternRegistry;
 use PHPdot\Routing\Exception\RoutingException;
 use PHPdot\Routing\Route\Route;
 use PHPdot\Routing\Route\RouteCollection;
@@ -34,11 +36,15 @@ final class UrlGenerator
      * @param RouteCollection $routes Collection of registered routes
      * @param string $basePath Deployment prefix, '' or '/prefix' (no trailing slash)
      * @param string $baseUrl Origin of routes that name no host, such as 'https://example.com'; '' when unknown
+     * @param PatternRegistry $patterns The parameter types the routes were registered with
+     * @param CipherInterface|null $cipher Seals the ids of sealed parameters
      */
     public function __construct(
         private readonly RouteCollection $routes,
         private readonly string $basePath = '',
         private readonly string $baseUrl = '',
+        private readonly PatternRegistry $patterns = new PatternRegistry(),
+        private readonly CipherInterface|null $cipher = null,
     ) {}
 
     /**
@@ -128,18 +134,18 @@ final class UrlGenerator
                 continue;
             }
 
-            $parsed = $this->parseParam($segment);
+            $parsed = $this->patterns->parseSegment($segment, $route->getWhere()) ?? throw new RoutingException("Route '{$name}' has a parameter that cannot be read: '{$segment}'.");
             $paramName = $parsed['name'];
 
             if (isset($parameters[$paramName])) {
-                $path[] = $this->encodeSegment((string) $parameters[$paramName], $parsed['wildcard']);
+                $path[] = $this->encodeSegment($this->sealed($route, $name, $parsed, (string) $parameters[$paramName]), $parsed['wildcard']);
                 continue;
             }
 
             $default = $route->getDefaults()[$paramName] ?? null;
 
             if ($default !== null) {
-                $path[] = $this->encodeSegment((string) ($default instanceof Closure ? $default($parameters) : $default), $parsed['wildcard']);
+                $path[] = $this->encodeSegment($this->sealed($route, $name, $parsed, (string) ($default instanceof Closure ? $default($parameters) : $default)), $parsed['wildcard']);
 
                 continue;
             }
@@ -171,30 +177,29 @@ final class UrlGenerator
     }
 
     /**
-     * Parse a parameter segment into its components.
+     * The value as it goes into the path: sealed for the route's purpose when the parameter is sealed.
      *
-     * @param string $segment Parameter segment (e.g. {id:int}, {page:int?}, {path:*})
+     * @param array{name: string, type: string, regex: string, optional: bool, wildcard: bool, sealed: bool} $parsed
      *
-     * @return array{name: string, optional: bool, wildcard: bool} Parsed parameter metadata
+     * @throws RoutingException When the value is not of the declared type, the route names no purpose, or no cipher is bound
      */
-    private function parseParam(string $segment): array
+    private function sealed(Route $route, string $name, array $parsed, string $value): string
     {
-        $inner = substr($segment, 1, -1);
-
-        $optional = str_ends_with($inner, '?');
-        if ($optional) {
-            $inner = substr($inner, 0, -1);
+        if (!$parsed['sealed']) {
+            return $value;
         }
 
-        $parts = explode(':', $inner, 2);
-        $name = $parts[0];
-        $type = $parts[1] ?? '';
+        if (preg_match('/^' . $parsed['regex'] . '$/D', $value) !== 1) {
+            throw new RoutingException("Parameter '{$parsed['name']}' of route '{$name}' is sealed as {$parsed['type']}: the value given is not one.");
+        }
 
-        return [
-            'name' => $name,
-            'optional' => $optional,
-            'wildcard' => $type === '*',
-        ];
+        $purpose = $route->sealPurpose($parsed['name']) ?? throw new RoutingException("Route '{$name}' seals '{$parsed['name']}' but names no purpose: add ->seals('app.thing').");
+
+        if ($this->cipher === null) {
+            throw new RoutingException("Parameter '{$parsed['name']}' of route '{$name}' is sealed and nothing can seal it: bind " . CipherInterface::class . '.');
+        }
+
+        return $this->cipher->encrypt($value, $purpose);
     }
 
     /**
