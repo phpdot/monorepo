@@ -208,7 +208,7 @@ rolled back with it. Wrap the operation in a transaction for that to hold.
 
 One of them no application service can wrap: `RememberMeMiddleware` meets a copied cookie in
 the pipeline. It asks the container for `PHPdot\Contracts\Database\TransactionInterface`
-(`phpdot/database` binds its manager) and spends the cookie, signs the device out and raises the
+(bind it to the same `DatabaseConnection` the iam stores hold; `phpdot/database`'s connection implements it) and spends the cookie, signs the device out and raises the
 alarm as one unit: an alarm that cannot be recorded leaves the device signed in and the cookie
 unspent, and the next request raises it again. With nothing bound the three run in sequence.
 
