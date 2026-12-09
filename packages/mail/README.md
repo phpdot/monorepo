@@ -90,6 +90,8 @@ It needs what `send()` does not: `phpdot/event` with a publication store
 - An attachment given by path is stored as its path — the file must still be there when the
   worker runs. An attachment given as data is stored whole.
 - A message with no recipient is refused when queued.
+- The event's envelope comes from the bound `EnvelopeFactoryInterface` (phpdot/contracts), so it
+  names who queued the message and the trace it was queued in. With none bound it names nobody.
 
 ### Composing without sending
 

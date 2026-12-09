@@ -183,6 +183,11 @@ $context->authenticated();   // false for the guest, true for everyone else
 the same: `has()`, `hasAny()`, `hasAll()` and `identity()` throw `NoIdentityException` instead of
 answering no.
 
+Where only text travels, an identity is written as `Identities\Actor::key()` writes it —
+`user:42`, `client:key-7`, `cli:cli`, `guest` — and read back with `Actor::identity()`.
+`Identities\CurrentEnvelopes` is bound to `PHPdot\Contracts\Event\EnvelopeFactoryInterface`: it
+seals a background event's envelope with that key, the time and the current trace.
+
 A session never becomes a `ClientIdentity`: the identity a session is rebuilt from is a person
 or the guest.
 

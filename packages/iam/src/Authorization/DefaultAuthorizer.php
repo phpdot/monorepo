@@ -32,6 +32,7 @@ use PHPdot\Iam\Authorization\Contract\AuthorizerInterface;
 use PHPdot\Iam\Authorization\Contract\PermissionProviderInterface;
 use PHPdot\Iam\Authorization\Contract\PolicyInterface;
 use PHPdot\Iam\Exception\InvalidPolicyException;
+use PHPdot\Iam\Identities\Actor;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Identities\IdentityContext;
 use Psr\Container\ContainerInterface;
@@ -127,7 +128,7 @@ final class DefaultAuthorizer implements AuthorizerInterface
     {
         $identity = $this->context->identity();
 
-        $actorKey = $identity->type() . ':' . (string) ($identity->id() ?? '');
+        $actorKey = Actor::key($identity);
 
         if ($actorKey !== $this->cachedFor) {
             $this->permissions = $this->provider->permissionsFor($identity);
