@@ -188,7 +188,7 @@ final readonly class DefaultRoleManager implements RoleManagerInterface
 
     /**
      * The role must exist and be attachable to an identity — root is implied
-     * by the catalog, guest by the absence of authentication, system by running as a named process.
+     * by the catalog, guest by the absence of authentication.
      *
      * @param int $id Role id
      *

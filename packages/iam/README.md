@@ -171,8 +171,7 @@ Nothing runs as nobody.
 | `UserIdentity` | `user:<id>` | A signed-in person |
 | `GuestIdentity` | `guest` | A request nobody signed in to; `IdentityMiddleware` sets it |
 | `ClientIdentity` | `client:<id>` | A machine holding an API key of its own. A token acting for a person is that person's `UserIdentity` |
-| `CliIdentity` | `cli:cli` | The person at the console |
-| `SystemIdentity` | `system:<name>` | A daemon, a scheduled job, a queue worker, named after what it runs (`system:cdc:drain`) |
+| `CliIdentity` | `cli:cli` | Whatever is started from the console — a command, a worker, a daemon — whoever starts it; holds `root` |
 
 ```php
 $context->identity();        // who is running; throws NoIdentityException when nobody was set
@@ -184,8 +183,8 @@ $context->authenticated();   // false for the guest, true for everyone else
 the same: `has()`, `hasAny()`, `hasAll()` and `identity()` throw `NoIdentityException` instead of
 answering no.
 
-A session never becomes a `SystemIdentity` or a `ClientIdentity`: the identity a session is
-rebuilt from is a person or the guest.
+A session never becomes a `ClientIdentity`: the identity a session is rebuilt from is a person
+or the guest.
 
 ### Usernames
 
@@ -414,9 +413,8 @@ address roles and mirrored permissions **by id** — a name is unique data a per
 address. Permission keys stay strings exactly where a key is the currency: the check path
 (`has`, `hasAny`, `hasAll`, `can`) and `permissionsOf()`. Terms every adapter must hold:
 
-- **Reserved system roles** — `root`, `guest` and `system` always exist, are undeletable and are
-  never assigned by hand. `root` implies every permission and is what the person at the console holds; `system`
-  holds every permission too, and stays its own role so a process is told from a person;
+- **Reserved system roles** — `root` and `guest` always exist, are undeletable and are never
+  assigned by hand. `root` implies every permission and is what the console identity holds;
   `guest` carries the grants an anonymous actor holds.
 - **Permission status** — the closed vocabulary `active` / `orphaned`. A key the scanner no longer
   declares is `orphaned`, granting it is refused, and grant resolution over it answers false:

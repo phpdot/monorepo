@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Tests\Unit\Identities;
 
 use PHPdot\Iam\Authentication\DefaultIdentityReconstructor;
-use PHPdot\Iam\Exception\InvalidSystemNameException;
 use PHPdot\Iam\Exception\NoIdentityException;
 use PHPdot\Iam\Identities\IdentityContext;
 use PHPdot\Iam\Identities\Request\CliRequestDetails;
@@ -13,9 +12,7 @@ use PHPdot\Iam\Identities\Request\WebRequestDetails;
 use PHPdot\Iam\Identities\Types\ClientIdentity;
 use PHPdot\Iam\Identities\Types\CliIdentity;
 use PHPdot\Iam\Identities\Types\GuestIdentity;
-use PHPdot\Iam\Identities\Types\SystemIdentity;
 use PHPdot\Iam\Identities\Types\UserIdentity;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -86,39 +83,6 @@ final class IdentityTest extends TestCase
     }
 
     #[Test]
-    public function aSystemIdentityIsNamedAfterTheProcessItRuns(): void
-    {
-        $identity = new SystemIdentity('cdc:drain');
-
-        self::assertSame('cdc:drain', $identity->id());
-        self::assertSame('system', $identity->type());
-    }
-
-    /**
-     * @return array<string, array{string}>
-     */
-    public static function namesNoProcessMayCarry(): array
-    {
-        return [
-            'empty' => [''],
-            'a space' => ['cdc drain'],
-            'upper case' => ['Drain'],
-            'starts with a colon' => [':drain'],
-            'ends with a colon' => ['drain:'],
-            'a slash' => ['cdc/drain'],
-        ];
-    }
-
-    #[Test]
-    #[DataProvider('namesNoProcessMayCarry')]
-    public function aSystemIdentityWithoutAProperNameIsRefused(string $name): void
-    {
-        $this->expectException(InvalidSystemNameException::class);
-
-        new SystemIdentity($name);
-    }
-
-    #[Test]
     public function aClientIdentityIsTheHolderOfAnApiKey(): void
     {
         $identity = new ClientIdentity('key-7');
@@ -142,9 +106,9 @@ final class IdentityTest extends TestCase
     public function theIdentityThatWasSetIsTheOneAnswered(): void
     {
         $context = new IdentityContext();
-        $context->setCurrent($system = new SystemIdentity('scheduler'));
+        $context->setCurrent($console = new CliIdentity());
 
-        self::assertSame($system, $context->identity());
+        self::assertSame($console, $context->identity());
     }
 
     #[Test]
@@ -155,7 +119,7 @@ final class IdentityTest extends TestCase
         $context->setCurrent(new GuestIdentity());
         self::assertFalse($context->authenticated());
 
-        foreach ([new UserIdentity('abc'), new ClientIdentity('key-7'), new SystemIdentity('scheduler'), new CliIdentity()] as $identity) {
+        foreach ([new UserIdentity('abc'), new ClientIdentity('key-7'), new CliIdentity()] as $identity) {
             $context->setCurrent($identity);
             self::assertTrue($context->authenticated(), $identity->type());
         }
@@ -170,11 +134,10 @@ final class IdentityTest extends TestCase
     }
 
     #[Test]
-    public function aStoredSessionNeverBecomesAProcessOrAnApiClient(): void
+    public function aStoredSessionNeverBecomesAnApiClient(): void
     {
         $reconstructor = new DefaultIdentityReconstructor();
 
-        self::assertNull($reconstructor->reconstruct('cdc:drain', 'system'));
         self::assertNull($reconstructor->reconstruct('key-7', 'client'));
     }
 }
