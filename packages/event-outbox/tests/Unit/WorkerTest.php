@@ -12,11 +12,15 @@ declare(strict_types=1);
 
 namespace PHPdot\EventOutbox\Tests\Unit;
 
+use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\PermanentFailure;
 use PHPdot\Contracts\Event\Publication;
 use PHPdot\Contracts\Event\PublicationStatus;
+use PHPdot\Contracts\Logs\TraceKernelInterface;
+use PHPdot\Contracts\Logs\WriterInterface;
+use PHPdot\Contracts\Security\ActorRunnerInterface;
 use PHPdot\Event\ListenerProvider;
 use PHPdot\EventOutbox\Config\EventOutboxConfig;
 use PHPdot\EventOutbox\EventSerializer;
@@ -28,6 +32,9 @@ use PHPdot\EventOutbox\Tests\Support\NotAnEvent;
 use PHPdot\EventOutbox\Tests\Support\Services;
 use PHPdot\EventOutbox\Worker;
 use PHPdot\EventOutbox\WorkOutcome;
+use PHPdot\Logs\CoreTracer;
+use PHPdot\Logs\ScopeManager;
+use PHPdot\Logs\TraceKernel;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -233,6 +240,178 @@ final class WorkerTest extends TestCase
 
         self::assertSame(WorkOutcome::Retrying, $worker->handle($id));
         self::assertSame(0, $this->listener->calls);
+    }
+
+    #[Test]
+    public function theListenerRunsAsWhoeverCausedTheEventAndUnderItsTrace(): void
+    {
+        $order = [];
+        $id = $this->queued(new AccountChanged(new Envelope('event-1', '2026-11-12 00:00:00+00', null, 'user:42', '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'), 'user-1'));
+        $listener = static function () use (&$order): void {
+            $order[] = 'listener';
+        };
+        $before = static function () use (&$order): void {
+            $order[] = 'before';
+        };
+
+        $worker = new Worker($this->store, $this->serializer, $this->listeners, new Services([
+            CountingListener::class => $listener,
+            ActorRunnerInterface::class => $this->actors($order),
+            TraceKernelInterface::class => $this->traces($order),
+        ]), $before);
+
+        self::assertSame(WorkOutcome::Completed, $worker->handle($id));
+        self::assertSame([
+            'trace opens: ' . CountingListener::class . ' continuing 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
+            'runs as user:42',
+            'before',
+            'listener',
+            'stops running as user:42',
+            'trace closes',
+        ], $order);
+    }
+
+    #[Test]
+    public function anEventNobodyCausedRunsAsWhateverTheWorkerItselfRunsAs(): void
+    {
+        $order = [];
+        $id = $this->queued(new AccountChanged(new Envelope('event-1', '2026-11-12 00:00:00+00', null, null, ''), 'user-1'));
+
+        $worker = new Worker($this->store, $this->serializer, $this->listeners, new Services([
+            CountingListener::class => $this->listener,
+            ActorRunnerInterface::class => $this->actors($order),
+            TraceKernelInterface::class => $this->traces($order),
+        ]));
+
+        self::assertSame(WorkOutcome::Completed, $worker->handle($id));
+        self::assertSame(['trace opens: ' . CountingListener::class . ' continuing nothing', 'trace closes'], $order);
+        self::assertSame(1, $this->listener->calls);
+    }
+
+    #[Test]
+    public function anActorThatNamesNobodyCountsAsAFailedAttemptAndTheListenerDoesNotRun(): void
+    {
+        $id = $this->queued(new AccountChanged(new Envelope('event-1', '2026-11-12 00:00:00+00', null, 'alien:9', ''), 'user-1'));
+        $refusing = new class implements ActorRunnerInterface {
+            public function runAs(string $actor, callable $work): mixed
+            {
+                throw new RuntimeException("nobody is named {$actor}");
+            }
+        };
+
+        $worker = new Worker($this->store, $this->serializer, $this->listeners, new Services([CountingListener::class => $this->listener, ActorRunnerInterface::class => $refusing]));
+
+        self::assertSame(WorkOutcome::Retrying, $worker->handle($id));
+        self::assertSame(0, $this->listener->calls);
+        self::assertStringContainsString('nobody is named alien:9', (string) $this->store->find($id)?->lastError);
+    }
+
+    #[Test]
+    public function aFailingListenerIsRecordedInsideItsTraceAndTheActorIsLeftBehind(): void
+    {
+        $order = [];
+        $id = $this->queued(new AccountChanged(new Envelope('event-1', '2026-11-12 00:00:00+00', null, 'user:42', ''), 'user-1'));
+        $listener = static function (): never {
+            throw new RuntimeException('the mail server is down');
+        };
+
+        $worker = new Worker($this->store, $this->serializer, $this->listeners, new Services([
+            CountingListener::class => $listener,
+            ActorRunnerInterface::class => $this->actors($order),
+            TraceKernelInterface::class => $this->traces($order),
+        ]));
+
+        self::assertSame(WorkOutcome::Retrying, $worker->handle($id));
+        self::assertSame(['trace opens: ' . CountingListener::class . ' continuing nothing', 'runs as user:42', 'stops running as user:42', 'trace closes'], $order);
+        self::assertSame(PublicationStatus::Pending, $this->store->find($id)?->status);
+    }
+
+    #[Test]
+    public function aFailureIsLoggedInsideTheEventsTraceAndTheListenersSpanEndsInError(): void
+    {
+        $writer = new class implements WriterInterface {
+            /** @var list<array<string, mixed>> */
+            public array $records = [];
+
+            public function write(array $record): void
+            {
+                $this->records[] = $record;
+            }
+        };
+        $scope = new ScopeManager(new ArrayContextProvider());
+        $id = $this->queued(new AccountChanged(new Envelope('event-1', '2026-11-12 00:00:00+00', null, null, '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'), 'user-1'));
+        $listener = static function (): never {
+            throw new RuntimeException('the mail server is down');
+        };
+
+        $worker = new Worker(
+            $this->store,
+            $this->serializer,
+            $this->listeners,
+            new Services([CountingListener::class => $listener, TraceKernelInterface::class => new TraceKernel($scope, $writer)]),
+            null,
+            new CoreTracer($scope, $writer),
+        );
+
+        self::assertSame(WorkOutcome::Retrying, $worker->handle($id));
+
+        $spans = array_values(array_filter($writer->records, static fn(array $record): bool => $record['type'] === 'span'));
+        $logs = array_values(array_filter($writer->records, static fn(array $record): bool => $record['type'] === 'log'));
+
+        self::assertCount(1, $spans);
+        self::assertSame(CountingListener::class, $spans[0]['name']);
+        self::assertSame('0af7651916cd43dd8448eb211c80319c', $spans[0]['trace_id']);
+        self::assertSame('error', $spans[0]['status']);
+        self::assertCount(1, $logs);
+        self::assertSame('0af7651916cd43dd8448eb211c80319c', $logs[0]['trace_id']);
+    }
+
+    /**
+     * @param list<string> $order
+     */
+    private function actors(array &$order): ActorRunnerInterface
+    {
+        return new class ($order) implements ActorRunnerInterface {
+            /**
+             * @param list<string> $order
+             */
+            public function __construct(private array &$order) {}
+
+            public function runAs(string $actor, callable $work): mixed
+            {
+                $this->order[] = "runs as {$actor}";
+
+                try {
+                    return $work();
+                } finally {
+                    $this->order[] = "stops running as {$actor}";
+                }
+            }
+        };
+    }
+
+    /**
+     * @param list<string> $order
+     */
+    private function traces(array &$order): TraceKernelInterface
+    {
+        return new class ($order) implements TraceKernelInterface {
+            /**
+             * @param list<string> $order
+             */
+            public function __construct(private array &$order) {}
+
+            public function handle(string $name, callable $work, string|null $traceparent = null, string|null $tracestate = null): mixed
+            {
+                $this->order[] = "trace opens: {$name} continuing " . ($traceparent ?? 'nothing');
+
+                try {
+                    return $work();
+                } finally {
+                    $this->order[] = 'trace closes';
+                }
+            }
+        };
     }
 
     /**

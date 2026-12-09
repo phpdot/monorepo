@@ -14,8 +14,11 @@ namespace PHPdot\Iam\Tests\Unit\Identities;
 use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Event\EnvelopeFactoryInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Contracts\Security\ActorRunnerInterface;
 use PHPdot\Iam\Exception\NoIdentityException;
+use PHPdot\Iam\Exception\UnknownActorException;
 use PHPdot\Iam\Identities\Actor;
+use PHPdot\Iam\Identities\ActorRunner;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Identities\CurrentEnvelopes;
 use PHPdot\Iam\Identities\IdentityContext;
@@ -31,6 +34,7 @@ use PHPdot\Logs\ScopeManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class EnvelopesTest extends TestCase
 {
@@ -100,6 +104,56 @@ final class EnvelopesTest extends TestCase
         foreach (['', 'user', 'user:', 'client:', 'alien:9', 'guest:7', ':42'] as $garbage) {
             self::assertNull(Actor::identity($garbage), $garbage);
         }
+    }
+
+    #[Test]
+    public function workRunsAsTheActorNamedAndAfterwardsAsWhoeverRanBefore(): void
+    {
+        $context = new IdentityContext();
+        $context->setCurrent($console = new CliIdentity());
+        $runner = new ActorRunner($context);
+
+        self::assertInstanceOf(ActorRunnerInterface::class, $runner);
+
+        $during = $runner->runAs('user:42', static fn(): string => Actor::key($context->identity()));
+
+        self::assertSame('user:42', $during);
+        self::assertSame($console, $context->identity());
+    }
+
+    #[Test]
+    public function whoeverRanBeforeIsBackEvenWhenTheWorkThrows(): void
+    {
+        $context = new IdentityContext();
+        $context->setCurrent($console = new CliIdentity());
+
+        try {
+            new ActorRunner($context)->runAs('client:key-7', static fn(): never => throw new RuntimeException('it broke'));
+            self::fail('the failure was swallowed');
+        } catch (RuntimeException $failure) {
+            self::assertSame('it broke', $failure->getMessage());
+        }
+
+        self::assertSame($console, $context->identity());
+    }
+
+    #[Test]
+    public function workIsNotRunForAnActorThatNamesNobody(): void
+    {
+        $context = new IdentityContext();
+        $context->setCurrent(new CliIdentity());
+        $ran = false;
+
+        try {
+            new ActorRunner($context)->runAs('alien:9', static function () use (&$ran): void {
+                $ran = true;
+            });
+            self::fail('the work ran as nobody');
+        } catch (UnknownActorException $unknown) {
+            self::assertStringContainsString('Actor [alien:9] names nobody', $unknown->getMessage());
+        }
+
+        self::assertFalse($ran);
     }
 
     private function envelopes(IdentityInterface|null $identity, ArrayContainer|null $container): CurrentEnvelopes
