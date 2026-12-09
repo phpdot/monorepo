@@ -354,7 +354,7 @@ $engine->attempt(new PasskeyCredentials($browserAnswer));                // Stag
   `Requirement::anyOf(SecondStep::PASSKEY, SecondStep::APP, SecondStep::BACKUP)`. A passkey turns the second step
   on like an app does, and the first one brings the backup codes.
 - **The last way in:** bind `SecondStep\Contract\OtherWaysInInterface` to say whether an identity can still sign
-  in without a passkey; while it says no, its last passkey is not removed (`PasskeyRemoval::LastWayIn`). Unbound,
+  in without a passkey; while it says no, its last passkey is not removed (`PasskeyRemoval::LAST_WAY_IN`). Unbound,
   nothing is asked.
 - While a sign-in waits in a browser, a passkey answer is taken as its second step. To sign in with a passkey
   alone instead, clear the pending store first.

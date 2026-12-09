@@ -94,7 +94,7 @@ final class ProcessControllerTest extends TestCase
         );
         self::assertFalse($controller->signal(SIGUSR1), 'signal() must refuse a recycled pid');
 
-        self::assertSame(StopResult::NotRunning, $controller->stop(), 'stop() must refuse a recycled pid');
+        self::assertSame(StopResult::NOT_RUNNING, $controller->stop(), 'stop() must refuse a recycled pid');
         self::assertTrue(posix_kill($this->childPid, 0), 'the innocent process must still be alive after stop()');
         self::assertFileDoesNotExist($this->pidFile, 'the stale pid file must be cleaned up');
     }
@@ -105,7 +105,7 @@ final class ProcessControllerTest extends TestCase
         $this->spawnSleeper();
         file_put_contents($this->pidFile, (string) $this->childPid);
 
-        self::assertSame(StopResult::Graceful, $this->controller()->stop());
+        self::assertSame(StopResult::GRACEFUL, $this->controller()->stop());
         self::assertFalse(posix_kill($this->childPid, 0), 'the child must be gone');
         self::assertFileDoesNotExist($this->pidFile);
     }
@@ -119,7 +119,7 @@ final class ProcessControllerTest extends TestCase
         );
         file_put_contents($this->pidFile, (string) $this->childPid);
 
-        self::assertSame(StopResult::Forced, $this->controller(stopTimeout: 1)->stop());
+        self::assertSame(StopResult::FORCED, $this->controller(stopTimeout: 1)->stop());
         self::assertFalse(posix_kill($this->childPid, 0), 'the stubborn child must be SIGKILLed');
     }
 

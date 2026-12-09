@@ -53,7 +53,7 @@ final readonly class SeedPermissionRepository implements PermissionRepositoryInt
                 name: $permission->name,
                 description: $permission->description,
                 is_root: $permission->root,
-                status: PermissionStatus::Active,
+                status: PermissionStatus::ACTIVE,
                 declared_by: $permission->declaredBy,
             );
 

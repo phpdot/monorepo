@@ -776,7 +776,7 @@ final class Reader implements ReaderInterface
 
         $result = [];
         for ($i = 1; $i <= $maxColumn; $i++) {
-            $result[] = $cells[$i] ?? new Cell(null, CellType::String);
+            $result[] = $cells[$i] ?? new Cell(null, CellType::STRING);
         }
 
         return $result;
@@ -843,52 +843,52 @@ final class Reader implements ReaderInterface
     {
         switch ($type) {
             case 'inlineStr':
-                return new Cell($inline, CellType::String, $style);
+                return new Cell($inline, CellType::STRING, $style);
 
             case 's':
                 $index = $hasValue ? (int) $value : -1;
 
-                return new Cell($this->sharedStrings[$index] ?? '', CellType::String, $style);
+                return new Cell($this->sharedStrings[$index] ?? '', CellType::STRING, $style);
 
             case 'b':
-                return new Cell($hasValue && $value === '1', CellType::Bool, $style);
+                return new Cell($hasValue && $value === '1', CellType::BOOL, $style);
 
             case 'e':
-                return new Cell($hasValue ? $value : '#ERROR!', CellType::Error, $style);
+                return new Cell($hasValue ? $value : '#ERROR!', CellType::ERROR, $style);
 
             case 'str':
-                return new Cell($hasValue ? $value : '', CellType::String, $style);
+                return new Cell($hasValue ? $value : '', CellType::STRING, $style);
 
             case 'd':
                 if (!$hasValue || trim($value) === '') {
-                    return new Cell(null, CellType::String, $style);
+                    return new Cell(null, CellType::STRING, $style);
                 }
                 try {
                     $date = new \DateTimeImmutable(trim($value), new \DateTimeZone('UTC'));
                 } catch (\DateMalformedStringException) {
-                    return new Cell($value, CellType::String, $style);
+                    return new Cell($value, CellType::STRING, $style);
                 }
 
-                return new Cell(ExcelDate::toSerial($date), CellType::Date, $style);
+                return new Cell(ExcelDate::toSerial($date), CellType::DATE, $style);
 
             default:
                 if ($formula !== null && !$hasValue) {
-                    return new Cell($formula, CellType::Formula, $style);
+                    return new Cell($formula, CellType::FORMULA, $style);
                 }
                 if (!$hasValue) {
-                    return new Cell(null, CellType::String, $style);
+                    return new Cell(null, CellType::STRING, $style);
                 }
 
                 $number = $this->parseNumber($value);
                 if ($style !== null && $this->isDateStyle($style)) {
                     return new Cell(
                         $this->date1904 ? $number + ExcelDate::SERIAL_1904_OFFSET : $number,
-                        CellType::Date,
+                        CellType::DATE,
                         $style,
                     );
                 }
 
-                return new Cell($number, CellType::Number, $style);
+                return new Cell($number, CellType::NUMBER, $style);
         }
     }
 

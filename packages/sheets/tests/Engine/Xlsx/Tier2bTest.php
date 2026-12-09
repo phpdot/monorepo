@@ -59,7 +59,7 @@ final class Tier2bTest extends TestCase
         $path = $this->newPath();
         $writer = Spreadsheet::writer($path);
         $writer->startSheet('Report', new SheetOptions(pageSetup: new PageSetup(
-            orientation: Orientation::Landscape,
+            orientation: Orientation::LANDSCAPE,
             fitToWidth: 1,
             header: 'Quarterly Report',
             printArea: 'A1:C10',

@@ -49,9 +49,9 @@ final class StopCommand extends Command
         }
 
         match ($result) {
-            StopResult::Graceful => $this->success($output, 'Server stopped (drained gracefully).'),
-            StopResult::Forced => $this->warning($output, 'Server force-killed after the stop timeout.'),
-            StopResult::NotRunning => $this->comment($output, 'Server is not running.'),
+            StopResult::GRACEFUL => $this->success($output, 'Server stopped (drained gracefully).'),
+            StopResult::FORCED => $this->warning($output, 'Server force-killed after the stop timeout.'),
+            StopResult::NOT_RUNNING => $this->comment($output, 'Server is not running.'),
         };
 
         return self::SUCCESS;

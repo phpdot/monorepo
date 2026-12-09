@@ -100,7 +100,7 @@ final class ServerConnectionTest extends TestCase
         $handler = new SmtpHandler();
         $conn = new ServerConnection($handler);
 
-        self::assertSame(SessionState::Connected, $conn->state());
+        self::assertSame(SessionState::CONNECTED, $conn->state());
     }
 
     #[Test]

@@ -68,7 +68,7 @@ final class WorkDaemonTest extends TestCase
             $runs = $watcher->runs('long-task', 5);
 
             self::assertCount(1, $runs);
-            self::assertSame(RunState::Failed, $runs[0]->state);
+            self::assertSame(RunState::FAILED, $runs[0]->state);
             self::assertSame('Stopped for host shutdown.', $runs[0]->error);
             self::assertNotSame(0, $runs[0]->exitCode);
             self::assertLessThan(30000, $runs[0]->durationMs ?? 0);

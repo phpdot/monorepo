@@ -31,6 +31,6 @@ final class DataBarNode implements FeatureNode
 
     public function capability(): Capability
     {
-        return Capability::ConditionalFormatting;
+        return Capability::CONDITIONAL_FORMATTING;
     }
 }

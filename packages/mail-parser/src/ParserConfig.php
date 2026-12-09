@@ -37,7 +37,7 @@ final readonly class ParserConfig
         /** Strict mode throws on RFC violations; lenient mode does best-effort parsing. */
         public bool $strict = false,
         /** Where attachment content lives: decoded in memory, decoded from the message when read, or not kept. */
-        public ContentStorage $storage = ContentStorage::Memory,
+        public ContentStorage $storage = ContentStorage::MEMORY,
         /** Whether to apply format=flowed processing to text/plain bodies. */
         public bool $decodeFlowed = true,
     ) {}

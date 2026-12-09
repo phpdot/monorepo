@@ -16,16 +16,16 @@ final class StateMachineTest extends TestCase
     public function startsInConnectedState(): void
     {
         $sm = new StateMachine();
-        self::assertSame(SessionState::Connected, $sm->state());
+        self::assertSame(SessionState::CONNECTED, $sm->state());
     }
 
     #[Test]
     public function ehloTransitionsToGreeted(): void
     {
         $sm = new StateMachine();
-        self::assertTrue($sm->isAllowed(SmtpCommand::Ehlo));
+        self::assertTrue($sm->isAllowed(SmtpCommand::EHLO));
         $sm->greeted();
-        self::assertSame(SessionState::Greeted, $sm->state());
+        self::assertSame(SessionState::GREETED, $sm->state());
     }
 
     #[Test]
@@ -33,14 +33,14 @@ final class StateMachineTest extends TestCase
     {
         $sm = new StateMachine();
         $sm->greeted();
-        self::assertTrue($sm->isAllowed(SmtpCommand::StartTls));
+        self::assertTrue($sm->isAllowed(SmtpCommand::START_TLS));
     }
 
     #[Test]
     public function starttlsNotAllowedBeforeEhlo(): void
     {
         $sm = new StateMachine();
-        self::assertFalse($sm->isAllowed(SmtpCommand::StartTls));
+        self::assertFalse($sm->isAllowed(SmtpCommand::START_TLS));
     }
 
     #[Test]
@@ -48,10 +48,10 @@ final class StateMachineTest extends TestCase
     {
         $sm = new StateMachine(tlsRequired: true);
         $sm->greeted();
-        self::assertFalse($sm->isAllowed(SmtpCommand::Auth));
+        self::assertFalse($sm->isAllowed(SmtpCommand::AUTH));
 
         $sm->secured();
-        self::assertTrue($sm->isAllowed(SmtpCommand::Auth));
+        self::assertTrue($sm->isAllowed(SmtpCommand::AUTH));
     }
 
     #[Test]
@@ -59,7 +59,7 @@ final class StateMachineTest extends TestCase
     {
         $sm = new StateMachine(tlsRequired: false);
         $sm->greeted();
-        self::assertTrue($sm->isAllowed(SmtpCommand::Auth));
+        self::assertTrue($sm->isAllowed(SmtpCommand::AUTH));
     }
 
     #[Test]
@@ -67,10 +67,10 @@ final class StateMachineTest extends TestCase
     {
         $sm = new StateMachine(tlsRequired: false, authRequired: true);
         $sm->greeted();
-        self::assertFalse($sm->isAllowed(SmtpCommand::MailFrom));
+        self::assertFalse($sm->isAllowed(SmtpCommand::MAIL_FROM));
 
         $sm->authenticated();
-        self::assertTrue($sm->isAllowed(SmtpCommand::MailFrom));
+        self::assertTrue($sm->isAllowed(SmtpCommand::MAIL_FROM));
     }
 
     #[Test]
@@ -78,7 +78,7 @@ final class StateMachineTest extends TestCase
     {
         $sm = new StateMachine(tlsRequired: false, authRequired: false);
         $sm->greeted();
-        self::assertTrue($sm->isAllowed(SmtpCommand::MailFrom));
+        self::assertTrue($sm->isAllowed(SmtpCommand::MAIL_FROM));
     }
 
     #[Test]
@@ -86,10 +86,10 @@ final class StateMachineTest extends TestCase
     {
         $sm = new StateMachine(tlsRequired: false, authRequired: false);
         $sm->greeted();
-        self::assertFalse($sm->isAllowed(SmtpCommand::RcptTo));
+        self::assertFalse($sm->isAllowed(SmtpCommand::RCPT_TO));
 
         $sm->transaction();
-        self::assertTrue($sm->isAllowed(SmtpCommand::RcptTo));
+        self::assertTrue($sm->isAllowed(SmtpCommand::RCPT_TO));
     }
 
     #[Test]
@@ -97,31 +97,31 @@ final class StateMachineTest extends TestCase
     {
         $sm = new StateMachine(tlsRequired: false, authRequired: false);
         $sm->greeted();
-        self::assertFalse($sm->isAllowed(SmtpCommand::Data));
+        self::assertFalse($sm->isAllowed(SmtpCommand::DATA));
 
         $sm->transaction();
-        self::assertTrue($sm->isAllowed(SmtpCommand::Data));
+        self::assertTrue($sm->isAllowed(SmtpCommand::DATA));
     }
 
     #[Test]
     public function rsetAlwaysAllowed(): void
     {
         $sm = new StateMachine();
-        self::assertTrue($sm->isAllowed(SmtpCommand::Rset));
+        self::assertTrue($sm->isAllowed(SmtpCommand::RSET));
     }
 
     #[Test]
     public function noopAlwaysAllowed(): void
     {
         $sm = new StateMachine();
-        self::assertTrue($sm->isAllowed(SmtpCommand::Noop));
+        self::assertTrue($sm->isAllowed(SmtpCommand::NOOP));
     }
 
     #[Test]
     public function quitAlwaysAllowed(): void
     {
         $sm = new StateMachine();
-        self::assertTrue($sm->isAllowed(SmtpCommand::Quit));
+        self::assertTrue($sm->isAllowed(SmtpCommand::QUIT));
     }
 
     #[Test]
@@ -132,7 +132,7 @@ final class StateMachineTest extends TestCase
         $sm->authenticated();
         $sm->transaction();
         $sm->reset();
-        self::assertSame(SessionState::Authenticated, $sm->state());
+        self::assertSame(SessionState::AUTHENTICATED, $sm->state());
     }
 
     #[Test]
@@ -143,10 +143,10 @@ final class StateMachineTest extends TestCase
         $sm->authenticated();
         $sm->transaction();
         $sm->data();
-        self::assertSame(SessionState::Data, $sm->state());
+        self::assertSame(SessionState::DATA, $sm->state());
 
         $sm->dataComplete();
-        self::assertSame(SessionState::Authenticated, $sm->state());
+        self::assertSame(SessionState::AUTHENTICATED, $sm->state());
     }
 
     #[Test]
@@ -154,7 +154,7 @@ final class StateMachineTest extends TestCase
     {
         $sm = new StateMachine();
         $sm->closing();
-        self::assertSame(SessionState::Closing, $sm->state());
+        self::assertSame(SessionState::CLOSING, $sm->state());
     }
 
     #[Test]
@@ -164,35 +164,35 @@ final class StateMachineTest extends TestCase
 
         // Connected → EHLO → Greeted
         $sm->greeted();
-        self::assertSame(SessionState::Greeted, $sm->state());
+        self::assertSame(SessionState::GREETED, $sm->state());
 
         // STARTTLS → Secured
         $sm->secured();
-        self::assertSame(SessionState::Secured, $sm->state());
+        self::assertSame(SessionState::SECURED, $sm->state());
 
         // Re-EHLO after TLS
         $sm->regreeted();
-        self::assertSame(SessionState::Secured, $sm->state());
+        self::assertSame(SessionState::SECURED, $sm->state());
 
         // AUTH → Authenticated
         $sm->authenticated();
-        self::assertSame(SessionState::Authenticated, $sm->state());
+        self::assertSame(SessionState::AUTHENTICATED, $sm->state());
 
         // MAIL FROM → Transaction
         $sm->transaction();
-        self::assertSame(SessionState::Transaction, $sm->state());
+        self::assertSame(SessionState::TRANSACTION, $sm->state());
 
         // DATA → Data
         $sm->data();
-        self::assertSame(SessionState::Data, $sm->state());
+        self::assertSame(SessionState::DATA, $sm->state());
 
         // . → back to Authenticated
         $sm->dataComplete();
-        self::assertSame(SessionState::Authenticated, $sm->state());
+        self::assertSame(SessionState::AUTHENTICATED, $sm->state());
 
         // QUIT → Closing
         $sm->closing();
-        self::assertSame(SessionState::Closing, $sm->state());
+        self::assertSame(SessionState::CLOSING, $sm->state());
     }
 
     #[Test]
@@ -206,7 +206,7 @@ final class StateMachineTest extends TestCase
 
         // Client sends EHLO during transaction — TLS still active
         $sm->regreeted();
-        self::assertSame(SessionState::Secured, $sm->state());
+        self::assertSame(SessionState::SECURED, $sm->state());
     }
 
     #[Test]
@@ -220,7 +220,7 @@ final class StateMachineTest extends TestCase
         $sm->data();
 
         $sm->regreeted();
-        self::assertSame(SessionState::Secured, $sm->state());
+        self::assertSame(SessionState::SECURED, $sm->state());
     }
 
     #[Test]

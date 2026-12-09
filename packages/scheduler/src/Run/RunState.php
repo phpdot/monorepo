@@ -17,8 +17,8 @@ namespace PHPdot\Scheduler\Run;
 
 enum RunState: string
 {
-    case Running = 'running';
-    case Succeeded = 'succeeded';
-    case Failed = 'failed';
-    case Expired = 'expired';
+    case RUNNING = 'running';
+    case SUCCEEDED = 'succeeded';
+    case FAILED = 'failed';
+    case EXPIRED = 'expired';
 }

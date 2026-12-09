@@ -29,7 +29,7 @@ final class Cell
      */
     public function __construct(
         public readonly int|float|string|bool|null $value,
-        public readonly CellType $type = CellType::String,
+        public readonly CellType $type = CellType::STRING,
         public readonly null|int $styleId = null,
     ) {}
 
@@ -51,7 +51,7 @@ final class Cell
      */
     public function isString(): bool
     {
-        return $this->type === CellType::String;
+        return $this->type === CellType::STRING;
     }
 
     /**
@@ -61,7 +61,7 @@ final class Cell
      */
     public function isNumber(): bool
     {
-        return $this->type === CellType::Number;
+        return $this->type === CellType::NUMBER;
     }
 
     /**
@@ -71,7 +71,7 @@ final class Cell
      */
     public function isDate(): bool
     {
-        return $this->type === CellType::Date;
+        return $this->type === CellType::DATE;
     }
 
     /**
@@ -81,7 +81,7 @@ final class Cell
      */
     public function isBool(): bool
     {
-        return $this->type === CellType::Bool;
+        return $this->type === CellType::BOOL;
     }
 
     /**
@@ -91,7 +91,7 @@ final class Cell
      */
     public function isFormula(): bool
     {
-        return $this->type === CellType::Formula;
+        return $this->type === CellType::FORMULA;
     }
 
     /**
@@ -101,7 +101,7 @@ final class Cell
      */
     public function isInline(): bool
     {
-        return $this->type === CellType::Inline;
+        return $this->type === CellType::INLINE;
     }
 
     /**
@@ -111,7 +111,7 @@ final class Cell
      */
     public function isError(): bool
     {
-        return $this->type === CellType::Error;
+        return $this->type === CellType::ERROR;
     }
 
     /**
@@ -122,7 +122,7 @@ final class Cell
      */
     public function toDateTime(): null|\DateTimeImmutable
     {
-        if ($this->type !== CellType::Date || !(is_int($this->value) || is_float($this->value))) {
+        if ($this->type !== CellType::DATE || !(is_int($this->value) || is_float($this->value))) {
             return null;
         }
 
@@ -149,7 +149,7 @@ final class Cell
      *
      * @return Cell
      */
-    public function withValue(int|float|string|bool|null $value, CellType $type = CellType::String): self
+    public function withValue(int|float|string|bool|null $value, CellType $type = CellType::STRING): self
     {
         return new self($value, $type, $this->styleId);
     }

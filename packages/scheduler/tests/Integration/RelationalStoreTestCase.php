@@ -91,7 +91,7 @@ abstract class RelationalStoreTestCase extends TestCase
             timezone: new DateTimeZone('Europe/Berlin'),
             timeoutSeconds: 450,
             idleTimeoutSeconds: 60,
-            overlap: OverlapPolicy::Allow,
+            overlap: OverlapPolicy::ALLOW,
             graceSeconds: 120,
             description: 'Nightly reports',
         );
@@ -105,7 +105,7 @@ abstract class RelationalStoreTestCase extends TestCase
         self::assertSame('Europe/Berlin', $loaded->timezone->getName());
         self::assertSame(450, $loaded->timeoutSeconds);
         self::assertSame(60, $loaded->idleTimeoutSeconds);
-        self::assertSame(OverlapPolicy::Allow, $loaded->overlap);
+        self::assertSame(OverlapPolicy::ALLOW, $loaded->overlap);
         self::assertSame(120, $loaded->graceSeconds);
         self::assertSame('Nightly reports', $loaded->description);
         self::assertTrue($loaded->enabled);
@@ -131,7 +131,7 @@ abstract class RelationalStoreTestCase extends TestCase
         self::assertNotNull($won);
         self::assertSame('box-1:100', $won->claimedBy);
         self::assertSame(1, $won->attempt);
-        self::assertSame(RunState::Running, $won->state);
+        self::assertSame(RunState::RUNNING, $won->state);
         self::assertNull($lost);
     }
 
@@ -151,7 +151,7 @@ abstract class RelationalStoreTestCase extends TestCase
     #[Test]
     public function allowStartsTheNextTickBesideALiveRun(): void
     {
-        $definition = $this->storedDefinition(overlap: OverlapPolicy::Allow);
+        $definition = $this->storedDefinition(overlap: OverlapPolicy::ALLOW);
 
         $first = $this->store->claim($definition, '2026-09-05T12:34:00+00:00', 'box-1:100', 'box-1', 60, 5);
         $second = $this->store->claim($definition, '2026-09-05T12:35:00+00:00', 'box-1:100', 'box-1', 60, 5);
@@ -190,7 +190,7 @@ abstract class RelationalStoreTestCase extends TestCase
         self::assertNotNull($renewed->heartbeatAt);
 
         self::assertTrue($this->store->finish($run, new RunOutcome(
-            RunState::Succeeded,
+            RunState::SUCCEEDED,
             0,
             4321,
             'all done',
@@ -199,7 +199,7 @@ abstract class RelationalStoreTestCase extends TestCase
 
         $finished = $this->store->run($run->id);
         self::assertNotNull($finished);
-        self::assertSame(RunState::Succeeded, $finished->state);
+        self::assertSame(RunState::SUCCEEDED, $finished->state);
         self::assertSame(0, $finished->exitCode);
         self::assertSame(4321, $finished->durationMs);
         self::assertSame('all done', $finished->outputTail);
@@ -227,13 +227,13 @@ abstract class RelationalStoreTestCase extends TestCase
         self::assertSame(2, $adopted->attempt);
         self::assertSame('box-2:200', $adopted->claimedBy);
 
-        self::assertFalse($this->store->finish($zombie, new RunOutcome(RunState::Succeeded, 0, 10, null, null)));
+        self::assertFalse($this->store->finish($zombie, new RunOutcome(RunState::SUCCEEDED, 0, 10, null, null)));
         self::assertFalse($this->store->heartbeat($zombie, 60));
 
-        self::assertTrue($this->store->finish($adopted, new RunOutcome(RunState::Failed, 9, 10, null, 'adopted run failed')));
+        self::assertTrue($this->store->finish($adopted, new RunOutcome(RunState::FAILED, 9, 10, null, 'adopted run failed')));
         $finished = $this->store->run($adopted->id);
         self::assertNotNull($finished);
-        self::assertSame(RunState::Failed, $finished->state);
+        self::assertSame(RunState::FAILED, $finished->state);
     }
 
     #[Test]
@@ -299,7 +299,7 @@ abstract class RelationalStoreTestCase extends TestCase
             foreach ([$first, $second] as $definition) {
                 $run = $this->store->claim($definition, '2026-09-05T' . $minute . ':00+00:00', 'box-1:100', 'box-1', 60, 5);
                 self::assertNotNull($run);
-                $this->store->finish($run, new RunOutcome(RunState::Succeeded, 0, 5, null, null));
+                $this->store->finish($run, new RunOutcome(RunState::SUCCEEDED, 0, 5, null, null));
             }
         }
 
@@ -317,7 +317,7 @@ abstract class RelationalStoreTestCase extends TestCase
     #[Test]
     public function pruningClosesDiedFiresAndDeletesOnlyOldTerminalHistory(): void
     {
-        $definition = $this->storedDefinition(id: 'prune-demo', overlap: OverlapPolicy::Allow);
+        $definition = $this->storedDefinition(id: 'prune-demo', overlap: OverlapPolicy::ALLOW);
         $past = static fn(int $seconds): string => gmdate('Y-m-d H:i:s', time() - $seconds) . '.000000';
 
         $live = $this->store->claim($definition, '2026-09-05T12:00:00+00:00', 'box-1:100', 'box-1', 60, 5);
@@ -329,7 +329,7 @@ abstract class RelationalStoreTestCase extends TestCase
         self::assertNotNull($dying);
         self::assertNotNull($fresh);
         self::assertNotNull($ancient);
-        self::assertTrue($this->store->finish($ancient, new RunOutcome(RunState::Succeeded, 0, 5, null, null)));
+        self::assertTrue($this->store->finish($ancient, new RunOutcome(RunState::SUCCEEDED, 0, 5, null, null)));
 
         $this->connection->affectingStatement(
             'UPDATE scheduler_runs SET lease_expires_at = ? WHERE id = ?',
@@ -348,12 +348,12 @@ abstract class RelationalStoreTestCase extends TestCase
 
         $closed = $this->store->run($dying->id);
         self::assertNotNull($closed);
-        self::assertSame(RunState::Expired, $closed->state);
+        self::assertSame(RunState::EXPIRED, $closed->state);
         self::assertNotNull($closed->finishedAt);
         self::assertStringContainsString('never adopted', (string) $closed->error);
 
-        self::assertSame(RunState::Running, $this->store->run($fresh->id)?->state);
-        self::assertSame(RunState::Running, $this->store->run($live->id)?->state);
+        self::assertSame(RunState::RUNNING, $this->store->run($fresh->id)?->state);
+        self::assertSame(RunState::RUNNING, $this->store->run($live->id)?->state);
 
         self::assertSame(1, $this->store->pruneRuns(30));
 
@@ -361,8 +361,8 @@ abstract class RelationalStoreTestCase extends TestCase
 
         self::assertCount(3, $remaining);
         self::assertNull($this->store->run($ancient->id));
-        self::assertSame(RunState::Running, $this->store->run($live->id)?->state);
-        self::assertSame(RunState::Expired, $this->store->run($dying->id)?->state);
+        self::assertSame(RunState::RUNNING, $this->store->run($live->id)?->state);
+        self::assertSame(RunState::EXPIRED, $this->store->run($dying->id)?->state);
     }
 
     #[Test]
@@ -437,7 +437,7 @@ abstract class RelationalStoreTestCase extends TestCase
         $spent = $this->store->run($first->id);
 
         self::assertNotNull($spent);
-        self::assertSame(RunState::Failed, $spent->state);
+        self::assertSame(RunState::FAILED, $spent->state);
         self::assertNotNull($spent->finishedAt);
         self::assertSame('Abandoned 2 times without completing; not attempted again.', $spent->error);
 
@@ -469,7 +469,7 @@ abstract class RelationalStoreTestCase extends TestCase
         self::assertNotNull($due);
         self::assertNotSame($first->id, $due->id);
         self::assertSame('2026-09-05T14:00:00+00:00', $due->tick);
-        self::assertSame(RunState::Failed, $this->store->run($first->id)?->state);
+        self::assertSame(RunState::FAILED, $this->store->run($first->id)?->state);
     }
 
     #[Test]
@@ -486,8 +486,8 @@ abstract class RelationalStoreTestCase extends TestCase
 
         self::assertNotNull($last);
         self::assertNull($this->store->claim($definition, '2026-09-05T12:00:00+00:00', 'box-3:300', 'box-3', 60, 5));
-        self::assertSame(RunState::Running, $this->store->run($last->id)?->state);
-        self::assertTrue($this->store->finish($last, new RunOutcome(RunState::Succeeded, 0, 5, null, null)));
+        self::assertSame(RunState::RUNNING, $this->store->run($last->id)?->state);
+        self::assertTrue($this->store->finish($last, new RunOutcome(RunState::SUCCEEDED, 0, 5, null, null)));
     }
 
     #[Test]
@@ -501,18 +501,18 @@ abstract class RelationalStoreTestCase extends TestCase
     #[Test]
     public function aFailureIsFoundWhateverTheNewestRunDid(): void
     {
-        $flaky = $this->storedDefinition(id: 'flaky', overlap: OverlapPolicy::Allow);
+        $flaky = $this->storedDefinition(id: 'flaky', overlap: OverlapPolicy::ALLOW);
         $this->storedDefinition(id: 'clean');
         $failed = $this->store->claim($flaky, '2026-09-05T12:00:00+00:00', 'box:1', 'box', 60, 5);
 
         self::assertNotNull($failed);
-        self::assertTrue($this->store->finish($failed, new RunOutcome(RunState::Failed, 7, 5, null, 'Exited with code 7.')));
+        self::assertTrue($this->store->finish($failed, new RunOutcome(RunState::FAILED, 7, 5, null, 'Exited with code 7.')));
 
         $succeeded = $this->store->claim($flaky, '2026-09-05T12:01:00+00:00', 'box:1', 'box', 60, 5);
 
         self::assertNotNull($succeeded);
-        self::assertTrue($this->store->finish($succeeded, new RunOutcome(RunState::Succeeded, 0, 5, null, null)));
-        self::assertSame(RunState::Succeeded, $this->store->latestRun('flaky')?->state);
+        self::assertTrue($this->store->finish($succeeded, new RunOutcome(RunState::SUCCEEDED, 0, 5, null, null)));
+        self::assertSame(RunState::SUCCEEDED, $this->store->latestRun('flaky')?->state);
         self::assertTrue($this->store->hasRecentFailure('flaky', 3600));
         self::assertFalse($this->store->hasRecentFailure('clean', 3600));
 
@@ -570,14 +570,14 @@ abstract class RelationalStoreTestCase extends TestCase
     #[Test]
     public function pruningGoesInBatchesByWhenARunStarted(): void
     {
-        $definition = $this->storedDefinition(id: 'sweeper', overlap: OverlapPolicy::Allow);
+        $definition = $this->storedDefinition(id: 'sweeper', overlap: OverlapPolicy::ALLOW);
 
         $this->seedTerminalRuns('sweeper', 5003, '2026-10-01 00:00:00.000000');
 
         $fresh = $this->store->claim($definition, '2026-09-05T12:00:00+00:00', 'box:1', 'box', 60, 5);
 
         self::assertNotNull($fresh);
-        self::assertTrue($this->store->finish($fresh, new RunOutcome(RunState::Succeeded, 0, 5, null, null)));
+        self::assertTrue($this->store->finish($fresh, new RunOutcome(RunState::SUCCEEDED, 0, 5, null, null)));
         $this->connection->enableQueryLog();
 
         self::assertSame(5003, $this->store->pruneRuns(30));
@@ -627,7 +627,7 @@ abstract class RelationalStoreTestCase extends TestCase
 
     protected function storedDefinition(
         string $id = 'every-minute',
-        OverlapPolicy $overlap = OverlapPolicy::Forbid,
+        OverlapPolicy $overlap = OverlapPolicy::FORBID,
     ): ScheduleDefinition {
         $definition = new ScheduleDefinition(
             id: $id,

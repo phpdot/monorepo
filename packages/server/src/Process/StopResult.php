@@ -14,7 +14,7 @@ namespace PHPdot\Server\Process;
 
 enum StopResult: string
 {
-    case Graceful = 'graceful';
-    case Forced = 'forced';
-    case NotRunning = 'not-running';
+    case GRACEFUL = 'graceful';
+    case FORCED = 'forced';
+    case NOT_RUNNING = 'not-running';
 }

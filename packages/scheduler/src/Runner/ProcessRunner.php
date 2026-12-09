@@ -74,7 +74,7 @@ final class ProcessRunner implements TaskRunnerInterface
 
         $startedAt = microtime(true);
         $lastOutputAt = $startedAt;
-        $outcome = RunnerOutcome::Completed;
+        $outcome = RunnerOutcome::COMPLETED;
         $error = null;
         $this->stopping = false;
         $this->unlisted = false;
@@ -88,7 +88,7 @@ final class ProcessRunner implements TaskRunnerInterface
                 $tail = $this->extendTail($tail, $process, $lastOutputAt);
 
                 if (microtime(true) - $startedAt >= $task->timeoutSeconds) {
-                    $outcome = RunnerOutcome::TimedOut;
+                    $outcome = RunnerOutcome::TIMED_OUT;
                     $error = sprintf('Timed out after %d seconds.', $task->timeoutSeconds);
                     $this->terminateTree($process, 0);
 
@@ -96,7 +96,7 @@ final class ProcessRunner implements TaskRunnerInterface
                 }
 
                 if ($task->idleTimeoutSeconds !== null && microtime(true) - $lastOutputAt >= $task->idleTimeoutSeconds) {
-                    $outcome = RunnerOutcome::TimedOut;
+                    $outcome = RunnerOutcome::TIMED_OUT;
                     $error = sprintf('No output after %d seconds.', $task->idleTimeoutSeconds);
                     $this->terminateTree($process, 0);
 
@@ -104,7 +104,7 @@ final class ProcessRunner implements TaskRunnerInterface
                 }
 
                 if ($this->stopRequested()) {
-                    $outcome = RunnerOutcome::Interrupted;
+                    $outcome = RunnerOutcome::INTERRUPTED;
                     $error = 'Stopped for host shutdown.';
                     $this->terminateTree($process, 0);
 
@@ -112,7 +112,7 @@ final class ProcessRunner implements TaskRunnerInterface
                 }
 
                 if ($onPoll !== null && ($onPoll)() === false) {
-                    $outcome = RunnerOutcome::Interrupted;
+                    $outcome = RunnerOutcome::INTERRUPTED;
                     $error = 'Stopped by the engine: the run was adopted elsewhere.';
                     $this->terminateTree($process, 0);
 
@@ -130,7 +130,7 @@ final class ProcessRunner implements TaskRunnerInterface
                 unset($signaled);
             }
         } catch (Throwable $e) {
-            $outcome = RunnerOutcome::Failed;
+            $outcome = RunnerOutcome::FAILED;
             $error = $e->getMessage();
 
             if ($process->isRunning()) {
@@ -143,10 +143,10 @@ final class ProcessRunner implements TaskRunnerInterface
         $exitCode = $process->getExitCode();
 
         if ($this->stopRequested()) {
-            $outcome = RunnerOutcome::Interrupted;
+            $outcome = RunnerOutcome::INTERRUPTED;
             $error = 'Stopped for host shutdown.';
-        } elseif ($outcome === RunnerOutcome::Completed && $exitCode !== 0) {
-            $outcome = RunnerOutcome::Failed;
+        } elseif ($outcome === RunnerOutcome::COMPLETED && $exitCode !== 0) {
+            $outcome = RunnerOutcome::FAILED;
             $error = sprintf('Exited with code %s.', $exitCode === null ? 'unknown' : (string) $exitCode);
         }
 

@@ -13,10 +13,10 @@ namespace PHPdot\Sheets\Engine\Model;
 
 enum BorderStyle: string
 {
-    case Thin = 'thin';
-    case Medium = 'medium';
-    case Thick = 'thick';
-    case Dashed = 'dashed';
-    case Dotted = 'dotted';
-    case Double = 'double';
+    case THIN = 'thin';
+    case MEDIUM = 'medium';
+    case THICK = 'thick';
+    case DASHED = 'dashed';
+    case DOTTED = 'dotted';
+    case DOUBLE = 'double';
 }

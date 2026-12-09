@@ -123,7 +123,7 @@ final class Scheduler
         } catch (Throwable $failure) {
             $this->tracer->channel('queue')->error('schedule.store_failed', ['schedule' => $definition->id, 'outcome' => 'skipped_this_pass', 'error' => $failure->getMessage()]);
 
-            return new TickOutcome($definition->id, null, TickResult::StoreError, null, $failure->getMessage());
+            return new TickOutcome($definition->id, null, TickResult::STORE_ERROR, null, $failure->getMessage());
         }
     }
 
@@ -138,11 +138,11 @@ final class Scheduler
         try {
             $tick = $definition->pattern->dueTick($at, $definition->timezone, $definition->graceSeconds);
         } catch (SchedulerException $e) {
-            return new TickOutcome($definition->id, null, TickResult::PatternError, null, $e->getMessage());
+            return new TickOutcome($definition->id, null, TickResult::PATTERN_ERROR, null, $e->getMessage());
         }
 
         if ($tick === null) {
-            return new TickOutcome($definition->id, null, TickResult::NotDue, null, null);
+            return new TickOutcome($definition->id, null, TickResult::NOT_DUE, null, null);
         }
 
         return $this->attempt($definition, $tick);
@@ -167,12 +167,12 @@ final class Scheduler
 
         if ($run === null) {
             if ($this->store->liveRunCountForHost($this->config->resolveHost()) >= $this->config->concurrencyLimit) {
-                return new TickOutcome($definition->id, $tick, TickResult::HostBusy, null, null);
+                return new TickOutcome($definition->id, $tick, TickResult::HOST_BUSY, null, null);
             }
 
             $result = $this->store->hasLiveRun($definition->id)
-                ? TickResult::OverlapSkipped
-                : TickResult::ClaimLost;
+                ? TickResult::OVERLAP_SKIPPED
+                : TickResult::CLAIM_LOST;
 
             return new TickOutcome($definition->id, $tick, $result, null, null);
         }
@@ -210,8 +210,8 @@ final class Scheduler
         }
 
         $state = match ($result->outcome) {
-            RunnerOutcome::Completed => RunState::Succeeded,
-            RunnerOutcome::Failed, RunnerOutcome::TimedOut, RunnerOutcome::Interrupted => RunState::Failed,
+            RunnerOutcome::COMPLETED => RunState::SUCCEEDED,
+            RunnerOutcome::FAILED, RunnerOutcome::TIMED_OUT, RunnerOutcome::INTERRUPTED => RunState::FAILED,
         };
 
         $unrecorded = $this->finishClaimed($run, new RunOutcome(
@@ -223,14 +223,14 @@ final class Scheduler
         ));
 
         if ($unrecorded !== null) {
-            return new TickOutcome($definition->id, $run->tick, TickResult::Fenced, $result->durationMs, $unrecorded);
+            return new TickOutcome($definition->id, $run->tick, TickResult::FENCED, $result->durationMs, $unrecorded);
         }
 
         $resultCase = match ($result->outcome) {
-            RunnerOutcome::Completed => TickResult::Succeeded,
-            RunnerOutcome::Failed => TickResult::Failed,
-            RunnerOutcome::TimedOut => TickResult::TimedOut,
-            RunnerOutcome::Interrupted => TickResult::Interrupted,
+            RunnerOutcome::COMPLETED => TickResult::SUCCEEDED,
+            RunnerOutcome::FAILED => TickResult::FAILED,
+            RunnerOutcome::TIMED_OUT => TickResult::TIMED_OUT,
+            RunnerOutcome::INTERRUPTED => TickResult::INTERRUPTED,
         };
 
         return new TickOutcome($definition->id, $run->tick, $resultCase, $result->durationMs, $result->error);
@@ -301,7 +301,7 @@ final class Scheduler
         $age = (int) round(microtime(true) - $lastBeat);
 
         return new RunnerResult(
-            outcome: RunnerOutcome::Interrupted,
+            outcome: RunnerOutcome::INTERRUPTED,
             exitCode: $result->exitCode,
             durationMs: $result->durationMs,
             outputTail: $result->outputTail,

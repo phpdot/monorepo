@@ -13,10 +13,10 @@ namespace PHPdot\Password;
 
 enum PasswordProblem: string
 {
-    case TooShort = 'too_short';
-    case TooLong = 'too_long';
-    case Weak = 'weak';
-    case Common = 'common';
-    case Personal = 'personal';
-    case Breached = 'breached';
+    case TOO_SHORT = 'too_short';
+    case TOO_LONG = 'too_long';
+    case WEAK = 'weak';
+    case COMMON = 'common';
+    case PERSONAL = 'personal';
+    case BREACHED = 'breached';
 }

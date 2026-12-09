@@ -336,7 +336,7 @@ $server->processes()->watch(new Watcher(
 ```
 
 A change under `paths` reloads the workers; a change under `restart` restarts the whole server
-(`WatchAction::Reload` / `Restart` / `Ignore` is the resolved per-change decision).
+(`WatchAction::RELOAD` / `Restart` / `Ignore` is the resolved per-change decision).
 
 ### Configuration
 

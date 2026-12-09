@@ -50,18 +50,18 @@ final class OpenAiLiveTest extends TestCase
             32,
         ))->stream(
             new ConversationDTO(
-                [new MessageDTO(MessageRole::User, 'Reply with the single word: ok')],
+                [new MessageDTO(MessageRole::USER, 'Reply with the single word: ok')],
                 'You are terse.',
             ),
             $model,
             [],
             static function (LlmEvent $event) use (&$text, &$usage, &$deltas): bool {
-                if ($event->type === LlmEventType::Delta) {
+                if ($event->type === LlmEventType::DELTA) {
                     $text .= $event->text;
                     $deltas++;
                 }
 
-                if ($event->type === LlmEventType::Done) {
+                if ($event->type === LlmEventType::DONE) {
                     $usage = $event->usage;
                 }
 

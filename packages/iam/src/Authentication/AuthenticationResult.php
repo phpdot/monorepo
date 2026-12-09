@@ -30,32 +30,32 @@ final class AuthenticationResult
 
     public static function authenticated(IdentityInterface $identity): self
     {
-        return new self(AuthenticationStatus::Authenticated, $identity, null);
+        return new self(AuthenticationStatus::AUTHENTICATED, $identity, null);
     }
 
     public static function pending(PendingAuth $pending): self
     {
-        return new self(AuthenticationStatus::Pending, null, null, $pending);
+        return new self(AuthenticationStatus::PENDING, null, null, $pending);
     }
 
     public static function failed(string $reason): self
     {
-        return new self(AuthenticationStatus::Failed, null, $reason);
+        return new self(AuthenticationStatus::FAILED, null, $reason);
     }
 
     public function isAuthenticated(): bool
     {
-        return $this->status === AuthenticationStatus::Authenticated;
+        return $this->status === AuthenticationStatus::AUTHENTICATED;
     }
 
     public function isPending(): bool
     {
-        return $this->status === AuthenticationStatus::Pending;
+        return $this->status === AuthenticationStatus::PENDING;
     }
 
     public function isFailed(): bool
     {
-        return $this->status === AuthenticationStatus::Failed;
+        return $this->status === AuthenticationStatus::FAILED;
     }
 
     public function pendingAuth(): null|PendingAuth

@@ -15,7 +15,12 @@ declare(strict_types=1);
  * Launched as a separate process by McpOverHttpTest; the port is argv[1].
  */
 
+use PHPdot\Container\Context\ArrayContextProvider;
+use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Http\Factory\ResponseFactory;
+use PHPdot\Logs\CoreTracer;
+use PHPdot\Logs\NullWriter;
+use PHPdot\Logs\ScopeManager;
 use PHPdot\Mcp\Contract\ActorResolverInterface;
 use PHPdot\Mcp\Contract\ToolActorInterface;
 use PHPdot\Mcp\Server\McpConfig;
@@ -83,9 +88,13 @@ $endpoint = new McpEndpoint(
 
 $notFound = $factory->createResponse(404);
 
-$server = new Server(new Container([]), new ServerConfig(workerNum: 2, hookFlags: SWOOLE_HOOK_ALL));
+$services = new Container([
+    TracerInterface::class => static fn(): TracerInterface => new CoreTracer(new ScopeManager(new ArrayContextProvider()), new NullWriter()),
+]);
 
-$server->attach(new HttpServer(new Container([]), $factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
+$server = new Server($services, new ServerConfig(workerNum: 2, hookFlags: SWOOLE_HOOK_ALL));
+
+$server->attach(new HttpServer($services, $factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
 $server->serve(new class ($endpoint, $notFound) implements RequestHandlerInterface {
     public function __construct(
         private readonly McpEndpoint $mcp,

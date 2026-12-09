@@ -169,7 +169,7 @@ final readonly class DatabaseConnectionStore implements ConnectionStoreInterface
             accessToken: (string) $text('access_token'),
             refreshToken: $text('refresh_token'),
             expiresAt: $number('expires_at'),
-            status: ConnectionStatus::tryFrom((string) $text('status')) ?? ConnectionStatus::Broken,
+            status: ConnectionStatus::tryFrom((string) $text('status')) ?? ConnectionStatus::BROKEN,
             leaseUntil: $number('lease_until') ?? 0,
             lastError: $text('last_error'),
             refreshedAt: $number('refreshed_at'),

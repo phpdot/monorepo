@@ -23,7 +23,7 @@ abstract class Event
 {
     private bool|null $accepted = null;
     private mixed $result = null;
-    private ReplyCode $rejectCode = ReplyCode::TransactionFailed;
+    private ReplyCode $rejectCode = ReplyCode::TRANSACTION_FAILED;
     private string $rejectText = '';
 
     public function accept(mixed $data = null): void
@@ -35,7 +35,7 @@ abstract class Event
         $this->result = $data;
     }
 
-    public function reject(string $text, ReplyCode $code = ReplyCode::TransactionFailed): void
+    public function reject(string $text, ReplyCode $code = ReplyCode::TRANSACTION_FAILED): void
     {
         if ($this->accepted !== null) {
             throw new RuntimeException('Event already handled');

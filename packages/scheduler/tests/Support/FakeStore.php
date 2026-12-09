@@ -141,7 +141,7 @@ final class FakeStore implements SchedulerStoreInterface
             id: count($this->runs) + 1,
             scheduleId: $definition->id,
             tick: $tick,
-            state: RunState::Running,
+            state: RunState::RUNNING,
             attempt: $this->nextAttempt,
             claimedBy: $serverId,
             serverHost: $serverHost,
@@ -206,7 +206,7 @@ final class FakeStore implements SchedulerStoreInterface
     public function hasLiveRun(string $scheduleId): bool
     {
         foreach ($this->runs as $run) {
-            if ($run->scheduleId === $scheduleId && $run->state === RunState::Running) {
+            if ($run->scheduleId === $scheduleId && $run->state === RunState::RUNNING) {
                 return true;
             }
         }

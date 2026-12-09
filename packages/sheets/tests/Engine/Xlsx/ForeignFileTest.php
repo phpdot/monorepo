@@ -132,9 +132,9 @@ final class ForeignFileTest extends TestCase
             $cells = $row;
         }
         self::assertNotNull($cells);
-        self::assertSame(CellType::Error, $cells[0]->type);
+        self::assertSame(CellType::ERROR, $cells[0]->type);
         self::assertSame('#DIV/0!', $cells[0]->value);
-        self::assertSame(CellType::String, $cells[1]->type);
+        self::assertSame(CellType::STRING, $cells[1]->type);
     }
 
     public function testBuiltinDateNumberFormatTypesCellsAsDates(): void
@@ -161,9 +161,9 @@ final class ForeignFileTest extends TestCase
             $cells = $row;
         }
         self::assertNotNull($cells);
-        self::assertSame(CellType::Date, $cells[0]->type);
+        self::assertSame(CellType::DATE, $cells[0]->type);
         self::assertSame(45000, $cells[0]->value);
-        self::assertSame(CellType::Number, $cells[1]->type);
+        self::assertSame(CellType::NUMBER, $cells[1]->type);
     }
 
     public function testMacDateSystemSerialsAreNormalizedTo1900(): void
@@ -190,10 +190,10 @@ final class ForeignFileTest extends TestCase
             $cells = $row;
         }
         self::assertNotNull($cells);
-        self::assertSame(CellType::Date, $cells[0]->type);
+        self::assertSame(CellType::DATE, $cells[0]->type);
         self::assertSame(45306, $cells[0]->value);
         self::assertSame('2024-01-15', ExcelDate::toDateTime(45306.0)->format('Y-m-d'));
-        self::assertSame(CellType::Number, $cells[1]->type);
+        self::assertSame(CellType::NUMBER, $cells[1]->type);
         self::assertSame(43844, $cells[1]->value); // unstyled number: raw, no offset
     }
 
@@ -212,9 +212,9 @@ final class ForeignFileTest extends TestCase
             $cells = $row;
         }
         self::assertNotNull($cells);
-        self::assertSame(CellType::Date, $cells[0]->type);
+        self::assertSame(CellType::DATE, $cells[0]->type);
         self::assertSame(45306.0, $cells[0]->value);
-        self::assertSame(CellType::String, $cells[1]->type);
+        self::assertSame(CellType::STRING, $cells[1]->type);
         self::assertSame('certainly not a date', $cells[1]->value); // unparseable: raw text preserved
     }
 

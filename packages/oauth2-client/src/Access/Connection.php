@@ -36,7 +36,7 @@ final readonly class Connection
         public string $accessToken,
         public string|null $refreshToken,
         public int|null $expiresAt,
-        public ConnectionStatus $status = ConnectionStatus::Active,
+        public ConnectionStatus $status = ConnectionStatus::ACTIVE,
         public int $leaseUntil = 0,
         public string|null $lastError = null,
         public int|null $refreshedAt = null,

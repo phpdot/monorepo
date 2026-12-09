@@ -47,7 +47,7 @@ final class Cell
      */
     public function asText(): self
     {
-        return $this->asType(CellType::String);
+        return $this->asType(CellType::STRING);
     }
 
     /**
@@ -57,7 +57,7 @@ final class Cell
      */
     public function asNumber(): self
     {
-        return $this->asType(CellType::Number);
+        return $this->asType(CellType::NUMBER);
     }
 
     /**
@@ -67,7 +67,7 @@ final class Cell
      */
     public function asDate(): self
     {
-        return $this->asType(CellType::Date);
+        return $this->asType(CellType::DATE);
     }
 
     /**
@@ -77,7 +77,7 @@ final class Cell
      */
     public function asFormula(): self
     {
-        return $this->asType(CellType::Formula);
+        return $this->asType(CellType::FORMULA);
     }
 
     /**
@@ -87,7 +87,7 @@ final class Cell
      */
     public function asBool(): self
     {
-        return $this->asType(CellType::Bool);
+        return $this->asType(CellType::BOOL);
     }
 
     /**
@@ -97,7 +97,7 @@ final class Cell
      */
     public function asError(): self
     {
-        return $this->asType(CellType::Error);
+        return $this->asType(CellType::ERROR);
     }
 
     /**
@@ -107,7 +107,7 @@ final class Cell
      */
     public function asInline(): self
     {
-        return $this->asType(CellType::Inline);
+        return $this->asType(CellType::INLINE);
     }
 
     /**
@@ -183,10 +183,10 @@ final class Cell
     private function infer(): CellType
     {
         return match (true) {
-            $this->value instanceof \DateTimeInterface => CellType::Date,
-            is_bool($this->value) => CellType::Bool,
-            is_int($this->value) || is_float($this->value) => CellType::Number,
-            default => CellType::String,
+            $this->value instanceof \DateTimeInterface => CellType::DATE,
+            is_bool($this->value) => CellType::BOOL,
+            is_int($this->value) || is_float($this->value) => CellType::NUMBER,
+            default => CellType::STRING,
         };
     }
 
@@ -202,7 +202,7 @@ final class Cell
     {
         $value = $this->value;
 
-        if ($type === CellType::Date) {
+        if ($type === CellType::DATE) {
             if ($value instanceof \DateTimeInterface) {
                 return ExcelDate::toSerial($value);
             }
@@ -217,7 +217,7 @@ final class Cell
             throw new InvalidArgumentException('A date/time value must be written as a date — use asDate().');
         }
 
-        if ($type === CellType::Formula) {
+        if ($type === CellType::FORMULA) {
             if (!is_string($value)) {
                 throw new InvalidArgumentException('asFormula() expects a string expression.');
             }
@@ -227,7 +227,7 @@ final class Cell
             return str_replace('{row}', (string) $rowNumber, $formula);
         }
 
-        if ($type === CellType::Number && !is_int($value) && !is_float($value)) {
+        if ($type === CellType::NUMBER && !is_int($value) && !is_float($value)) {
             if (is_string($value) && is_numeric($value)) {
                 return str_contains($value, '.') || str_contains(strtolower($value), 'e')
                     ? (float) $value
@@ -251,7 +251,7 @@ final class Cell
     private function resolveStyle(Writer $writer, CellType $type): null|int
     {
         $format = $this->format;
-        if ($format === null && $type === CellType::Date) {
+        if ($format === null && $type === CellType::DATE) {
             $format = NumberFormats::DATE;
         }
         if ($this->style === null && $format === null) {

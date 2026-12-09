@@ -25,12 +25,12 @@ use PHPUnit\Framework\TestCase;
 final class PasswordRulesTest extends TestCase
 {
     private const array ERRORS = [
-        PasswordProblem::TooShort->value => PasswordErrors::TOO_SHORT,
-        PasswordProblem::TooLong->value => PasswordErrors::TOO_LONG,
-        PasswordProblem::Weak->value => PasswordErrors::WEAK,
-        PasswordProblem::Common->value => PasswordErrors::COMMON,
-        PasswordProblem::Personal->value => PasswordErrors::PERSONAL,
-        PasswordProblem::Breached->value => PasswordErrors::BREACHED,
+        PasswordProblem::TOO_SHORT->value => PasswordErrors::TOO_SHORT,
+        PasswordProblem::TOO_LONG->value => PasswordErrors::TOO_LONG,
+        PasswordProblem::WEAK->value => PasswordErrors::WEAK,
+        PasswordProblem::COMMON->value => PasswordErrors::COMMON,
+        PasswordProblem::PERSONAL->value => PasswordErrors::PERSONAL,
+        PasswordProblem::BREACHED->value => PasswordErrors::BREACHED,
     ];
 
     #[Test]
@@ -67,7 +67,7 @@ final class PasswordRulesTest extends TestCase
     #[Test]
     public function aProblemWithoutAnErrorIsNotARule(): void
     {
-        $onlyLength = [PasswordProblem::TooShort->value => PasswordErrors::TOO_SHORT];
+        $onlyLength = [PasswordProblem::TOO_SHORT->value => PasswordErrors::TOO_SHORT];
 
         self::assertCount(2, PasswordRules::for($this->policy(new FakeBreachLookup()), $onlyLength));
         self::assertSame([], $this->codes('qwertyuiop', new FakeBreachLookup(), $onlyLength));

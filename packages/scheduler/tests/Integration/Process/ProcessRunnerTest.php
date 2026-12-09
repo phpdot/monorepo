@@ -25,7 +25,7 @@ final class ProcessRunnerTest extends TestCase
             null,
         ));
 
-        self::assertSame(RunnerOutcome::Completed, $result->outcome);
+        self::assertSame(RunnerOutcome::COMPLETED, $result->outcome);
         self::assertSame(0, $result->exitCode);
         self::assertStringContainsString('scheduler-ok', $result->outputTail);
         self::assertStringContainsString('scheduler-err', $result->outputTail);
@@ -37,7 +37,7 @@ final class ProcessRunnerTest extends TestCase
     {
         $result = (new ProcessRunner())->run(new TaskSpec('exit 7', 10, null, null));
 
-        self::assertSame(RunnerOutcome::Failed, $result->outcome);
+        self::assertSame(RunnerOutcome::FAILED, $result->outcome);
         self::assertSame(7, $result->exitCode);
         self::assertStringContainsString('code 7', (string) $result->error);
     }
@@ -47,7 +47,7 @@ final class ProcessRunnerTest extends TestCase
     {
         $result = (new ProcessRunner())->run(new TaskSpec('sleep 30', 1, null, null));
 
-        self::assertSame(RunnerOutcome::TimedOut, $result->outcome);
+        self::assertSame(RunnerOutcome::TIMED_OUT, $result->outcome);
         self::assertStringContainsString('Timed out after 1 seconds', (string) $result->error);
         self::assertLessThan(5000, $result->durationMs);
     }
@@ -57,7 +57,7 @@ final class ProcessRunnerTest extends TestCase
     {
         $result = (new ProcessRunner())->run(new TaskSpec('sleep 30', 30, 1, null));
 
-        self::assertSame(RunnerOutcome::TimedOut, $result->outcome);
+        self::assertSame(RunnerOutcome::TIMED_OUT, $result->outcome);
         self::assertStringContainsString('No output after 1 seconds', (string) $result->error);
     }
 
@@ -71,7 +71,7 @@ final class ProcessRunnerTest extends TestCase
             return false;
         });
 
-        self::assertSame(RunnerOutcome::Interrupted, $result->outcome);
+        self::assertSame(RunnerOutcome::INTERRUPTED, $result->outcome);
         self::assertSame('Stopped for host shutdown.', $result->error);
         self::assertLessThan(3000, $result->durationMs);
     }
@@ -91,7 +91,7 @@ final class ProcessRunnerTest extends TestCase
             null,
         ));
 
-        self::assertSame(RunnerOutcome::TimedOut, $result->outcome);
+        self::assertSame(RunnerOutcome::TIMED_OUT, $result->outcome);
         usleep(300000);
 
         $child = (int) trim((string) file_get_contents($marker));
@@ -111,7 +111,7 @@ final class ProcessRunnerTest extends TestCase
             null,
         ));
 
-        self::assertSame(RunnerOutcome::Completed, $result->outcome);
+        self::assertSame(RunnerOutcome::COMPLETED, $result->outcome);
         self::assertStringContainsString('tail-marker', $result->outputTail);
         self::assertTrue(mb_check_encoding($result->outputTail, 'UTF-8'));
     }
@@ -126,7 +126,7 @@ final class ProcessRunnerTest extends TestCase
             null,
         ));
 
-        self::assertSame(RunnerOutcome::Completed, $result->outcome);
+        self::assertSame(RunnerOutcome::COMPLETED, $result->outcome);
         self::assertStringContainsString('end-marker', $result->outputTail);
         self::assertTrue(mb_check_encoding($result->outputTail, 'UTF-8'));
     }
@@ -141,7 +141,7 @@ final class ProcessRunnerTest extends TestCase
             null,
         ), static fn(): bool => false);
 
-        self::assertSame(RunnerOutcome::Interrupted, $result->outcome);
+        self::assertSame(RunnerOutcome::INTERRUPTED, $result->outcome);
         self::assertStringContainsString('adopted elsewhere', (string) $result->error);
         self::assertLessThan(10000, $result->durationMs);
     }
@@ -171,7 +171,7 @@ final class ProcessRunnerTest extends TestCase
         @unlink($marker);
         @unlink($ready);
 
-        self::assertSame(RunnerOutcome::Interrupted, $result->outcome);
+        self::assertSame(RunnerOutcome::INTERRUPTED, $result->outcome);
         self::assertGreaterThanOrEqual(4500, $result->durationMs);
         self::assertLessThan(9000, $result->durationMs);
         self::assertTrue($this->exitsWithin($child), 'a child that ignored SIGTERM outlived the grace window');
@@ -194,7 +194,7 @@ final class ProcessRunnerTest extends TestCase
         $survived = $child > 0 && posix_kill($child, 0);
         @posix_kill($child, 9);
 
-        self::assertSame(RunnerOutcome::TimedOut, $result->outcome);
+        self::assertSame(RunnerOutcome::TIMED_OUT, $result->outcome);
         self::assertStringContainsString('could not be listed', (string) $result->error);
         self::assertTrue($survived, 'with no listing only the shell itself is stopped');
     }
@@ -213,7 +213,7 @@ final class ProcessRunnerTest extends TestCase
             3,
         ));
 
-        self::assertSame(RunnerOutcome::Completed, $result->outcome);
+        self::assertSame(RunnerOutcome::COMPLETED, $result->outcome);
         self::assertSame('reports:generate|2026-09-05T12:00:00+00:00|3', $result->outputTail);
     }
 
@@ -235,7 +235,7 @@ final class ProcessRunnerTest extends TestCase
             null,
         ));
 
-        self::assertSame(RunnerOutcome::Completed, $result->outcome);
+        self::assertSame(RunnerOutcome::COMPLETED, $result->outcome);
         self::assertStringContainsString('final-line', $result->outputTail);
         self::assertStringNotContainsString('line-1' . "\n", $result->outputTail);
         self::assertLessThanOrEqual(8192, strlen($result->outputTail));

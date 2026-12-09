@@ -450,11 +450,11 @@ final class PasskeysTest extends TestCase
         $this->second->turnOn('ada', 'user', new OtpFactory()->totp(AppSecret::fromBase32($secret))->at($this->clock->at));
         $this->otherWaysIn = false;
 
-        self::assertSame(PasskeyRemoval::LastWayIn, $this->second->removePasskey('ada', 'user', $passkey), 'an app is a second step, not a way in');
+        self::assertSame(PasskeyRemoval::LAST_WAY_IN, $this->second->removePasskey('ada', 'user', $passkey), 'an app is a second step, not a way in');
 
         $this->otherWaysIn = true;
 
-        self::assertSame(PasskeyRemoval::Removed, $this->second->removePasskey('ada', 'user', $passkey), 'the app is left: still on');
+        self::assertSame(PasskeyRemoval::REMOVED, $this->second->removePasskey('ada', 'user', $passkey), 'the app is left: still on');
         self::assertTrue($this->second->on('ada', 'user'));
         self::assertSame(10, $this->second->state('ada', 'user')->codes);
         self::assertNotNull($this->sessions->stands($there, 'ada', 'user'));
@@ -474,20 +474,20 @@ final class PasskeysTest extends TestCase
         self::assertNotNull($second);
         $this->otherWaysIn = false;
 
-        self::assertSame(PasskeyRemoval::Removed, $this->second->removePasskey('ada', 'user', $second['id']), 'another passkey is left');
+        self::assertSame(PasskeyRemoval::REMOVED, $this->second->removePasskey('ada', 'user', $second['id']), 'another passkey is left');
         self::assertSame(SecondStepChanged::PASSKEY_REMOVED, $this->changed()?->what);
         self::assertTrue($this->second->on('ada', 'user'));
         self::assertNotNull($this->sessions->stands($there, 'ada', 'user'));
-        self::assertSame(PasskeyRemoval::NoSuchPasskey, $this->second->removePasskey('ada', 'user', $second['id']));
-        self::assertSame(PasskeyRemoval::NoSuchPasskey, $this->second->removePasskey('eve', 'user', $first));
-        self::assertSame(PasskeyRemoval::NoSuchPasskey, $this->second->removePasskey('ada', 'user', 'not-an-id'));
+        self::assertSame(PasskeyRemoval::NO_SUCH_PASSKEY, $this->second->removePasskey('ada', 'user', $second['id']));
+        self::assertSame(PasskeyRemoval::NO_SUCH_PASSKEY, $this->second->removePasskey('eve', 'user', $first));
+        self::assertSame(PasskeyRemoval::NO_SUCH_PASSKEY, $this->second->removePasskey('ada', 'user', 'not-an-id'));
 
-        self::assertSame(PasskeyRemoval::LastWayIn, $this->second->removePasskey('ada', 'user', $first), 'nothing else lets this person in');
+        self::assertSame(PasskeyRemoval::LAST_WAY_IN, $this->second->removePasskey('ada', 'user', $first), 'nothing else lets this person in');
         self::assertSame([1, 10], [$this->second->state('ada', 'user')->passkeys, $this->second->state('ada', 'user')->codes]);
 
         $this->otherWaysIn = true;
 
-        self::assertSame(PasskeyRemoval::TurnedOff, $this->second->removePasskey('ada', 'user', $first));
+        self::assertSame(PasskeyRemoval::TURNED_OFF, $this->second->removePasskey('ada', 'user', $first));
         self::assertFalse($this->second->on('ada', 'user'));
         self::assertSame(0, $this->second->state('ada', 'user')->codes, 'the backup codes end with the second step');
         self::assertSame(SecondStepChanged::OFF, $this->changed()?->what);
@@ -507,7 +507,7 @@ final class PasskeysTest extends TestCase
 
         self::assertSame('passkey_failed', $engine->attempt(new PasskeyCredentials($soft->get($this->passkeys->ask('ada', 'user'))))->reason, 'the second step cannot prove a passkey it was given no service for');
         self::assertNull($this->second->addPasskey('ada', 'user', new SoftPasskey()->create((string) $this->passkeys->offer('ada', 'user', 'ada@example.com'))));
-        self::assertSame(PasskeyRemoval::TurnedOff, $this->second->removePasskey('ada', 'user', $this->passkeys->held('ada', 'user')[0]->id), 'no OtherWaysInInterface is bound, so nothing is asked');
+        self::assertSame(PasskeyRemoval::TURNED_OFF, $this->second->removePasskey('ada', 'user', $this->passkeys->held('ada', 'user')[0]->id), 'no OtherWaysInInterface is bound, so nothing is asked');
     }
 
     #[Test]

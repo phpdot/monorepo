@@ -27,7 +27,7 @@ final class ContentStorageTest extends TestCase
         $before = memory_get_usage();
         memory_reset_peak_usage();
 
-        $email = (new MailParser(new ParserConfig(storage: ContentStorage::Source)))->parseStream($stream);
+        $email = (new MailParser(new ParserConfig(storage: ContentStorage::SOURCE)))->parseStream($stream);
         $attachment = $email->attachments->all()[0];
 
         self::assertLessThan(8 * 1_048_576, memory_get_peak_usage() - $before);
@@ -42,14 +42,14 @@ final class ContentStorageTest extends TestCase
         [$stream, $bytes] = self::messageWithAttachment(1);
         $raw = (string) stream_get_contents($stream);
 
-        foreach ([ContentStorage::Memory, ContentStorage::Source] as $storage) {
+        foreach ([ContentStorage::MEMORY, ContentStorage::SOURCE] as $storage) {
             $attachment = MailParser::parse($raw, new ParserConfig(storage: $storage))->attachments->all()[0];
 
             self::assertSame($bytes, $attachment->content());
             self::assertSame(strlen($bytes), $attachment->size);
         }
 
-        $none = MailParser::parse($raw, new ParserConfig(storage: ContentStorage::None))->attachments->all()[0];
+        $none = MailParser::parse($raw, new ParserConfig(storage: ContentStorage::NONE))->attachments->all()[0];
 
         self::assertFalse($none->hasContent());
         self::assertNull($none->content());
@@ -62,7 +62,7 @@ final class ContentStorageTest extends TestCase
         [$stream, $bytes] = self::messageWithAttachment(1);
         $raw = (string) stream_get_contents($stream);
 
-        foreach ([ContentStorage::Memory, ContentStorage::Source] as $storage) {
+        foreach ([ContentStorage::MEMORY, ContentStorage::SOURCE] as $storage) {
             $attachment = MailParser::parse($raw, new ParserConfig(storage: $storage, maxAttachmentSize: 1000))->attachments->all()[0];
 
             self::assertFalse($attachment->hasContent());

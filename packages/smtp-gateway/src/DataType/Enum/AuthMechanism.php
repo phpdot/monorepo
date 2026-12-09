@@ -16,9 +16,9 @@ namespace PHPdot\Mail\Gateway\DataType\Enum;
  */
 enum AuthMechanism: string
 {
-    case Plain = 'PLAIN';
-    case Login = 'LOGIN';
-    case XOAuth2 = 'XOAUTH2';
+    case PLAIN = 'PLAIN';
+    case LOGIN = 'LOGIN';
+    case XOAUTH2 = 'XOAUTH2';
 
     public static function fromString(string $value): self|null
     {

@@ -69,6 +69,6 @@ final class TriggerCommand extends Command
             'detail' => $outcome->detail ?? '',
         ]]);
 
-        return $outcome->result === TickResult::Succeeded ? self::SUCCESS : self::FAILURE;
+        return $outcome->result === TickResult::SUCCEEDED ? self::SUCCESS : self::FAILURE;
     }
 }

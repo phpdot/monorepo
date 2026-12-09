@@ -73,8 +73,8 @@ final class DeliveryWorkerTest extends TestCase
         $worker = new DeliveryWorker($this->storage, $this->transport);
         $worker->processOne('msg1');
 
-        self::assertSame(QueueState::Sending, $states[0]);
-        self::assertSame(QueueState::Sent, $states[1]);
+        self::assertSame(QueueState::SENDING, $states[0]);
+        self::assertSame(QueueState::SENT, $states[1]);
     }
 
     #[Test]
@@ -139,7 +139,7 @@ final class DeliveryWorkerTest extends TestCase
         // Last update should be Pending (retry)
         $lastEnvelope = end($updatedEnvelopes);
         self::assertInstanceOf(MessageEnvelope::class, $lastEnvelope);
-        self::assertSame(QueueState::Pending, $lastEnvelope->state);
+        self::assertSame(QueueState::PENDING, $lastEnvelope->state);
         self::assertSame(1, $lastEnvelope->attempts);
         self::assertNotNull($lastEnvelope->nextRetryAt);
     }
@@ -152,7 +152,7 @@ final class DeliveryWorkerTest extends TestCase
             sender: 'a@b.com',
             recipients: ['c@d.com'],
             size: 100,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'user',
             clientIp: '127.0.0.1',
             receivedAt: new \DateTimeImmutable(),
@@ -194,7 +194,7 @@ final class DeliveryWorkerTest extends TestCase
                 sender: 'a@b.com',
                 recipients: ['c@d.com'],
                 size: 100,
-                state: QueueState::Pending,
+                state: QueueState::PENDING,
                 authUser: 'user',
                 clientIp: '127.0.0.1',
                 receivedAt: new \DateTimeImmutable(),
@@ -320,7 +320,7 @@ final class DeliveryWorkerTest extends TestCase
             sender: 'sender@test.com',
             recipients: ['rcpt@test.com'],
             size: 1024,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'testuser',
             clientIp: '127.0.0.1',
             receivedAt: new \DateTimeImmutable(),

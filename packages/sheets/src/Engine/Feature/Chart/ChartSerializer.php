@@ -25,7 +25,7 @@ final class ChartSerializer implements FeatureSerializer
 
     public function capability(): Capability
     {
-        return Capability::Charts;
+        return Capability::CHARTS;
     }
 
     public function serialize(FeatureNode $node, FeatureContext $context): void

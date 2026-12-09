@@ -102,8 +102,8 @@ final class WriterTest extends TestCase
         $writer = Spreadsheet::writer($path);
         $writer->startSheet('Data');
         $writer->addRowObject(new Row([
-            new Cell('SUM(A1:A2)', CellType::Formula),
-            new Cell(44927, CellType::Date),
+            new Cell('SUM(A1:A2)', CellType::FORMULA),
+            new Cell(44927, CellType::DATE),
         ]));
         $writer->close();
 

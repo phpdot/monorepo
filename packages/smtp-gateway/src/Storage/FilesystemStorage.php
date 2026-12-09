@@ -111,8 +111,8 @@ final class FilesystemStorage implements StorageInterface
         $newMetaPath = $newDir . '/' . $envelope->id . '.json';
         $newEmlPath = $newDir . '/' . $envelope->id . '.eml';
 
-        if ($envelope->state === QueueState::Sending) {
-            $pending = $this->stateDir(QueueState::Pending) . '/' . $envelope->id . '.json';
+        if ($envelope->state === QueueState::SENDING) {
+            $pending = $this->stateDir(QueueState::PENDING) . '/' . $envelope->id . '.json';
             if (!@rename($pending, $newMetaPath)) {
                 throw new StorageException('Message already claimed or gone: ' . $envelope->id);
             }
@@ -161,7 +161,7 @@ final class FilesystemStorage implements StorageInterface
         $now = new DateTimeImmutable();
         $ids = [];
 
-        foreach ($this->listByState(QueueState::Pending, PHP_INT_MAX) as $id) {
+        foreach ($this->listByState(QueueState::PENDING, PHP_INT_MAX) as $id) {
             try {
                 $envelope = $this->getEnvelope($id);
                 if ($envelope->nextRetryAt !== null && $envelope->nextRetryAt <= $now) {

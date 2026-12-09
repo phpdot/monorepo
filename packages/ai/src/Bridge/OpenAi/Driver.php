@@ -68,7 +68,7 @@ final readonly class Driver implements LlmDriver
      */
     public function shape(): LlmShape
     {
-        return LlmShape::OpenAi;
+        return LlmShape::OPEN_AI;
     }
 
     /**
@@ -194,7 +194,7 @@ final readonly class Driver implements LlmDriver
         $messages = [];
 
         if ($conversation->system !== null && $conversation->system !== '') {
-            $messages[] = ['role' => MessageRole::System->value, 'content' => $conversation->system];
+            $messages[] = ['role' => MessageRole::SYSTEM->value, 'content' => $conversation->system];
         }
 
         foreach ($conversation->messages as $message) {
@@ -213,7 +213,7 @@ final readonly class Driver implements LlmDriver
      */
     private function message(MessageDTO $message): array
     {
-        if ($message->role === MessageRole::Tool) {
+        if ($message->role === MessageRole::TOOL) {
             return [
                 'role'         => 'tool',
                 'tool_call_id' => $message->toolCallId ?? '',

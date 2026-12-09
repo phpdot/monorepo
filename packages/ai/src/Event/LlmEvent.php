@@ -46,7 +46,7 @@ final readonly class LlmEvent
      */
     public static function delta(string $text): self
     {
-        return new self(LlmEventType::Delta, text: $text);
+        return new self(LlmEventType::DELTA, text: $text);
     }
 
     /**
@@ -58,7 +58,7 @@ final readonly class LlmEvent
      */
     public static function toolCall(ToolCallDTO $call): self
     {
-        return new self(LlmEventType::ToolCall, toolCall: $call);
+        return new self(LlmEventType::TOOL_CALL, toolCall: $call);
     }
 
     /**
@@ -70,7 +70,7 @@ final readonly class LlmEvent
      */
     public static function done(LlmUsage $usage): self
     {
-        return new self(LlmEventType::Done, usage: $usage);
+        return new self(LlmEventType::DONE, usage: $usage);
     }
 
     /**
@@ -82,6 +82,6 @@ final readonly class LlmEvent
      */
     public static function error(string $message): self
     {
-        return new self(LlmEventType::Error, message: $message);
+        return new self(LlmEventType::ERROR, message: $message);
     }
 }

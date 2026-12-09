@@ -75,7 +75,7 @@ final class ReplyBuilder
     public function greeting(string $text = ''): string
     {
         $msg = $this->hostname . ' ESMTP ' . ($text !== '' ? $text : 'phpdot/smtp-gateway ready');
-        return $this->reply(ReplyCode::ServiceReady, $msg);
+        return $this->reply(ReplyCode::SERVICE_READY, $msg);
     }
 
     /**
@@ -90,7 +90,7 @@ final class ReplyBuilder
             $lines[] = $ext;
         }
 
-        return $this->multiLine(ReplyCode::Ok, $lines);
+        return $this->multiLine(ReplyCode::OK, $lines);
     }
 
     /**
@@ -98,7 +98,7 @@ final class ReplyBuilder
      */
     public function ok(string $text = 'OK'): string
     {
-        return $this->reply(ReplyCode::Ok, $text);
+        return $this->reply(ReplyCode::OK, $text);
     }
 
     /**
@@ -106,7 +106,7 @@ final class ReplyBuilder
      */
     public function queued(string $messageId): string
     {
-        return $this->reply(ReplyCode::Ok, 'OK queued as ' . $messageId);
+        return $this->reply(ReplyCode::OK, 'OK queued as ' . $messageId);
     }
 
     /**
@@ -114,7 +114,7 @@ final class ReplyBuilder
      */
     public function readyForTls(): string
     {
-        return $this->reply(ReplyCode::ServiceReady, 'Ready to start TLS');
+        return $this->reply(ReplyCode::SERVICE_READY, 'Ready to start TLS');
     }
 
     /**
@@ -123,7 +123,7 @@ final class ReplyBuilder
     public function bye(string $text = ''): string
     {
         $msg = $this->hostname . ' ' . ($text !== '' ? $text : 'Service closing transmission channel');
-        return $this->reply(ReplyCode::ServiceClosing, $msg);
+        return $this->reply(ReplyCode::SERVICE_CLOSING, $msg);
     }
 
     /**
@@ -131,7 +131,7 @@ final class ReplyBuilder
      */
     public function authSuccess(): string
     {
-        return $this->reply(ReplyCode::AuthSuccess, 'Authentication successful');
+        return $this->reply(ReplyCode::AUTH_SUCCESS, 'Authentication successful');
     }
 
     /**
@@ -139,7 +139,7 @@ final class ReplyBuilder
      */
     public function authChallenge(string $challenge = ''): string
     {
-        return $this->reply(ReplyCode::AuthContinue, $challenge);
+        return $this->reply(ReplyCode::AUTH_CONTINUE, $challenge);
     }
 
     /**
@@ -147,7 +147,7 @@ final class ReplyBuilder
      */
     public function startData(): string
     {
-        return $this->reply(ReplyCode::StartMailInput, 'End data with <CR><LF>.<CR><LF>');
+        return $this->reply(ReplyCode::START_MAIL_INPUT, 'End data with <CR><LF>.<CR><LF>');
     }
 
     /**
@@ -156,7 +156,7 @@ final class ReplyBuilder
     public function serviceUnavailable(string $reason = ''): string
     {
         $msg = $this->hostname . ' ' . ($reason !== '' ? $reason : 'Service not available, closing');
-        return $this->reply(ReplyCode::ServiceNotAvailable, $msg);
+        return $this->reply(ReplyCode::SERVICE_NOT_AVAILABLE, $msg);
     }
 
     /**
@@ -164,7 +164,7 @@ final class ReplyBuilder
      */
     public function localError(string $text = 'Requested action aborted: local error'): string
     {
-        return $this->reply(ReplyCode::LocalError, $text);
+        return $this->reply(ReplyCode::LOCAL_ERROR, $text);
     }
 
     /**
@@ -172,7 +172,7 @@ final class ReplyBuilder
      */
     public function syntaxError(string $text = 'Syntax error, command unrecognized'): string
     {
-        return $this->reply(ReplyCode::SyntaxError, $text);
+        return $this->reply(ReplyCode::SYNTAX_ERROR, $text);
     }
 
     /**
@@ -180,7 +180,7 @@ final class ReplyBuilder
      */
     public function paramError(string $text = 'Syntax error in parameters or arguments'): string
     {
-        return $this->reply(ReplyCode::SyntaxParamError, $text);
+        return $this->reply(ReplyCode::SYNTAX_PARAM_ERROR, $text);
     }
 
     /**
@@ -188,7 +188,7 @@ final class ReplyBuilder
      */
     public function notImplemented(string $text = 'Command not implemented'): string
     {
-        return $this->reply(ReplyCode::NotImplemented, $text);
+        return $this->reply(ReplyCode::NOT_IMPLEMENTED, $text);
     }
 
     /**
@@ -196,7 +196,7 @@ final class ReplyBuilder
      */
     public function badSequence(string $text = 'Bad sequence of commands'): string
     {
-        return $this->reply(ReplyCode::BadSequence, $text);
+        return $this->reply(ReplyCode::BAD_SEQUENCE, $text);
     }
 
     /**
@@ -204,7 +204,7 @@ final class ReplyBuilder
      */
     public function authRequired(): string
     {
-        return $this->reply(ReplyCode::AuthRequired, 'Authentication required');
+        return $this->reply(ReplyCode::AUTH_REQUIRED, 'Authentication required');
     }
 
     /**
@@ -212,7 +212,7 @@ final class ReplyBuilder
      */
     public function authFailed(string $text = 'Authentication credentials invalid'): string
     {
-        return $this->reply(ReplyCode::AuthFailed, $text);
+        return $this->reply(ReplyCode::AUTH_FAILED, $text);
     }
 
     /**
@@ -220,7 +220,7 @@ final class ReplyBuilder
      */
     public function messageTooLarge(int $maxSize): string
     {
-        return $this->reply(ReplyCode::ExceededStorage, 'Message exceeds maximum size of ' . $maxSize . ' bytes');
+        return $this->reply(ReplyCode::EXCEEDED_STORAGE, 'Message exceeds maximum size of ' . $maxSize . ' bytes');
     }
 
     /**
@@ -228,6 +228,6 @@ final class ReplyBuilder
      */
     public function transactionFailed(string $text = 'Transaction failed'): string
     {
-        return $this->reply(ReplyCode::TransactionFailed, $text);
+        return $this->reply(ReplyCode::TRANSACTION_FAILED, $text);
     }
 }

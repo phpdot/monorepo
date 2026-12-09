@@ -126,7 +126,7 @@ final class CommandsTest extends CommandTestCase
         $runs = $this->store->runs('demo', 10);
 
         self::assertCount(1, $runs);
-        self::assertSame(RunState::Succeeded, $runs[0]->state);
+        self::assertSame(RunState::SUCCEEDED, $runs[0]->state);
         self::assertSame(0, $runs[0]->exitCode);
     }
 
@@ -203,7 +203,7 @@ final class CommandsTest extends CommandTestCase
         $finished = $this->store->claim($definition, '2026-09-05T13:00:00+00:00', 'test-host:999', 'test-host', 60, 5);
 
         self::assertNotNull($finished);
-        self::assertTrue($this->store->finish($finished, new RunOutcome(RunState::Succeeded, 0, 5, 'done', null)));
+        self::assertTrue($this->store->finish($finished, new RunOutcome(RunState::SUCCEEDED, 0, 5, 'done', null)));
         $this->connection->affectingStatement(
             'UPDATE scheduler_runs SET started_at = ?, finished_at = ? WHERE schedule_id = ?',
             [$this->daysAgo(2), $this->daysAgo(2), $definition->id],
@@ -421,7 +421,7 @@ final class CommandsTest extends CommandTestCase
 
             self::assertSame(1, $exit, 'a failure does not stop counting because the next fire recovered');
             self::assertStringContainsString('failed/expired in window: 1', $output);
-            self::assertSame(RunState::Succeeded, $this->store->latestRun('flaky:report')?->state);
+            self::assertSame(RunState::SUCCEEDED, $this->store->latestRun('flaky:report')?->state);
 
             [$exit] = $this->runCommand('scheduler:monitor --failed-within=0');
 

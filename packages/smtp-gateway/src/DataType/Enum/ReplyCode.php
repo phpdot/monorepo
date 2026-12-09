@@ -16,35 +16,35 @@ namespace PHPdot\Mail\Gateway\DataType\Enum;
  */
 enum ReplyCode: int
 {
-    case SystemStatus = 211;
-    case HelpMessage = 214;
-    case ServiceReady = 220;
-    case ServiceClosing = 221;
-    case AuthSuccess = 235;
-    case Ok = 250;
-    case UserNotLocal = 251;
+    case SYSTEM_STATUS = 211;
+    case HELP_MESSAGE = 214;
+    case SERVICE_READY = 220;
+    case SERVICE_CLOSING = 221;
+    case AUTH_SUCCESS = 235;
+    case OK = 250;
+    case USER_NOT_LOCAL = 251;
 
-    case AuthContinue = 334;
-    case StartMailInput = 354;
+    case AUTH_CONTINUE = 334;
+    case START_MAIL_INPUT = 354;
 
-    case ServiceNotAvailable = 421;
-    case MailboxBusy = 450;
-    case LocalError = 451;
-    case InsufficientStorage = 452;
-    case TempAuthFailure = 454;
+    case SERVICE_NOT_AVAILABLE = 421;
+    case MAILBOX_BUSY = 450;
+    case LOCAL_ERROR = 451;
+    case INSUFFICIENT_STORAGE = 452;
+    case TEMP_AUTH_FAILURE = 454;
 
-    case SyntaxError = 500;
-    case SyntaxParamError = 501;
-    case NotImplemented = 502;
-    case BadSequence = 503;
-    case ParamNotImplemented = 504;
-    case AuthRequired = 530;
-    case AuthFailed = 535;
-    case MailboxNotFound = 550;
-    case UserNotLocalError = 551;
-    case ExceededStorage = 552;
-    case MailboxNameNotAllowed = 553;
-    case TransactionFailed = 554;
+    case SYNTAX_ERROR = 500;
+    case SYNTAX_PARAM_ERROR = 501;
+    case NOT_IMPLEMENTED = 502;
+    case BAD_SEQUENCE = 503;
+    case PARAM_NOT_IMPLEMENTED = 504;
+    case AUTH_REQUIRED = 530;
+    case AUTH_FAILED = 535;
+    case MAILBOX_NOT_FOUND = 550;
+    case USER_NOT_LOCAL_ERROR = 551;
+    case EXCEEDED_STORAGE = 552;
+    case MAILBOX_NAME_NOT_ALLOWED = 553;
+    case TRANSACTION_FAILED = 554;
 
     public function isSuccess(): bool
     {

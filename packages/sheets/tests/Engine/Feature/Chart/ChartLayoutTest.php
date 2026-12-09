@@ -31,10 +31,10 @@ final class ChartLayoutTest extends TestCase
     public function testSecondaryAxisCombo(): void
     {
         $node = new ChartNode(
-            ChartType::Bar,
+            ChartType::BAR,
             [
                 new ChartSeries('S!$B$2:$B$5', 'Revenue'),
-                new ChartSeries('S!$C$2:$C$5', 'Margin', type: ChartType::Line, secondaryAxis: true),
+                new ChartSeries('S!$C$2:$C$5', 'Margin', type: ChartType::LINE, secondaryAxis: true),
             ],
             4,
             0,
@@ -57,7 +57,7 @@ final class ChartLayoutTest extends TestCase
 
     public function testHorizontalBarSwapsAxes(): void
     {
-        $node = new ChartNode(ChartType::BarHorizontal, [new ChartSeries('S!$B$2:$B$5', 'X')], 4, 0, categories: 'S!$A$2:$A$5');
+        $node = new ChartNode(ChartType::BAR_HORIZONTAL, [new ChartSeries('S!$B$2:$B$5', 'X')], 4, 0, categories: 'S!$A$2:$A$5');
         $xml = $this->chartXml($node);
 
         self::assertStringContainsString('<c:barDir val="bar"/>', $xml);
@@ -68,7 +68,7 @@ final class ChartLayoutTest extends TestCase
 
     public function testPercentStacked(): void
     {
-        $node = new ChartNode(ChartType::Bar, [new ChartSeries('S!$B$2:$B$5', 'X')], 4, 0, categories: 'S!$A$2:$A$5', percentStacked: true);
+        $node = new ChartNode(ChartType::BAR, [new ChartSeries('S!$B$2:$B$5', 'X')], 4, 0, categories: 'S!$A$2:$A$5', percentStacked: true);
         $xml = $this->chartXml($node);
 
         self::assertStringContainsString('<c:grouping val="percentStacked"/>', $xml);
@@ -78,7 +78,7 @@ final class ChartLayoutTest extends TestCase
     public function testPiePercentageLabels(): void
     {
         $node = new ChartNode(
-            ChartType::Pie,
+            ChartType::PIE,
             [new ChartSeries('S!$B$2:$B$5')],
             4,
             0,
@@ -94,12 +94,12 @@ final class ChartLayoutTest extends TestCase
     public function testDataLabelPosition(): void
     {
         $node = new ChartNode(
-            ChartType::Bar,
+            ChartType::BAR,
             [new ChartSeries('S!$B$2:$B$5', 'X')],
             4,
             0,
             categories: 'S!$A$2:$A$5',
-            dataLabels: new DataLabels(position: DataLabelPosition::OutsideEnd),
+            dataLabels: new DataLabels(position: DataLabelPosition::OUTSIDE_END),
         );
         self::assertStringContainsString('<c:dLbls><c:dLblPos val="outEnd"/>', $this->chartXml($node));
     }

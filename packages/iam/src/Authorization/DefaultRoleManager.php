@@ -109,7 +109,7 @@ final readonly class DefaultRoleManager implements RoleManagerInterface
         $permission = $this->permissions->find($grant->permission_id)
             ?? throw UnknownPermissionException::forId($grant->permission_id);
 
-        if ($permission->status === PermissionStatus::Orphaned) {
+        if ($permission->status === PermissionStatus::ORPHANED) {
             throw UnknownPermissionException::forOrphanedKey($permission->key);
         }
 

@@ -69,7 +69,7 @@ final class ServerProtocolTest extends TestCase
         $server = new ServerProtocol(
             hostname: 'mail.test.com',
             tlsRequired: false,
-            authMechanisms: [AuthMechanism::Plain, AuthMechanism::Login],
+            authMechanisms: [AuthMechanism::PLAIN, AuthMechanism::LOGIN],
         );
         $asked = 0;
         $server->on(AuthEvent::class, function (AuthEvent $e) use (&$asked): void {
@@ -674,7 +674,7 @@ final class ServerProtocolTest extends TestCase
 
         self::assertCount(5, $responses);
         self::assertStringStartsWith('421 ', $responses[4]);
-        self::assertSame(SessionState::Closing, $this->server->state());
+        self::assertSame(SessionState::CLOSING, $this->server->state());
         self::assertSame([], $this->server->onData("NOOP\r\n"));
     }
 

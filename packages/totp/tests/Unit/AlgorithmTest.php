@@ -18,8 +18,8 @@ final class AlgorithmTest extends TestCase
 
     public function test_label_is_uppercase(): void
     {
-        self::assertSame('SHA1', Algorithm::Sha1->label());
-        self::assertSame('SHA256', Algorithm::Sha256->label());
-        self::assertSame('SHA512', Algorithm::Sha512->label());
+        self::assertSame('SHA1', Algorithm::SHA1->label());
+        self::assertSame('SHA256', Algorithm::SHA256->label());
+        self::assertSame('SHA512', Algorithm::SHA512->label());
     }
 }

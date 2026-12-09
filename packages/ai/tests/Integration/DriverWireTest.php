@@ -41,7 +41,7 @@ final class DriverWireTest extends ProviderHarness
         self::assertSame(25, $usage->inputTokens);
         self::assertSame(7, $usage->outputTokens);
         self::assertNull($error);
-        self::assertSame(LlmEventType::Done, $events[array_key_last($events)]->type);
+        self::assertSame(LlmEventType::DONE, $events[array_key_last($events)]->type);
     }
 
     #[Test]
@@ -82,13 +82,13 @@ final class DriverWireTest extends ProviderHarness
         $this->serve('anthropic-text');
 
         $conversation = new ConversationDTO([
-            new MessageDTO(MessageRole::User, 'check both'),
-            new MessageDTO(MessageRole::Assistant, 'checking', [
+            new MessageDTO(MessageRole::USER, 'check both'),
+            new MessageDTO(MessageRole::ASSISTANT, 'checking', [
                 new \PHPdot\Ai\Conversation\ToolCallDTO('toolu_a', 'catalog_search'),
                 new \PHPdot\Ai\Conversation\ToolCallDTO('toolu_b', 'catalog_purge'),
             ]),
-            new MessageDTO(MessageRole::Tool, 'a result', toolCallId: 'toolu_a', toolName: 'catalog_search'),
-            new MessageDTO(MessageRole::Tool, 'b result', toolCallId: 'toolu_b', toolName: 'catalog_purge'),
+            new MessageDTO(MessageRole::TOOL, 'a result', toolCallId: 'toolu_a', toolName: 'catalog_search'),
+            new MessageDTO(MessageRole::TOOL, 'b result', toolCallId: 'toolu_b', toolName: 'catalog_purge'),
         ]);
 
         $this->anthropic()->stream($conversation, 'claude-test-1', [], $this->collector());
@@ -142,13 +142,13 @@ final class DriverWireTest extends ProviderHarness
             'claude-test-1',
             [],
             static function (LlmEvent $event) use (&$error, &$done): bool {
-                if ($event->type === LlmEventType::Error) {
+                if ($event->type === LlmEventType::ERROR) {
                     $error = $event->message;
 
                     return false;
                 }
 
-                $done = $done || $event->type === LlmEventType::Done;
+                $done = $done || $event->type === LlmEventType::DONE;
 
                 return true;
             },
@@ -173,7 +173,7 @@ final class DriverWireTest extends ProviderHarness
         self::assertSame('Hello', $text);
         self::assertSame(9, $usage?->inputTokens);
         self::assertSame(2, $usage?->outputTokens);
-        self::assertSame(LlmEventType::Done, $events[array_key_last($events)]->type);
+        self::assertSame(LlmEventType::DONE, $events[array_key_last($events)]->type);
     }
 
     #[Test]
@@ -208,11 +208,11 @@ final class DriverWireTest extends ProviderHarness
         $this->serve('openai-text');
 
         $conversation = new ConversationDTO([
-            new MessageDTO(MessageRole::User, 'check'),
-            new MessageDTO(MessageRole::Assistant, '', [
+            new MessageDTO(MessageRole::USER, 'check'),
+            new MessageDTO(MessageRole::ASSISTANT, '', [
                 new \PHPdot\Ai\Conversation\ToolCallDTO('call_1', 'catalog_search', ['query' => 'x']),
             ]),
-            new MessageDTO(MessageRole::Tool, 'the result', toolCallId: 'call_1', toolName: 'catalog_search'),
+            new MessageDTO(MessageRole::TOOL, 'the result', toolCallId: 'call_1', toolName: 'catalog_search'),
         ]);
 
         $this->openai()->stream($conversation, 'gpt-test', [], $this->collector());
@@ -264,7 +264,7 @@ final class DriverWireTest extends ProviderHarness
             static function (LlmEvent $event) use (&$events, &$seenText): bool {
                 $events[] = $event->type;
 
-                if ($event->type === LlmEventType::Delta) {
+                if ($event->type === LlmEventType::DELTA) {
                     $seenText = true;
 
                     return false;
@@ -278,7 +278,7 @@ final class DriverWireTest extends ProviderHarness
         self::assertCount(1, $events, 'one Delta is all a reader who left immediately gets');
 
         foreach ($events as $type) {
-            self::assertNotSame(LlmEventType::Done, $type, 'no Done is reported to a reader who left');
+            self::assertNotSame(LlmEventType::DONE, $type, 'no Done is reported to a reader who left');
         }
     }
 
@@ -288,7 +288,7 @@ final class DriverWireTest extends ProviderHarness
     private function conversation(): ConversationDTO
     {
         return new ConversationDTO(
-            [new MessageDTO(MessageRole::User, 'say hi')],
+            [new MessageDTO(MessageRole::USER, 'say hi')],
             'You are terse.',
         );
     }
@@ -317,10 +317,10 @@ final class DriverWireTest extends ProviderHarness
             $events[] = $event;
 
             match ($event->type) {
-                LlmEventType::Delta    => $text .= $event->text,
-                LlmEventType::ToolCall => $calls[] = $event->toolCall,
-                LlmEventType::Done     => $usage = $event->usage,
-                LlmEventType::Error    => $error = $event->message,
+                LlmEventType::DELTA    => $text .= $event->text,
+                LlmEventType::TOOL_CALL => $calls[] = $event->toolCall,
+                LlmEventType::DONE     => $usage = $event->usage,
+                LlmEventType::ERROR    => $error = $event->message,
             };
 
             return true;

@@ -58,7 +58,7 @@ final class FilesystemStorageTest extends TestCase
         self::assertSame('msg002', $retrieved->id);
         self::assertSame('sender@test.com', $retrieved->sender);
         self::assertSame(['rcpt@test.com'], $retrieved->recipients);
-        self::assertSame(QueueState::Pending, $retrieved->state);
+        self::assertSame(QueueState::PENDING, $retrieved->state);
     }
 
     #[Test]
@@ -67,11 +67,11 @@ final class FilesystemStorageTest extends TestCase
         $envelope = $this->createEnvelope('msg003');
         $this->storage->store($envelope, 'test eml');
 
-        $sent = $envelope->withState(QueueState::Sent);
+        $sent = $envelope->withState(QueueState::SENT);
         $this->storage->updateEnvelope($sent);
 
         $retrieved = $this->storage->getEnvelope('msg003');
-        self::assertSame(QueueState::Sent, $retrieved->state);
+        self::assertSame(QueueState::SENT, $retrieved->state);
 
         // .eml should have moved to sent directory
         self::assertFileExists($this->tempDir . '/sent/msg003.eml');
@@ -85,7 +85,7 @@ final class FilesystemStorageTest extends TestCase
         $this->storage->store($this->createEnvelope('b'), 'eml2');
         $this->storage->store($this->createEnvelope('c'), 'eml3');
 
-        $ids = $this->storage->listByState(QueueState::Pending);
+        $ids = $this->storage->listByState(QueueState::PENDING);
         self::assertCount(3, $ids);
         self::assertContains('a', $ids);
         self::assertContains('b', $ids);
@@ -99,7 +99,7 @@ final class FilesystemStorageTest extends TestCase
             $this->storage->store($this->createEnvelope("msg$i"), "eml$i");
         }
 
-        $ids = $this->storage->listByState(QueueState::Pending, 3);
+        $ids = $this->storage->listByState(QueueState::PENDING, 3);
         self::assertCount(3, $ids);
     }
 
@@ -115,7 +115,7 @@ final class FilesystemStorageTest extends TestCase
             sender: 'a@b.com',
             recipients: ['c@d.com'],
             size: 100,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'user',
             clientIp: '127.0.0.1',
             receivedAt: new \DateTimeImmutable(),
@@ -131,7 +131,7 @@ final class FilesystemStorageTest extends TestCase
             sender: 'a@b.com',
             recipients: ['c@d.com'],
             size: 100,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'user',
             clientIp: '127.0.0.1',
             receivedAt: new \DateTimeImmutable(),
@@ -163,7 +163,7 @@ final class FilesystemStorageTest extends TestCase
         $this->storage->store($this->createEnvelope('a'), 'eml1');
         $this->storage->store($this->createEnvelope('b'), 'eml2');
 
-        $sent = $this->createEnvelope('c')->withState(QueueState::Sent);
+        $sent = $this->createEnvelope('c')->withState(QueueState::SENT);
         $this->storage->store($sent, 'eml3');
 
         // Need to update 'c' to sent state directory
@@ -243,10 +243,10 @@ final class FilesystemStorageTest extends TestCase
     {
         $envelope = $this->createEnvelope('claimed');
         $this->storage->store($envelope, "x\r\n");
-        $this->storage->updateEnvelope($envelope->withState(QueueState::Sending));
+        $this->storage->updateEnvelope($envelope->withState(QueueState::SENDING));
 
         $this->expectException(StorageException::class);
-        $this->storage->updateEnvelope($envelope->withState(QueueState::Sending));
+        $this->storage->updateEnvelope($envelope->withState(QueueState::SENDING));
     }
 
     private function waiting(string $id): MessageEnvelope
@@ -256,7 +256,7 @@ final class FilesystemStorageTest extends TestCase
             sender: 'a@b.test',
             recipients: ['c@d.test'],
             size: 3,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'u',
             clientIp: '127.0.0.1',
             receivedAt: new DateTimeImmutable(),
@@ -272,7 +272,7 @@ final class FilesystemStorageTest extends TestCase
             sender: 'sender@test.com',
             recipients: ['rcpt@test.com'],
             size: 1024,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'testuser',
             clientIp: '127.0.0.1',
             receivedAt: new \DateTimeImmutable(),

@@ -17,14 +17,14 @@ namespace PHPdot\Ai\Event;
 enum LlmEventType: string
 {
     /** A fragment of the answer's text. */
-    case Delta = 'delta';
+    case DELTA = 'delta';
 
     /** The model asked for a tool. Complete — the arguments are assembled and decoded. */
-    case ToolCall = 'tool_call';
+    case TOOL_CALL = 'tool_call';
 
     /** The turn finished; usage is final. */
-    case Done = 'done';
+    case DONE = 'done';
 
     /** The turn failed; the answer so far is whatever arrived before this. */
-    case Error = 'error';
+    case ERROR = 'error';
 }

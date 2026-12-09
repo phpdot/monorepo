@@ -64,7 +64,7 @@ final readonly class Driver implements LlmDriver
      */
     public function shape(): LlmShape
     {
-        return LlmShape::Anthropic;
+        return LlmShape::ANTHROPIC;
     }
 
     /**
@@ -229,7 +229,7 @@ final readonly class Driver implements LlmDriver
         $results = [];
 
         foreach ($conversation->messages as $message) {
-            if ($message->role === MessageRole::Tool) {
+            if ($message->role === MessageRole::TOOL) {
                 $results[] = [
                     'type'        => 'tool_result',
                     'tool_use_id' => $message->toolCallId ?? '',
@@ -240,7 +240,7 @@ final readonly class Driver implements LlmDriver
             }
 
             if ($results !== []) {
-                $messages[] = ['role' => MessageRole::User->value, 'content' => $results];
+                $messages[] = ['role' => MessageRole::USER->value, 'content' => $results];
                 $results = [];
             }
 
@@ -248,7 +248,7 @@ final readonly class Driver implements LlmDriver
         }
 
         if ($results !== []) {
-            $messages[] = ['role' => MessageRole::User->value, 'content' => $results];
+            $messages[] = ['role' => MessageRole::USER->value, 'content' => $results];
         }
 
         return $messages;

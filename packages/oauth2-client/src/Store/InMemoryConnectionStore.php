@@ -58,7 +58,7 @@ final class InMemoryConnectionStore implements ConnectionStoreInterface
 
     public function claim(int $expiringBefore, int $leaseUntil, int $now): Connection|null
     {
-        $due = array_filter($this->connections, static fn(Connection $one): bool => $one->status === ConnectionStatus::Active && $one->expiresAt !== null && $one->expiresAt < $expiringBefore && $one->leaseUntil < $now);
+        $due = array_filter($this->connections, static fn(Connection $one): bool => $one->status === ConnectionStatus::ACTIVE && $one->expiresAt !== null && $one->expiresAt < $expiringBefore && $one->leaseUntil < $now);
         usort($due, static fn(Connection $a, Connection $b): int => $a->expiresAt <=> $b->expiresAt);
         $first = $due[0] ?? null;
 
@@ -86,7 +86,7 @@ final class InMemoryConnectionStore implements ConnectionStoreInterface
             return false;
         }
 
-        $this->connections[$id] = self::with($held, status: $broken ? ConnectionStatus::Broken : ConnectionStatus::Active, leaseUntil: $broken ? 0 : $aloneUntil, lastError: $error);
+        $this->connections[$id] = self::with($held, status: $broken ? ConnectionStatus::BROKEN : ConnectionStatus::ACTIVE, leaseUntil: $broken ? 0 : $aloneUntil, lastError: $error);
 
         return true;
     }
@@ -95,11 +95,11 @@ final class InMemoryConnectionStore implements ConnectionStoreInterface
     {
         $known = $this->connections[$id] ?? null;
 
-        if ($known === null || $known->status === ConnectionStatus::Revoked) {
+        if ($known === null || $known->status === ConnectionStatus::REVOKED) {
             return false;
         }
 
-        $this->connections[$id] = new Connection($known->id, $known->owner, $known->provider, $known->accountId, $known->scopes, '', null, null, ConnectionStatus::Revoked, 0, null, $known->refreshedAt);
+        $this->connections[$id] = new Connection($known->id, $known->owner, $known->provider, $known->accountId, $known->scopes, '', null, null, ConnectionStatus::REVOKED, 0, null, $known->refreshedAt);
 
         return true;
     }
@@ -108,7 +108,7 @@ final class InMemoryConnectionStore implements ConnectionStoreInterface
     {
         $known = $this->connections[$id] ?? null;
 
-        return $known !== null && $known->status === ConnectionStatus::Active && $known->leaseUntil === $leaseUntil ? $known : null;
+        return $known !== null && $known->status === ConnectionStatus::ACTIVE && $known->leaseUntil === $leaseUntil ? $known : null;
     }
 
     private static function with(Connection $one, ConnectionStatus|null $status = null, int|null $leaseUntil = null, string|null $lastError = null): Connection

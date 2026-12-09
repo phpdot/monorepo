@@ -91,9 +91,9 @@ final class TcpServer implements Transport
             return;
         }
 
-        if ($this->config->framing === TcpFraming::None) {
+        if ($this->config->framing === TcpFraming::NONE) {
             throw new ServerException(
-                'A non-primary TcpServer requires framing (Eof or Length); TcpFraming::None never fires receive on an added port.',
+                'A non-primary TcpServer requires framing (Eof or Length); TcpFraming::NONE never fires receive on an added port.',
             );
         }
 

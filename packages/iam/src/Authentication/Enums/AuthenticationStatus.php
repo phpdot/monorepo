@@ -13,7 +13,7 @@ namespace PHPdot\Iam\Authentication\Enums;
 
 enum AuthenticationStatus
 {
-    case Authenticated;
-    case Pending;
-    case Failed;
+    case AUTHENTICATED;
+    case PENDING;
+    case FAILED;
 }

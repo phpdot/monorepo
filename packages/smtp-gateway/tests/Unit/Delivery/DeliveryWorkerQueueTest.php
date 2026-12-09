@@ -62,7 +62,7 @@ final class DeliveryWorkerQueueTest extends TestCase
 
         self::assertTrue($surfaced);
         self::assertSame(['aaa'], $this->sent);
-        self::assertSame(QueueState::Sent, $this->storage->getEnvelope('aaa')->state);
+        self::assertSame(QueueState::SENT, $this->storage->getEnvelope('aaa')->state);
     }
 
     #[Test]
@@ -93,18 +93,18 @@ final class DeliveryWorkerQueueTest extends TestCase
         $worker->processOne('ccc');
 
         self::assertSame(['ccc'], $failed);
-        self::assertSame(QueueState::Failed, $this->storage->getEnvelope('ccc')->state);
+        self::assertSame(QueueState::FAILED, $this->storage->getEnvelope('ccc')->state);
     }
 
     #[Test]
     public function stuckMessageIsRecoveredOnlyAfterTheTimeoutFromItsClaim(): void
     {
         $this->storage->store($this->envelope('ddd', attempts: 3, receivedAt: new DateTimeImmutable('-1 day')), "x\r\n");
-        $this->storage->updateEnvelope($this->storage->getEnvelope('ddd')->withState(QueueState::Sending));
+        $this->storage->updateEnvelope($this->storage->getEnvelope('ddd')->withState(QueueState::SENDING));
 
         (new DeliveryWorker($this->storage, $this->transport(), sendingTimeout: 600))->processBatch();
 
-        self::assertSame(QueueState::Sending, $this->storage->getEnvelope('ddd')->state);
+        self::assertSame(QueueState::SENDING, $this->storage->getEnvelope('ddd')->state);
         self::assertSame([], $this->sent);
     }
 
@@ -156,7 +156,7 @@ final class DeliveryWorkerQueueTest extends TestCase
             sender: $id . '@sender.test',
             recipients: ['to@rcpt.test'],
             size: 3,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'u',
             clientIp: '127.0.0.1',
             receivedAt: $receivedAt ?? new DateTimeImmutable(),

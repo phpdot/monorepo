@@ -15,24 +15,24 @@ final class PresetTest extends TestCase
     #[Test]
     public function fixedPresetsExpandToTheirExpressions(): void
     {
-        self::assertSame('60s', Preset::EveryMinute->expression('any-id'));
-        self::assertSame('300s', Preset::EveryFiveMinutes->expression('any-id'));
-        self::assertSame('0 * * * *', Preset::Hourly->expression('any-id'));
+        self::assertSame('60s', Preset::EVERY_MINUTE->expression('any-id'));
+        self::assertSame('300s', Preset::EVERY_FIVE_MINUTES->expression('any-id'));
+        self::assertSame('0 * * * *', Preset::HOURLY->expression('any-id'));
     }
 
     #[Test]
     public function dailyMidnightStaggeringStaysInsideTheHourAndIsStable(): void
     {
-        $first = Preset::DailyMidnight->expression('reports:generate');
-        $again = Preset::DailyMidnight->expression('reports:generate');
-        $other = Preset::DailyMidnight->expression('invoices:send');
+        $first = Preset::DAILY_MIDNIGHT->expression('reports:generate');
+        $again = Preset::DAILY_MIDNIGHT->expression('reports:generate');
+        $other = Preset::DAILY_MIDNIGHT->expression('invoices:send');
 
         self::assertSame($first, $again);
 
         foreach ([$first, $other] as $expression) {
             $pattern = new Pattern($expression);
 
-            self::assertSame(PatternKind::Cron, $pattern->kind);
+            self::assertSame(PatternKind::CRON, $pattern->kind);
 
             [$minute, $hour] = explode(' ', $expression);
 

@@ -86,7 +86,7 @@ final readonly class Connections
     {
         $connection = $this->store->find($id);
 
-        if ($connection === null || $connection->status !== ConnectionStatus::Active) {
+        if ($connection === null || $connection->status !== ConnectionStatus::ACTIVE) {
             throw new ConnectionUnavailable($id, $connection === null ? 'unknown' : $connection->status->value);
         }
 
@@ -123,7 +123,7 @@ final readonly class Connections
     {
         $connection = $this->store->find($id);
 
-        if ($connection === null || $connection->status === ConnectionStatus::Revoked) {
+        if ($connection === null || $connection->status === ConnectionStatus::REVOKED) {
             return false;
         }
 

@@ -128,11 +128,11 @@ final class DeliveryWorker
             return;
         }
 
-        if ($envelope->state !== QueueState::Pending) {
+        if ($envelope->state !== QueueState::PENDING) {
             return;
         }
 
-        $sending = $envelope->withState(QueueState::Sending);
+        $sending = $envelope->withState(QueueState::SENDING);
         try {
             $this->storage->updateEnvelope($sending);
         } catch (StorageException) {
@@ -160,7 +160,7 @@ final class DeliveryWorker
         }
 
         try {
-            $this->storage->updateEnvelope($sending->withState(QueueState::Sent));
+            $this->storage->updateEnvelope($sending->withState(QueueState::SENT));
         } catch (StorageException) {
             return;
         }
@@ -233,7 +233,7 @@ final class DeliveryWorker
     private function recoverStuckMessages(): void
     {
         try {
-            $sendingIds = $this->storage->listByState(QueueState::Sending, $this->batchSize);
+            $sendingIds = $this->storage->listByState(QueueState::SENDING, $this->batchSize);
         } catch (StorageException) {
             return;
         }
@@ -265,7 +265,7 @@ final class DeliveryWorker
             sender: $envelope->sender,
             recipients: $envelope->recipients,
             size: $envelope->size,
-            state: QueueState::Failed,
+            state: QueueState::FAILED,
             authUser: $envelope->authUser,
             clientIp: $envelope->clientIp,
             receivedAt: $envelope->receivedAt,

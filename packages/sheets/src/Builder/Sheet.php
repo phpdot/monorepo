@@ -93,7 +93,7 @@ final class Sheet
     private null|string $password = null;
 
     private bool $hasPageSetup = false;
-    private Orientation $orientation = Orientation::Portrait;
+    private Orientation $orientation = Orientation::PORTRAIT;
     private null|int $fitToWidth = null;
     private null|int $fitToHeight = null;
     private null|string $printArea = null;
@@ -255,7 +255,7 @@ final class Sheet
     public function landscape(): self
     {
         $this->assertBuffering();
-        $this->orientation = Orientation::Landscape;
+        $this->orientation = Orientation::LANDSCAPE;
         $this->hasPageSetup = true;
 
         return $this;
@@ -269,7 +269,7 @@ final class Sheet
     public function portrait(): self
     {
         $this->assertBuffering();
-        $this->orientation = Orientation::Portrait;
+        $this->orientation = Orientation::PORTRAIT;
         $this->hasPageSetup = true;
 
         return $this;
@@ -625,7 +625,7 @@ final class Sheet
      */
     public function dropdown(string $range, array $values): Rule
     {
-        $rule = new Rule($range, ValidationType::List, $values);
+        $rule = new Rule($range, ValidationType::LIST, $values);
         $this->addFeature($rule);
 
         return $rule;
@@ -641,7 +641,7 @@ final class Sheet
      */
     public function dropdownFrom(string $range, string $source): Rule
     {
-        $rule = new Rule($range, ValidationType::List, listRange: $source);
+        $rule = new Rule($range, ValidationType::LIST, listRange: $source);
         $this->addFeature($rule);
 
         return $rule;

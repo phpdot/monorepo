@@ -48,7 +48,7 @@ final class ProvisioningUriTest extends TestCase
 
     public function test_non_default_parameters_appear(): void
     {
-        $uri = (new Totp(new Secret('12345678901234567890'), Algorithm::Sha256, 8, 60))
+        $uri = (new Totp(new Secret('12345678901234567890'), Algorithm::SHA256, 8, 60))
             ->provisioningUri('alice', 'phpdot');
 
         self::assertStringContainsString('algorithm=SHA256', $uri);

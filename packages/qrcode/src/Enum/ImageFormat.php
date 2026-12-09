@@ -16,8 +16,8 @@ namespace PHPdot\QrCode\Enum;
 
 enum ImageFormat: string
 {
-    case Svg = 'svg';
-    case Png = 'png';
+    case SVG = 'svg';
+    case PNG = 'png';
 
     /**
      * The MIME type for this format, suitable for a `Content-Type` header or a
@@ -28,8 +28,8 @@ enum ImageFormat: string
     public function mimeType(): string
     {
         return match ($this) {
-            self::Svg => 'image/svg+xml',
-            self::Png => 'image/png',
+            self::SVG => 'image/svg+xml',
+            self::PNG => 'image/png',
         };
     }
 

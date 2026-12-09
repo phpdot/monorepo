@@ -134,7 +134,7 @@ final class ServerConnection
      */
     public function isClosing(): bool
     {
-        return $this->protocol->state() === SessionState::Closing;
+        return $this->protocol->state() === SessionState::CLOSING;
     }
 
     public function context(): ConnectionContext

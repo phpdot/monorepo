@@ -309,7 +309,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
                 return null;
             }
 
-            if ($definition->overlap === OverlapPolicy::Forbid && $conn->selectOne(
+            if ($definition->overlap === OverlapPolicy::FORBID && $conn->selectOne(
                 sprintf("SELECT id FROM %s WHERE schedule_id = ? AND state = '%s' AND lease_expires_at > %s LIMIT 1", SchedulerSchema::RUNS_TABLE, self::STATE_RUNNING, $now),
                 [$definition->id],
             ) !== null) {
@@ -358,7 +358,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
 
             $run = $this->fetchByTick($conn, $definition->id, $tick);
 
-            if ($run !== null && $run->claimedBy === $serverId && $run->attempt === 1 && $run->state === RunState::Running) {
+            if ($run !== null && $run->claimedBy === $serverId && $run->attempt === 1 && $run->state === RunState::RUNNING) {
                 return $run;
             }
 
@@ -456,7 +456,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     private function retireIfSpent(DatabaseConnection $conn, RunRecord|null $run, string $now): void
     {
-        if ($run === null || $run->state !== RunState::Running || $run->attempt < $this->maxAttempts) {
+        if ($run === null || $run->state !== RunState::RUNNING || $run->attempt < $this->maxAttempts) {
             return;
         }
 
@@ -601,8 +601,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
             sprintf(
                 "SELECT 1 FROM %s WHERE schedule_id = ? AND state IN ('%s', '%s') AND started_at >= ? LIMIT 1",
                 SchedulerSchema::RUNS_TABLE,
-                RunState::Failed->value,
-                RunState::Expired->value,
+                RunState::FAILED->value,
+                RunState::EXPIRED->value,
             ),
             [$scheduleId, $this->cutoff($windowSeconds)],
         ) !== null;

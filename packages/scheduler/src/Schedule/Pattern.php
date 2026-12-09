@@ -51,7 +51,7 @@ final readonly class Pattern
                 throw InvalidPatternException::forExpression($expression, 'intervals must be between 1 second and 1 day; use cron for longer');
             }
 
-            $this->kind = PatternKind::Interval;
+            $this->kind = PatternKind::INTERVAL;
             $this->intervalSeconds = $seconds;
             $this->expression = $seconds . 's';
 
@@ -64,7 +64,7 @@ final readonly class Pattern
             throw InvalidPatternException::forExpression($expression, $e->getMessage());
         }
 
-        $this->kind = PatternKind::Cron;
+        $this->kind = PatternKind::CRON;
         $this->intervalSeconds = 0;
         $this->expression = $trimmed;
     }
@@ -103,7 +103,7 @@ final readonly class Pattern
      */
     public function dueTick(DateTimeImmutable $now, DateTimeZone $timezone, int $graceSeconds): null|string
     {
-        if ($this->kind === PatternKind::Interval) {
+        if ($this->kind === PatternKind::INTERVAL) {
             $bucket = intdiv($now->getTimestamp(), $this->intervalSeconds) * $this->intervalSeconds;
 
             if ($now->getTimestamp() - $bucket > $graceSeconds) {
@@ -143,7 +143,7 @@ final readonly class Pattern
      */
     public function previousDueTick(DateTimeImmutable $now, DateTimeZone $timezone): string
     {
-        if ($this->kind === PatternKind::Interval) {
+        if ($this->kind === PatternKind::INTERVAL) {
             $bucket = intdiv($now->getTimestamp(), $this->intervalSeconds) * $this->intervalSeconds;
 
             return (new DateTimeImmutable('@' . $bucket))->format(self::TICK_FORMAT);
@@ -173,7 +173,7 @@ final readonly class Pattern
      */
     public function nextTick(DateTimeImmutable $now, DateTimeZone $timezone): string
     {
-        if ($this->kind === PatternKind::Interval) {
+        if ($this->kind === PatternKind::INTERVAL) {
             $next = (intdiv($now->getTimestamp(), $this->intervalSeconds) + 1) * $this->intervalSeconds;
 
             return (new DateTimeImmutable('@' . $next))->format(self::TICK_FORMAT);

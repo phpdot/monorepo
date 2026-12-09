@@ -144,7 +144,7 @@ $handler->onMessage(function (MessageEvent $event, $ctx) use ($storage): void {
         sender: $event->sender,
         recipients: $event->recipients,
         size: $event->size,
-        state: QueueState::Pending,
+        state: QueueState::PENDING,
         authUser: $ctx->user() ?? '',
         clientIp: $ctx->clientIp,
         receivedAt: new \DateTimeImmutable(),

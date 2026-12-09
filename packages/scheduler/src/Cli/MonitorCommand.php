@@ -85,7 +85,7 @@ final class MonitorCommand extends Command
 
             $latest = $this->store->latestRun($definition->id);
 
-            if ($latest !== null && $latest->state === RunState::Running && $this->leaseExpired($latest)) {
+            if ($latest !== null && $latest->state === RunState::RUNNING && $this->leaseExpired($latest)) {
                 $rows[] = ['schedule' => $definition->id, 'period' => 'running', 'last run' => $this->lastRun($latest), 'status' => 'STUCK'];
                 $breaches++;
 
@@ -184,7 +184,7 @@ final class MonitorCommand extends Command
             return $this->store->hasRecentFailure($scheduleId, $windowSeconds);
         }
 
-        if ($latest === null || !in_array($latest->state, [RunState::Failed, RunState::Expired], true)) {
+        if ($latest === null || !in_array($latest->state, [RunState::FAILED, RunState::EXPIRED], true)) {
             return false;
         }
 
@@ -235,7 +235,7 @@ final class MonitorCommand extends Command
      */
     private function periodSeconds(ScheduleDefinition $definition, DateTimeImmutable $now): int
     {
-        if ($definition->pattern->kind === PatternKind::Interval) {
+        if ($definition->pattern->kind === PatternKind::INTERVAL) {
             return $definition->pattern->intervalSeconds;
         }
 

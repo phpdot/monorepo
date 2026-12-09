@@ -21,7 +21,7 @@ final class TotpTest extends TestCase
     public function test_at_matches_rfc_value(): void
     {
         // RFC 6238: SHA1 seed, 8 digits, T=59 -> 94287082.
-        $totp = new Totp(new Secret(self::SEED), Algorithm::Sha1, 8);
+        $totp = new Totp(new Secret(self::SEED), Algorithm::SHA1, 8);
 
         self::assertSame('94287082', $totp->at(59));
     }
@@ -91,7 +91,7 @@ final class TotpTest extends TestCase
     {
         $this->expectException(InvalidParameterException::class);
 
-        new Totp(new Secret(self::SEED), Algorithm::Sha1, 6, 0);
+        new Totp(new Secret(self::SEED), Algorithm::SHA1, 6, 0);
     }
 
     public function test_negative_window_throws(): void
@@ -104,7 +104,7 @@ final class TotpTest extends TestCase
     public function test_honours_non_zero_epoch(): void
     {
         $epoch = 1_000_000_000;
-        $totp = new Totp(new Secret(self::SEED), Algorithm::Sha1, 6, 30, new FrozenClock($epoch + 90), $epoch);
+        $totp = new Totp(new Secret(self::SEED), Algorithm::SHA1, 6, 30, new FrozenClock($epoch + 90), $epoch);
 
         $result = $totp->verify($totp->current());
 
@@ -114,7 +114,7 @@ final class TotpTest extends TestCase
 
     public function test_seven_digit_codes_roundtrip(): void
     {
-        $totp = new Totp(new Secret(self::SEED), Algorithm::Sha1, 7, 30, new FrozenClock(self::FROZEN));
+        $totp = new Totp(new Secret(self::SEED), Algorithm::SHA1, 7, 30, new FrozenClock(self::FROZEN));
 
         self::assertSame(7, strlen($totp->current()));
         self::assertTrue($totp->verify($totp->current())->passed);
@@ -122,7 +122,7 @@ final class TotpTest extends TestCase
 
     public function test_custom_period_roundtrips(): void
     {
-        $totp = new Totp(new Secret(self::SEED), Algorithm::Sha256, 8, 60, new FrozenClock(self::FROZEN));
+        $totp = new Totp(new Secret(self::SEED), Algorithm::SHA256, 8, 60, new FrozenClock(self::FROZEN));
 
         $result = $totp->verify($totp->current());
 
@@ -159,14 +159,14 @@ final class TotpTest extends TestCase
 
     private function frozen(): Totp
     {
-        return new Totp(new Secret(self::SEED), Algorithm::Sha1, 6, 30, new FrozenClock(self::FROZEN));
+        return new Totp(new Secret(self::SEED), Algorithm::SHA1, 6, 30, new FrozenClock(self::FROZEN));
     }
 
     #[Test]
     public function aTimeBeforeTheEpochIsRefused(): void
     {
         $plain = new Totp(new Secret(self::SEED));
-        $later = new Totp(new Secret(self::SEED), Algorithm::Sha1, 6, 30, new FrozenClock(self::FROZEN), 1_000_000_000);
+        $later = new Totp(new Secret(self::SEED), Algorithm::SHA1, 6, 30, new FrozenClock(self::FROZEN), 1_000_000_000);
 
         foreach ([[$plain, -1], [$plain, -100000], [$later, 999_999_999], [$later, 999_999_971]] as [$totp, $at]) {
             try {
@@ -184,7 +184,7 @@ final class TotpTest extends TestCase
     #[Test]
     public function nearTheEpochVerifyAndTheWindowSkipTheStepsBeforeIt(): void
     {
-        $totp = new Totp(new Secret(self::SEED), Algorithm::Sha1, 6, 30, new FrozenClock(10));
+        $totp = new Totp(new Secret(self::SEED), Algorithm::SHA1, 6, 30, new FrozenClock(10));
 
         self::assertSame(0, $totp->verifyAt($totp->at(10), 10)->timestep);
         self::assertFalse($totp->verifyAt('000000', 10)->passed);

@@ -49,23 +49,23 @@ final readonly class PasswordPolicy
     public function check(#[SensitiveParameter] string $password, array $about = []): PasswordProblem|null
     {
         if (mb_strlen($password) < $this->config->minLength) {
-            return PasswordProblem::TooShort;
+            return PasswordProblem::TOO_SHORT;
         }
 
         if (strlen($password) > $this->config->maxBytes) {
-            return PasswordProblem::TooLong;
+            return PasswordProblem::TOO_LONG;
         }
 
         if (WeakPattern::matches($password)) {
-            return PasswordProblem::Weak;
+            return PasswordProblem::WEAK;
         }
 
         if (CommonPasswords::has($password, $this->config->minLength)) {
-            return PasswordProblem::Common;
+            return PasswordProblem::COMMON;
         }
 
         if (PersonalWords::in($password, PersonalWords::of($this->config->siteWords, $about))) {
-            return PasswordProblem::Personal;
+            return PasswordProblem::PERSONAL;
         }
 
         $breached = $this->breaches->breached($password);
@@ -74,7 +74,7 @@ final readonly class PasswordPolicy
             $this->tracer()?->channel('security')->notice('password.breach_lookup_unanswered');
         }
 
-        return $breached === true ? PasswordProblem::Breached : null;
+        return $breached === true ? PasswordProblem::BREACHED : null;
     }
 
     private function tracer(): TracerInterface|null

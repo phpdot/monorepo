@@ -73,7 +73,7 @@ final readonly class QrCodeBridge
      *
      * @return string
      */
-    public function dataUri(Totp $totp, string $account, string $issuer, ImageFormat $format = ImageFormat::Svg): string
+    public function dataUri(Totp $totp, string $account, string $issuer, ImageFormat $format = ImageFormat::SVG): string
     {
         return $this->builder($totp, $account, $issuer)->toDataUri($format);
     }

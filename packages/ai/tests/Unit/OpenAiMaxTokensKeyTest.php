@@ -27,7 +27,7 @@ final class OpenAiMaxTokensKeyTest extends ProviderHarness
         $this->serve('openai-text');
 
         $this->driver()->stream(
-            new ConversationDTO([new MessageDTO(MessageRole::User, 'hi')]),
+            new ConversationDTO([new MessageDTO(MessageRole::USER, 'hi')]),
             'gpt-test',
             [],
             static fn(LlmEvent $event): bool => true,
@@ -58,7 +58,7 @@ final class OpenAiMaxTokensKeyTest extends ProviderHarness
         );
 
         (new \PHPdot\Ai\Bridge\OpenAi\Factory())->build($block, 10, 64)->stream(
-            new ConversationDTO([new MessageDTO(MessageRole::User, 'hi')]),
+            new ConversationDTO([new MessageDTO(MessageRole::USER, 'hi')]),
             'gpt-test',
             [],
             static fn(LlmEvent $event): bool => true,
@@ -85,7 +85,7 @@ final class OpenAiMaxTokensKeyTest extends ProviderHarness
     {
         return new ProviderBlock(
             name: 'openai',
-            shape: LlmShape::OpenAi,
+            shape: LlmShape::OPEN_AI,
             label: 'OpenAI',
             baseUrl: $this->baseUrl(),
             apiKey: 'test-openai-key',

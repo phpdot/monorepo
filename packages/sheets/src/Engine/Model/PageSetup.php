@@ -26,7 +26,7 @@ final class PageSetup
      * @param ?int $repeatRows
      */
     public function __construct(
-        public readonly Orientation $orientation = Orientation::Portrait,
+        public readonly Orientation $orientation = Orientation::PORTRAIT,
         public readonly null|int $fitToWidth = null,
         public readonly null|int $fitToHeight = null,
         public readonly null|string $header = null,

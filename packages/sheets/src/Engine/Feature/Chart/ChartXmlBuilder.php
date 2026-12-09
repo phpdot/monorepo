@@ -74,16 +74,16 @@ final class ChartXmlBuilder
     private function plot(ChartNode $node): string
     {
         return match ($node->type) {
-            ChartType::Pie => '<c:pieChart><c:varyColors val="1"/>'
+            ChartType::PIE => '<c:pieChart><c:varyColors val="1"/>'
                 . $this->allSeries($node, false) . $this->dataLabels($node) . '</c:pieChart>',
-            ChartType::Doughnut => '<c:doughnutChart><c:varyColors val="1"/>'
+            ChartType::DOUGHNUT => '<c:doughnutChart><c:varyColors val="1"/>'
                 . $this->allSeries($node, false) . $this->dataLabels($node)
                 . '<c:firstSliceAng val="0"/><c:holeSize val="50"/></c:doughnutChart>',
-            ChartType::Scatter => '<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>'
+            ChartType::SCATTER => '<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>'
                 . $this->allSeries($node, true) . $this->dataLabels($node)
                 . '<c:axId val="' . self::CAT_AX_ID . '"/><c:axId val="' . self::VAL_AX_ID . '"/></c:scatterChart>'
                 . $this->scatterAxes($node),
-            ChartType::Bar, ChartType::BarHorizontal, ChartType::Line, ChartType::Area => $this->comboPlot($node),
+            ChartType::BAR, ChartType::BAR_HORIZONTAL, ChartType::LINE, ChartType::AREA => $this->comboPlot($node),
         };
     }
 
@@ -167,13 +167,13 @@ final class ChartXmlBuilder
         $labels = $this->dataLabels($node);
 
         return match ($type) {
-            ChartType::Bar => '<c:barChart><c:barDir val="col"/><c:grouping val="' . $this->grouping($node, 'clustered') . '"/>'
+            ChartType::BAR => '<c:barChart><c:barDir val="col"/><c:grouping val="' . $this->grouping($node, 'clustered') . '"/>'
                 . '<c:varyColors val="0"/>' . $series . $labels . $this->barOverlap($node) . $axisIds . '</c:barChart>',
-            ChartType::BarHorizontal => '<c:barChart><c:barDir val="bar"/><c:grouping val="' . $this->grouping($node, 'clustered') . '"/>'
+            ChartType::BAR_HORIZONTAL => '<c:barChart><c:barDir val="bar"/><c:grouping val="' . $this->grouping($node, 'clustered') . '"/>'
                 . '<c:varyColors val="0"/>' . $series . $labels . $this->barOverlap($node) . $axisIds . '</c:barChart>',
-            ChartType::Line => '<c:lineChart><c:grouping val="' . $this->grouping($node, 'standard') . '"/>'
+            ChartType::LINE => '<c:lineChart><c:grouping val="' . $this->grouping($node, 'standard') . '"/>'
                 . '<c:varyColors val="0"/>' . $series . $labels . '<c:marker val="1"/>' . $axisIds . '</c:lineChart>',
-            ChartType::Area => '<c:areaChart><c:grouping val="' . $this->grouping($node, 'standard') . '"/>'
+            ChartType::AREA => '<c:areaChart><c:grouping val="' . $this->grouping($node, 'standard') . '"/>'
                 . '<c:varyColors val="0"/>' . $series . $labels . $axisIds . '</c:areaChart>',
             default => '',
         };
@@ -292,7 +292,7 @@ final class ChartXmlBuilder
 
         $fill = '<a:solidFill><a:srgbClr val="' . $series->color->rgb . '"/></a:solidFill>';
         $type = $series->type ?? $node->type;
-        if ($type === ChartType::Line || $type === ChartType::Scatter) {
+        if ($type === ChartType::LINE || $type === ChartType::SCATTER) {
             return '<c:spPr><a:ln>' . $fill . '</a:ln></c:spPr>';
         }
 
@@ -372,7 +372,7 @@ final class ChartXmlBuilder
      */
     private function primaryAxes(ChartNode $node): string
     {
-        $horizontal = $node->type === ChartType::BarHorizontal;
+        $horizontal = $node->type === ChartType::BAR_HORIZONTAL;
         $catPos = $horizontal ? 'l' : 'b';
         $valPos = $horizontal ? 'b' : 'l';
 

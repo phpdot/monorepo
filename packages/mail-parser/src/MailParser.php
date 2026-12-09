@@ -503,11 +503,11 @@ final class MailParser
      */
     private function attachmentOf(MimeNode $node, Email|null $nestedEmail = null, bool $lazy = false): Attachment
     {
-        $storage = $lazy && $this->config->storage === ContentStorage::Memory ? ContentStorage::Source : $this->config->storage;
+        $storage = $lazy && $this->config->storage === ContentStorage::MEMORY ? ContentStorage::SOURCE : $this->config->storage;
         $limit = $this->config->maxAttachmentSize;
-        $size = $storage === ContentStorage::Memory && ($limit === 0 || $node->getRawBodySize() <= $limit) ? null : $node->getContentSize();
+        $size = $storage === ContentStorage::MEMORY && ($limit === 0 || $node->getRawBodySize() <= $limit) ? null : $node->getContentSize();
         $over = $limit > 0 && $size !== null && $size > $limit;
-        $content = $storage === ContentStorage::Memory && !$over ? $node->getContent() : null;
+        $content = $storage === ContentStorage::MEMORY && !$over ? $node->getContent() : null;
         $size ??= strlen((string) $content);
 
         if ($over && $this->config->strict) {
@@ -525,9 +525,9 @@ final class MailParser
             headers: $node->headers,
             nestedEmail: $nestedEmail,
             content: $over ? null : match ($storage) {
-                ContentStorage::Memory => $content,
-                ContentStorage::Source => $node->openContent(...),
-                ContentStorage::None => null,
+                ContentStorage::MEMORY => $content,
+                ContentStorage::SOURCE => $node->openContent(...),
+                ContentStorage::NONE => null,
             },
         );
     }

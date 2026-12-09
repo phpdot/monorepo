@@ -13,6 +13,6 @@ namespace PHPdot\Scheduler\Schedule;
 
 enum PatternKind: string
 {
-    case Cron = 'cron';
-    case Interval = 'interval';
+    case CRON = 'cron';
+    case INTERVAL = 'interval';
 }

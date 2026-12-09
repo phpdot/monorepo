@@ -38,9 +38,9 @@ final class ReaderDepthTest extends TestCase
             ->withFontName('Arial')
             ->withFontColor(Color::hex('#112233'))
             ->withBackgroundColor(Color::hex('#FFFF00'))
-            ->withHorizontalAlign(HorizontalAlign::Center)
+            ->withHorizontalAlign(HorizontalAlign::CENTER)
             ->withWrapText()
-            ->withBorder(BorderStyle::Thin, Color::hex('#999999'))
+            ->withBorder(BorderStyle::THIN, Color::hex('#999999'))
             ->withNumberFormat(NumberFormats::PERCENT_2);
 
         $path = $this->newPath();
@@ -63,14 +63,14 @@ final class ReaderDepthTest extends TestCase
         self::assertSame('Arial', $resolved->fontName);
         self::assertSame('112233', $resolved->fontColor?->rgb);
         self::assertSame('FFFF00', $resolved->backgroundColor?->rgb);
-        self::assertSame(HorizontalAlign::Center, $resolved->horizontalAlign);
+        self::assertSame(HorizontalAlign::CENTER, $resolved->horizontalAlign);
         self::assertTrue($resolved->wrapText);
         self::assertSame('0.00%', $resolved->numberFormat);
 
         if ($resolved->borders === null || $resolved->borders->top === null) {
             self::fail('Borders were not resolved.');
         }
-        self::assertSame(BorderStyle::Thin, $resolved->borders->top->style);
+        self::assertSame(BorderStyle::THIN, $resolved->borders->top->style);
         self::assertSame('999999', $resolved->borders->top->color?->rgb);
     }
 
@@ -162,7 +162,7 @@ final class ReaderDepthTest extends TestCase
         $path = $this->newPath();
         $writer = Spreadsheet::writer($path);
         $writer->startSheet('S');
-        $writer->addRowObject(new Row([new Cell('B1*C1', CellType::Formula)]));
+        $writer->addRowObject(new Row([new Cell('B1*C1', CellType::FORMULA)]));
         $writer->close();
 
         $reader = Spreadsheet::reader($path);

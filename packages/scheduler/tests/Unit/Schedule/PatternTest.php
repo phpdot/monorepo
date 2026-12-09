@@ -75,7 +75,7 @@ final class PatternTest extends TestCase
         $minutes = Pattern::every('5 minutes');
         $hours = Pattern::every('1h');
 
-        self::assertSame(PatternKind::Interval, $minutes->kind);
+        self::assertSame(PatternKind::INTERVAL, $minutes->kind);
         self::assertSame(300, $minutes->intervalSeconds);
         self::assertSame('300s', $minutes->expression);
         self::assertSame(3600, $hours->intervalSeconds);
@@ -116,7 +116,7 @@ final class PatternTest extends TestCase
             }
         }
 
-        self::assertSame(PatternKind::Cron, (new Pattern('* * * * *'))->kind);
-        self::assertSame(PatternKind::Cron, (new Pattern('@daily'))->kind);
+        self::assertSame(PatternKind::CRON, (new Pattern('* * * * *'))->kind);
+        self::assertSame(PatternKind::CRON, (new Pattern('@daily'))->kind);
     }
 }

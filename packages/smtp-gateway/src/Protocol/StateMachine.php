@@ -27,7 +27,7 @@ final class StateMachine
     private bool $authRequired;
 
     public function __construct(
-        SessionState $initialState = SessionState::Connected,
+        SessionState $initialState = SessionState::CONNECTED,
         bool $tlsRequired = true,
         bool $authRequired = true,
     ) {
@@ -48,19 +48,19 @@ final class StateMachine
     {
         return match ($command) {
 
-            SmtpCommand::Ehlo, SmtpCommand::Helo => $this->state !== SessionState::Data,
+            SmtpCommand::EHLO, SmtpCommand::HELO => $this->state !== SessionState::DATA,
 
-            SmtpCommand::StartTls => $this->state === SessionState::Greeted,
+            SmtpCommand::START_TLS => $this->state === SessionState::GREETED,
 
-            SmtpCommand::Auth => $this->canAuth(),
+            SmtpCommand::AUTH => $this->canAuth(),
 
-            SmtpCommand::MailFrom => $this->canStartTransaction(),
+            SmtpCommand::MAIL_FROM => $this->canStartTransaction(),
 
-            SmtpCommand::RcptTo => $this->state === SessionState::Transaction,
+            SmtpCommand::RCPT_TO => $this->state === SessionState::TRANSACTION,
 
-            SmtpCommand::Data => $this->state === SessionState::Transaction,
+            SmtpCommand::DATA => $this->state === SessionState::TRANSACTION,
 
-            SmtpCommand::Rset, SmtpCommand::Noop, SmtpCommand::Quit => true,
+            SmtpCommand::RSET, SmtpCommand::NOOP, SmtpCommand::QUIT => true,
         };
     }
 
@@ -80,46 +80,46 @@ final class StateMachine
 
     public function greeted(): void
     {
-        $this->state = SessionState::Greeted;
+        $this->state = SessionState::GREETED;
     }
 
     public function secured(): void
     {
-        $this->state = SessionState::Secured;
+        $this->state = SessionState::SECURED;
     }
 
     public function authenticated(): void
     {
-        $this->state = SessionState::Authenticated;
+        $this->state = SessionState::AUTHENTICATED;
     }
 
     public function transaction(): void
     {
-        $this->state = SessionState::Transaction;
+        $this->state = SessionState::TRANSACTION;
     }
 
     public function data(): void
     {
-        $this->state = SessionState::Data;
+        $this->state = SessionState::DATA;
     }
 
     public function dataComplete(): void
     {
 
-        $this->state = SessionState::Authenticated;
+        $this->state = SessionState::AUTHENTICATED;
     }
 
     public function reset(): void
     {
 
-        if ($this->state === SessionState::Transaction || $this->state === SessionState::Data) {
-            $this->state = SessionState::Authenticated;
+        if ($this->state === SessionState::TRANSACTION || $this->state === SessionState::DATA) {
+            $this->state = SessionState::AUTHENTICATED;
         }
     }
 
     public function closing(): void
     {
-        $this->state = SessionState::Closing;
+        $this->state = SessionState::CLOSING;
     }
 
     /**
@@ -131,19 +131,19 @@ final class StateMachine
     public function regreeted(): void
     {
 
-        $this->state = SessionState::Secured;
+        $this->state = SessionState::SECURED;
     }
 
     public function isAuthenticated(): bool
     {
-        return $this->state === SessionState::Authenticated
-            || $this->state === SessionState::Transaction
-            || $this->state === SessionState::Data;
+        return $this->state === SessionState::AUTHENTICATED
+            || $this->state === SessionState::TRANSACTION
+            || $this->state === SessionState::DATA;
     }
 
     public function isSecured(): bool
     {
-        return $this->state === SessionState::Secured
+        return $this->state === SessionState::SECURED
             || ($this->isAuthenticated() && $this->tlsRequired);
     }
 
@@ -154,7 +154,7 @@ final class StateMachine
 
     public function isInData(): bool
     {
-        return $this->state === SessionState::Data;
+        return $this->state === SessionState::DATA;
     }
 
     private function canAuth(): bool
@@ -164,20 +164,20 @@ final class StateMachine
         }
 
         if ($this->tlsRequired) {
-            return $this->state === SessionState::Secured;
+            return $this->state === SessionState::SECURED;
         }
 
-        return $this->state === SessionState::Greeted || $this->state === SessionState::Secured;
+        return $this->state === SessionState::GREETED || $this->state === SessionState::SECURED;
     }
 
     private function canStartTransaction(): bool
     {
         if ($this->authRequired) {
-            return $this->state === SessionState::Authenticated;
+            return $this->state === SessionState::AUTHENTICATED;
         }
 
-        return $this->state === SessionState::Greeted
-            || $this->state === SessionState::Secured
-            || $this->state === SessionState::Authenticated;
+        return $this->state === SessionState::GREETED
+            || $this->state === SessionState::SECURED
+            || $this->state === SessionState::AUTHENTICATED;
     }
 }

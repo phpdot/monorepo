@@ -161,9 +161,9 @@ final class FileWatcher
 
         foreach ($this->changed($previous, $snapshot) as $path) {
             match ($this->watcher->classify($path)) {
-                WatchAction::Reload => $reload[] = $path,
-                WatchAction::Restart => $restart[] = $path,
-                WatchAction::Ignore => null,
+                WatchAction::RELOAD => $reload[] = $path,
+                WatchAction::RESTART => $restart[] = $path,
+                WatchAction::IGNORE => null,
             };
         }
 

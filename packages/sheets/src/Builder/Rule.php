@@ -57,7 +57,7 @@ final class Rule implements FeatureBuilder
      */
     public function wholeNumber(): self
     {
-        $this->type = ValidationType::WholeNumber;
+        $this->type = ValidationType::WHOLE_NUMBER;
 
         return $this;
     }
@@ -69,7 +69,7 @@ final class Rule implements FeatureBuilder
      */
     public function decimal(): self
     {
-        $this->type = ValidationType::Decimal;
+        $this->type = ValidationType::DECIMAL;
 
         return $this;
     }
@@ -81,7 +81,7 @@ final class Rule implements FeatureBuilder
      */
     public function date(): self
     {
-        $this->type = ValidationType::Date;
+        $this->type = ValidationType::DATE;
 
         return $this;
     }
@@ -93,7 +93,7 @@ final class Rule implements FeatureBuilder
      */
     public function time(): self
     {
-        $this->type = ValidationType::Time;
+        $this->type = ValidationType::TIME;
 
         return $this;
     }
@@ -105,7 +105,7 @@ final class Rule implements FeatureBuilder
      */
     public function textLength(): self
     {
-        $this->type = ValidationType::TextLength;
+        $this->type = ValidationType::TEXT_LENGTH;
 
         return $this;
     }
@@ -119,7 +119,7 @@ final class Rule implements FeatureBuilder
      */
     public function custom(string $formula): self
     {
-        $this->type = ValidationType::Custom;
+        $this->type = ValidationType::CUSTOM;
         $this->formula1 = $formula;
 
         return $this;
@@ -135,7 +135,7 @@ final class Rule implements FeatureBuilder
      */
     public function between(int|float|string|\DateTimeInterface $low, int|float|string|\DateTimeInterface $high): self
     {
-        return $this->span(ValidationOperator::Between, $low, $high);
+        return $this->span(ValidationOperator::BETWEEN, $low, $high);
     }
 
     /**
@@ -148,7 +148,7 @@ final class Rule implements FeatureBuilder
      */
     public function notBetween(int|float|string|\DateTimeInterface $low, int|float|string|\DateTimeInterface $high): self
     {
-        return $this->span(ValidationOperator::NotBetween, $low, $high);
+        return $this->span(ValidationOperator::NOT_BETWEEN, $low, $high);
     }
 
     /**
@@ -160,7 +160,7 @@ final class Rule implements FeatureBuilder
      */
     public function equal(int|float|string|\DateTimeInterface $value): self
     {
-        return $this->compare(ValidationOperator::Equal, $value);
+        return $this->compare(ValidationOperator::EQUAL, $value);
     }
 
     /**
@@ -172,7 +172,7 @@ final class Rule implements FeatureBuilder
      */
     public function notEqual(int|float|string|\DateTimeInterface $value): self
     {
-        return $this->compare(ValidationOperator::NotEqual, $value);
+        return $this->compare(ValidationOperator::NOT_EQUAL, $value);
     }
 
     /**
@@ -184,7 +184,7 @@ final class Rule implements FeatureBuilder
      */
     public function greaterThan(int|float|string|\DateTimeInterface $value): self
     {
-        return $this->compare(ValidationOperator::GreaterThan, $value);
+        return $this->compare(ValidationOperator::GREATER_THAN, $value);
     }
 
     /**
@@ -196,7 +196,7 @@ final class Rule implements FeatureBuilder
      */
     public function lessThan(int|float|string|\DateTimeInterface $value): self
     {
-        return $this->compare(ValidationOperator::LessThan, $value);
+        return $this->compare(ValidationOperator::LESS_THAN, $value);
     }
 
     /**
@@ -208,7 +208,7 @@ final class Rule implements FeatureBuilder
      */
     public function greaterThanOrEqual(int|float|string|\DateTimeInterface $value): self
     {
-        return $this->compare(ValidationOperator::GreaterThanOrEqual, $value);
+        return $this->compare(ValidationOperator::GREATER_THAN_OR_EQUAL, $value);
     }
 
     /**
@@ -220,7 +220,7 @@ final class Rule implements FeatureBuilder
      */
     public function lessThanOrEqual(int|float|string|\DateTimeInterface $value): self
     {
-        return $this->compare(ValidationOperator::LessThanOrEqual, $value);
+        return $this->compare(ValidationOperator::LESS_THAN_OR_EQUAL, $value);
     }
 
     /**
@@ -386,7 +386,7 @@ final class Rule implements FeatureBuilder
         if ($value instanceof \DateTimeInterface) {
             return (string) ExcelDate::toSerial($value);
         }
-        if (is_string($value) && ($this->type === ValidationType::Date || $this->type === ValidationType::Time)) {
+        if (is_string($value) && ($this->type === ValidationType::DATE || $this->type === ValidationType::TIME)) {
             try {
                 return (string) ExcelDate::toSerial(new \DateTimeImmutable($value));
             } catch (\DateMalformedStringException) {

@@ -76,11 +76,11 @@ final class Watcher implements WatcherInterface
             $needle = DIRECTORY_SEPARATOR . trim($segment, '/\\') . DIRECTORY_SEPARATOR;
 
             if (str_contains($haystack, $needle)) {
-                return WatchAction::Restart;
+                return WatchAction::RESTART;
             }
         }
 
-        return WatchAction::Reload;
+        return WatchAction::RELOAD;
     }
 
     public function interval(): float

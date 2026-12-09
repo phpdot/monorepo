@@ -26,9 +26,9 @@ interface ReaderInterface
     /**
      * Stream a sheet's rows as Cell objects (rich). Keys are 1-based row numbers.
      * Null selects the first sheet. Numeric cells styled with a date number
-     * format come back as `CellType::Date` with the value as a **1900-system**
+     * format come back as `CellType::DATE` with the value as a **1900-system**
      * Excel serial (legacy `date1904` workbooks are normalized, ISO `t="d"`
-     * cells converted — see ExcelDate); error cells come back as `CellType::Error`.
+     * cells converted — see ExcelDate); error cells come back as `CellType::ERROR`.
      *
      * @param ?int $sheetIndex
      *

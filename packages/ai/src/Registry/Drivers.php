@@ -208,7 +208,7 @@ final readonly class Drivers
             label: Values::string($settings['label'] ?? '', $name),
             baseUrl: Values::string(
                 $settings['baseUrl'] ?? '',
-                $shape === LlmShape::Anthropic ? 'https://api.anthropic.com/v1' : 'https://api.openai.com/v1',
+                $shape === LlmShape::ANTHROPIC ? 'https://api.anthropic.com/v1' : 'https://api.openai.com/v1',
             ),
             apiKey: Values::string($settings['apiKey'] ?? ''),
             version: Values::string($settings['version'] ?? '', '2023-06-01'),

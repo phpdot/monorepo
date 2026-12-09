@@ -21,6 +21,6 @@ namespace PHPdot\Ai\Registry;
 
 enum LlmShape: string
 {
-    case OpenAi = 'openai';
-    case Anthropic = 'anthropic';
+    case OPEN_AI = 'openai';
+    case ANTHROPIC = 'anthropic';
 }

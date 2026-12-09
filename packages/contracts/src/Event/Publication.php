@@ -36,7 +36,7 @@ final readonly class Publication
         public string $eventType,
         public string $listener,
         public string $payload,
-        public PublicationStatus $status = PublicationStatus::Pending,
+        public PublicationStatus $status = PublicationStatus::PENDING,
         public int $attempts = 0,
         public int $priority = 0,
         public int $delay = 0,

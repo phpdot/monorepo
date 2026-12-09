@@ -13,9 +13,9 @@ namespace PHPdot\Sheets\Engine\Feature;
 
 enum Capability: string
 {
-    case Styles = 'styles';
-    case Charts = 'charts';
-    case Images = 'images';
-    case ConditionalFormatting = 'conditional_formatting';
-    case DataValidation = 'data_validation';
+    case STYLES = 'styles';
+    case CHARTS = 'charts';
+    case IMAGES = 'images';
+    case CONDITIONAL_FORMATTING = 'conditional_formatting';
+    case DATA_VALIDATION = 'data_validation';
 }

@@ -37,7 +37,7 @@ final class ChartTest extends TestCase
         $writer->addRow(['Q1', 10]);
         $writer->addRow(['Q2', 20]);
         $writer->add(new ChartNode(
-            ChartType::Bar,
+            ChartType::BAR,
             [new ChartSeries('Data!$B$2:$B$3', 'Data!$B$1')],
             column: 3,
             row: 0,
@@ -70,9 +70,9 @@ final class ChartTest extends TestCase
 
     public function testChartTypesProduceCorrectPlotElement(): void
     {
-        self::assertStringContainsString('<c:barChart>', $this->chartXmlFor(ChartType::Bar));
-        self::assertStringContainsString('<c:lineChart>', $this->chartXmlFor(ChartType::Line));
-        self::assertStringContainsString('<c:pieChart>', $this->chartXmlFor(ChartType::Pie));
+        self::assertStringContainsString('<c:barChart>', $this->chartXmlFor(ChartType::BAR));
+        self::assertStringContainsString('<c:lineChart>', $this->chartXmlFor(ChartType::LINE));
+        self::assertStringContainsString('<c:pieChart>', $this->chartXmlFor(ChartType::PIE));
     }
 
     public function testImageAndChartShareASingleDrawing(): void
@@ -82,7 +82,7 @@ final class ChartTest extends TestCase
         $writer->startSheet('Data');
         $writer->addRow(['x', 1]);
         $writer->add(new ImageNode("\x89PNGfake", 'png', 0, 3, 32, 32));
-        $writer->add(new ChartNode(ChartType::Pie, [new ChartSeries('Data!$B$1:$B$1')], column: 4, row: 3));
+        $writer->add(new ChartNode(ChartType::PIE, [new ChartSeries('Data!$B$1:$B$1')], column: 4, row: 3));
         $writer->close();
 
         // One drawing part with both a picture and a graphic frame.
@@ -103,7 +103,7 @@ final class ChartTest extends TestCase
         $writer = Spreadsheet::writer($path); // no ->use(new ChartPlugin())
         $writer->startSheet('Data');
         $writer->addRow(['x', 1]);
-        $writer->add(new ChartNode(ChartType::Bar, [new ChartSeries('Data!$B$1:$B$1')], column: 3, row: 0));
+        $writer->add(new ChartNode(ChartType::BAR, [new ChartSeries('Data!$B$1:$B$1')], column: 3, row: 0));
         $writer->close();
 
         self::assertFalse($this->hasMember($path, 'xl/charts/chart1.xml'));

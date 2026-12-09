@@ -14,6 +14,6 @@ namespace PHPdot\Scheduler\Schedule;
 
 enum OverlapPolicy: string
 {
-    case Forbid = 'forbid';
-    case Allow = 'allow';
+    case FORBID = 'forbid';
+    case ALLOW = 'allow';
 }

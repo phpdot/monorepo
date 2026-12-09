@@ -13,11 +13,11 @@ namespace PHPdot\Sheets\Engine\Feature\Chart;
 
 enum ChartType: string
 {
-    case Bar = 'bar';
-    case BarHorizontal = 'barHorizontal';
-    case Line = 'line';
-    case Pie = 'pie';
-    case Area = 'area';
-    case Doughnut = 'doughnut';
-    case Scatter = 'scatter';
+    case BAR = 'bar';
+    case BAR_HORIZONTAL = 'barHorizontal';
+    case LINE = 'line';
+    case PIE = 'pie';
+    case AREA = 'area';
+    case DOUGHNUT = 'doughnut';
+    case SCATTER = 'scatter';
 }

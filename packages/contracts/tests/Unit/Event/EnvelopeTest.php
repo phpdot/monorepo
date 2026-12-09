@@ -40,7 +40,7 @@ final class EnvelopeTest extends TestCase
 
         self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $first->id);
         self::assertNotSame($first->id, $second->id);
-        self::assertSame(PublicationStatus::Pending, $first->status);
+        self::assertSame(PublicationStatus::PENDING, $first->status);
         self::assertSame([0, 7, 60], [$first->attempts, $first->priority, $first->delay]);
         self::assertSame([0, 0], [$second->priority, $second->delay]);
         self::assertNull($first->availableAt);

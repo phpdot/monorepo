@@ -66,10 +66,10 @@ final class WorkerTest extends TestCase
     {
         $id = $this->queued(new AccountChanged($this->envelope(), 'user-1'));
 
-        self::assertSame(WorkOutcome::Completed, $this->worker()->handle($id));
+        self::assertSame(WorkOutcome::COMPLETED, $this->worker()->handle($id));
         self::assertSame(1, $this->listener->calls);
         self::assertEquals(new AccountChanged($this->envelope(), 'user-1'), $this->listener->heard[0]);
-        self::assertSame([PublicationStatus::Completed, ''], [$this->store->find($id)?->status, $this->store->find($id)?->payload]);
+        self::assertSame([PublicationStatus::COMPLETED, ''], [$this->store->find($id)?->status, $this->store->find($id)?->payload]);
     }
 
     #[Test]
@@ -78,9 +78,9 @@ final class WorkerTest extends TestCase
         $id = $this->queued(new AccountChanged($this->envelope(), 'user-1'));
         $worker = $this->worker();
 
-        self::assertSame(WorkOutcome::Completed, $worker->handle($id));
-        self::assertSame(WorkOutcome::Skipped, $worker->handle($id));
-        self::assertSame(WorkOutcome::Skipped, $worker->handle('no-such-id'));
+        self::assertSame(WorkOutcome::COMPLETED, $worker->handle($id));
+        self::assertSame(WorkOutcome::SKIPPED, $worker->handle($id));
+        self::assertSame(WorkOutcome::SKIPPED, $worker->handle('no-such-id'));
         self::assertSame(1, $this->listener->calls);
     }
 
@@ -91,15 +91,15 @@ final class WorkerTest extends TestCase
         $worker = $this->worker();
         $this->listener->fails = new RuntimeException('The listener failed.');
 
-        self::assertSame(WorkOutcome::Retrying, $worker->handle($id));
-        self::assertSame([PublicationStatus::Pending, 1, 'RuntimeException: The listener failed.'], [$this->store->find($id)?->status, $this->store->find($id)?->attempts, $this->store->find($id)?->lastError]);
-        self::assertSame(WorkOutcome::Skipped, $worker->handle($id), 'not before the relay queues it again');
+        self::assertSame(WorkOutcome::RETRYING, $worker->handle($id));
+        self::assertSame([PublicationStatus::PENDING, 1, 'RuntimeException: The listener failed.'], [$this->store->find($id)?->status, $this->store->find($id)?->attempts, $this->store->find($id)?->lastError]);
+        self::assertSame(WorkOutcome::SKIPPED, $worker->handle($id), 'not before the relay queues it again');
 
         $this->listener->fails = null;
         $this->store->advance(61);
         $this->store->claim(10);
 
-        self::assertSame(WorkOutcome::Completed, $worker->handle($id));
+        self::assertSame(WorkOutcome::COMPLETED, $worker->handle($id));
         self::assertSame(2, $this->listener->calls);
     }
 
@@ -117,9 +117,9 @@ final class WorkerTest extends TestCase
             $this->store->claim(10);
         }
 
-        self::assertSame([WorkOutcome::Retrying, WorkOutcome::Retrying, WorkOutcome::Failed], $outcomes);
-        self::assertSame([PublicationStatus::Failed, 3], [$this->store->find($id)?->status, $this->store->find($id)?->attempts]);
-        self::assertSame(WorkOutcome::Skipped, $worker->handle($id));
+        self::assertSame([WorkOutcome::RETRYING, WorkOutcome::RETRYING, WorkOutcome::FAILED], $outcomes);
+        self::assertSame([PublicationStatus::FAILED, 3], [$this->store->find($id)?->status, $this->store->find($id)?->attempts]);
+        self::assertSame(WorkOutcome::SKIPPED, $worker->handle($id));
         self::assertSame(3, $this->listener->calls);
     }
 
@@ -129,8 +129,8 @@ final class WorkerTest extends TestCase
         $id = $this->queued(new AccountChanged($this->envelope(), 'user-1'));
         $this->listener->fails = new PermanentFailure('no such address');
 
-        self::assertSame(WorkOutcome::Failed, $this->worker()->handle($id));
-        self::assertSame([PublicationStatus::Failed, 1], [$this->store->find($id)?->status, $this->store->find($id)?->attempts]);
+        self::assertSame(WorkOutcome::FAILED, $this->worker()->handle($id));
+        self::assertSame([PublicationStatus::FAILED, 1], [$this->store->find($id)?->status, $this->store->find($id)?->attempts]);
     }
 
     #[Test]
@@ -144,7 +144,7 @@ final class WorkerTest extends TestCase
             $this->store->claim(10);
         }
 
-        self::assertSame(WorkOutcome::Failed, $this->worker()->handle($id));
+        self::assertSame(WorkOutcome::FAILED, $this->worker()->handle($id));
         self::assertSame(0, $this->listener->calls, 'the listener is not run a fourth time');
         self::assertStringContainsString('attempts are spent', (string) $this->store->find($id)?->lastError);
     }
@@ -155,8 +155,8 @@ final class WorkerTest extends TestCase
         $sync = $this->queued(new AccountChanged($this->envelope(), 'user-1'), stdClass::class);
         $unknown = $this->queued(new AccountChanged($this->envelope('event-2'), 'user-1'), 'App\\Nobody');
 
-        self::assertSame(WorkOutcome::Failed, $this->worker()->handle($sync));
-        self::assertSame(WorkOutcome::Failed, $this->worker()->handle($unknown));
+        self::assertSame(WorkOutcome::FAILED, $this->worker()->handle($sync));
+        self::assertSame(WorkOutcome::FAILED, $this->worker()->handle($unknown));
         self::assertStringContainsString('is not an enabled async listener', (string) $this->store->find($sync)?->lastError);
         self::assertSame(0, $this->listener->calls);
     }
@@ -175,7 +175,7 @@ final class WorkerTest extends TestCase
         $this->store->claim(10);
 
         foreach ($ids as $id) {
-            self::assertSame(WorkOutcome::Failed, $this->worker()->handle($id));
+            self::assertSame(WorkOutcome::FAILED, $this->worker()->handle($id));
             self::assertStringContainsString('is not a background event', (string) $this->store->find($id)?->lastError);
         }
 
@@ -189,8 +189,8 @@ final class WorkerTest extends TestCase
         $this->store->record([$publication]);
         $this->store->claim(10);
 
-        self::assertSame(WorkOutcome::Failed, $this->worker()->handle($publication->id));
-        self::assertSame(PublicationStatus::Failed, $this->store->find($publication->id)?->status);
+        self::assertSame(WorkOutcome::FAILED, $this->worker()->handle($publication->id));
+        self::assertSame(PublicationStatus::FAILED, $this->store->find($publication->id)?->status);
         self::assertSame(0, $this->listener->calls);
     }
 
@@ -199,7 +199,7 @@ final class WorkerTest extends TestCase
     {
         $id = $this->queued(new ExternalAccountConnected($this->envelope(), 'user-1', 'google'));
 
-        self::assertSame(WorkOutcome::Failed, $this->worker()->handle($id));
+        self::assertSame(WorkOutcome::FAILED, $this->worker()->handle($id));
         self::assertSame(0, $this->listener->calls);
     }
 
@@ -208,7 +208,7 @@ final class WorkerTest extends TestCase
     {
         $id = $this->queued(new AccountChanged($this->envelope(), 'user-1'), 'NotCallable');
 
-        self::assertSame(WorkOutcome::Retrying, $this->worker(['NotCallable' => new stdClass()])->handle($id));
+        self::assertSame(WorkOutcome::RETRYING, $this->worker(['NotCallable' => new stdClass()])->handle($id));
         self::assertStringContainsString('cannot be called', (string) $this->store->find($id)?->lastError);
     }
 
@@ -226,7 +226,7 @@ final class WorkerTest extends TestCase
 
         $worker = new Worker($this->store, $this->serializer, $this->listeners, new Services([CountingListener::class => $listener]), $before);
 
-        self::assertSame(WorkOutcome::Completed, $worker->handle($id));
+        self::assertSame(WorkOutcome::COMPLETED, $worker->handle($id));
         self::assertSame(['before:user-1', 'listener'], $order);
     }
 
@@ -238,7 +238,7 @@ final class WorkerTest extends TestCase
             throw new RuntimeException('no such user');
         });
 
-        self::assertSame(WorkOutcome::Retrying, $worker->handle($id));
+        self::assertSame(WorkOutcome::RETRYING, $worker->handle($id));
         self::assertSame(0, $this->listener->calls);
     }
 
@@ -260,7 +260,7 @@ final class WorkerTest extends TestCase
             TraceKernelInterface::class => $this->traces($order),
         ]), $before);
 
-        self::assertSame(WorkOutcome::Completed, $worker->handle($id));
+        self::assertSame(WorkOutcome::COMPLETED, $worker->handle($id));
         self::assertSame([
             'trace opens: ' . CountingListener::class . ' continuing 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
             'runs as user:42',
@@ -283,7 +283,7 @@ final class WorkerTest extends TestCase
             TraceKernelInterface::class => $this->traces($order),
         ]));
 
-        self::assertSame(WorkOutcome::Completed, $worker->handle($id));
+        self::assertSame(WorkOutcome::COMPLETED, $worker->handle($id));
         self::assertSame(['trace opens: ' . CountingListener::class . ' continuing nothing', 'trace closes'], $order);
         self::assertSame(1, $this->listener->calls);
     }
@@ -301,7 +301,7 @@ final class WorkerTest extends TestCase
 
         $worker = new Worker($this->store, $this->serializer, $this->listeners, new Services([CountingListener::class => $this->listener, ActorRunnerInterface::class => $refusing]));
 
-        self::assertSame(WorkOutcome::Retrying, $worker->handle($id));
+        self::assertSame(WorkOutcome::RETRYING, $worker->handle($id));
         self::assertSame(0, $this->listener->calls);
         self::assertStringContainsString('nobody is named alien:9', (string) $this->store->find($id)?->lastError);
     }
@@ -321,9 +321,9 @@ final class WorkerTest extends TestCase
             TraceKernelInterface::class => $this->traces($order),
         ]));
 
-        self::assertSame(WorkOutcome::Retrying, $worker->handle($id));
+        self::assertSame(WorkOutcome::RETRYING, $worker->handle($id));
         self::assertSame(['trace opens: ' . CountingListener::class . ' continuing nothing', 'runs as user:42', 'stops running as user:42', 'trace closes'], $order);
-        self::assertSame(PublicationStatus::Pending, $this->store->find($id)?->status);
+        self::assertSame(PublicationStatus::PENDING, $this->store->find($id)?->status);
     }
 
     #[Test]
@@ -353,7 +353,7 @@ final class WorkerTest extends TestCase
             new CoreTracer($scope, $writer),
         );
 
-        self::assertSame(WorkOutcome::Retrying, $worker->handle($id));
+        self::assertSame(WorkOutcome::RETRYING, $worker->handle($id));
 
         $spans = array_values(array_filter($writer->records, static fn(array $record): bool => $record['type'] === 'span'));
         $logs = array_values(array_filter($writer->records, static fn(array $record): bool => $record['type'] === 'log'));

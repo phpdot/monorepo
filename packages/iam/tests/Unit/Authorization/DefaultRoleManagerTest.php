@@ -432,7 +432,7 @@ final class PermissionsDouble implements PermissionRepositoryInterface
             'Name',
             '',
             $id === 2,
-            $id === 3 ? PermissionStatus::Orphaned : PermissionStatus::Active,
+            $id === 3 ? PermissionStatus::ORPHANED : PermissionStatus::ACTIVE,
             'Fixture::KEY',
         );
     }

@@ -49,7 +49,7 @@ final class QrBridgeTest extends TestCase
     {
         self::assertStringStartsWith(
             'data:image/png;base64,',
-            $this->bridge->dataUri($this->totp, 'alice', 'phpdot', ImageFormat::Png),
+            $this->bridge->dataUri($this->totp, 'alice', 'phpdot', ImageFormat::PNG),
         );
     }
 }

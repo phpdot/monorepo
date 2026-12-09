@@ -19,7 +19,7 @@ namespace PHPdot\Iam\Authorization\Enum;
 
 enum PermissionStatus: string
 {
-    case Active = 'active';
+    case ACTIVE = 'active';
 
-    case Orphaned = 'orphaned';
+    case ORPHANED = 'orphaned';
 }

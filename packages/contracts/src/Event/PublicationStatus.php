@@ -14,9 +14,9 @@ namespace PHPdot\Contracts\Event;
 
 enum PublicationStatus: string
 {
-    case Pending = 'pending';
-    case Queued = 'queued';
-    case Processing = 'processing';
-    case Completed = 'completed';
-    case Failed = 'failed';
+    case PENDING = 'pending';
+    case QUEUED = 'queued';
+    case PROCESSING = 'processing';
+    case COMPLETED = 'completed';
+    case FAILED = 'failed';
 }

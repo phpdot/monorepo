@@ -13,8 +13,8 @@ namespace PHPdot\Iam\SecondStep;
 
 enum PasskeyRemoval
 {
-    case Removed;
-    case TurnedOff;
-    case NoSuchPasskey;
-    case LastWayIn;
+    case REMOVED;
+    case TURNED_OFF;
+    case NO_SUCH_PASSKEY;
+    case LAST_WAY_IN;
 }

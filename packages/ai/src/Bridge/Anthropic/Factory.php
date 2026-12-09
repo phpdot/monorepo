@@ -21,7 +21,7 @@ final class Factory implements DriverFactoryInterface
 {
     public function shape(): LlmShape
     {
-        return LlmShape::Anthropic;
+        return LlmShape::ANTHROPIC;
     }
 
     /**

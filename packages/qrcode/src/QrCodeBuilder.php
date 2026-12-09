@@ -11,7 +11,7 @@ declare(strict_types=1);
  * renderer and return the result.
  *
  *     $svg = $factory->create('https://phpdot.com')
- *         ->errorCorrection(ErrorCorrection::High)
+ *         ->errorCorrection(ErrorCorrection::HIGH)
  *         ->size(400)
  *         ->foreground(Color::fromHex('#0b5'))
  *         ->toSvg();
@@ -54,7 +54,7 @@ final readonly class QrCodeBuilder
         private PngRenderer $png,
         private DataUriRenderer $dataUri,
         private string $data = '',
-        private ErrorCorrection $level = ErrorCorrection::Medium,
+        private ErrorCorrection $level = ErrorCorrection::MEDIUM,
         private string $encoding = Encoder::DEFAULT_ENCODING,
         private int|null $forceVersion = null,
         private bool $eci = true,
@@ -235,11 +235,11 @@ final readonly class QrCodeBuilder
      *
      * @return string
      */
-    public function toDataUri(ImageFormat $format = ImageFormat::Svg): string
+    public function toDataUri(ImageFormat $format = ImageFormat::SVG): string
     {
         $renderer = match ($format) {
-            ImageFormat::Svg => $this->svg,
-            ImageFormat::Png => $this->png,
+            ImageFormat::SVG => $this->svg,
+            ImageFormat::PNG => $this->png,
         };
 
         return $this->dataUri->render($renderer, $this->toMatrix(), $this->options);

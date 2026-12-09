@@ -13,8 +13,8 @@ namespace PHPdot\Scheduler\Runner;
 
 enum RunnerOutcome: string
 {
-    case Completed = 'completed';
-    case Failed = 'failed';
-    case TimedOut = 'timed_out';
-    case Interrupted = 'interrupted';
+    case COMPLETED = 'completed';
+    case FAILED = 'failed';
+    case TIMED_OUT = 'timed_out';
+    case INTERRUPTED = 'interrupted';
 }

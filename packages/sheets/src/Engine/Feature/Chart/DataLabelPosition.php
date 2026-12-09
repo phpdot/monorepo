@@ -15,9 +15,9 @@ namespace PHPdot\Sheets\Engine\Feature\Chart;
 
 enum DataLabelPosition: string
 {
-    case Center = 'ctr';
-    case InsideEnd = 'inEnd';
-    case InsideBase = 'inBase';
-    case OutsideEnd = 'outEnd';
-    case BestFit = 'bestFit';
+    case CENTER = 'ctr';
+    case INSIDE_END = 'inEnd';
+    case INSIDE_BASE = 'inBase';
+    case OUTSIDE_END = 'outEnd';
+    case BEST_FIT = 'bestFit';
 }

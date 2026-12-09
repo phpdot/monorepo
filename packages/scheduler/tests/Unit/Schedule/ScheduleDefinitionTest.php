@@ -27,7 +27,7 @@ final class ScheduleDefinitionTest extends TestCase
         self::assertSame('UTC', $definition->timezone->getName());
         self::assertSame(300, $definition->timeoutSeconds);
         self::assertNull($definition->idleTimeoutSeconds);
-        self::assertSame(OverlapPolicy::Forbid, $definition->overlap);
+        self::assertSame(OverlapPolicy::FORBID, $definition->overlap);
         self::assertSame(90, $definition->graceSeconds);
         self::assertTrue($definition->enabled);
     }
@@ -118,7 +118,7 @@ final class ScheduleDefinitionTest extends TestCase
             'timing' => new ScheduleDefinition(id: 'reports:generate', command: 'dot reports:generate', pattern: Pattern::every('30s')),
             'timeout' => new ScheduleDefinition(id: 'reports:generate', command: 'dot reports:generate', pattern: Pattern::every('60s'), timeoutSeconds: 60),
             'idle timeout' => new ScheduleDefinition(id: 'reports:generate', command: 'dot reports:generate', pattern: Pattern::every('60s'), idleTimeoutSeconds: 30),
-            'overlap' => new ScheduleDefinition(id: 'reports:generate', command: 'dot reports:generate', pattern: Pattern::every('60s'), overlap: OverlapPolicy::Allow),
+            'overlap' => new ScheduleDefinition(id: 'reports:generate', command: 'dot reports:generate', pattern: Pattern::every('60s'), overlap: OverlapPolicy::ALLOW),
             'grace' => new ScheduleDefinition(id: 'reports:generate', command: 'dot reports:generate', pattern: Pattern::every('60s'), graceSeconds: 10),
             'state' => new ScheduleDefinition(id: 'reports:generate', command: 'dot reports:generate', pattern: Pattern::every('60s'), enabled: false),
             'description' => new ScheduleDefinition(id: 'reports:generate', command: 'dot reports:generate', pattern: Pattern::every('60s'), description: 'Nightly'),

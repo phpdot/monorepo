@@ -43,7 +43,7 @@ $factory = new ResponseFactory();
 $tcpServer = new TcpServer(new TcpServerConfig(
     host: '127.0.0.1',
     port: $port,
-    framing: TcpFraming::Length,
+    framing: TcpFraming::LENGTH,
 ));
 
 $handler = new class ($tcpServer, $factory) implements RequestHandlerInterface, TcpHandlerInterface {

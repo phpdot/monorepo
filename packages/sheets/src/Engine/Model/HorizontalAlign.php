@@ -13,9 +13,9 @@ namespace PHPdot\Sheets\Engine\Model;
 
 enum HorizontalAlign: string
 {
-    case Left = 'left';
-    case Center = 'center';
-    case Right = 'right';
-    case Fill = 'fill';
-    case Justify = 'justify';
+    case LEFT = 'left';
+    case CENTER = 'center';
+    case RIGHT = 'right';
+    case FILL = 'fill';
+    case JUSTIFY = 'justify';
 }

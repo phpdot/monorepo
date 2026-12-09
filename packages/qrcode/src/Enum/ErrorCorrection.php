@@ -16,10 +16,10 @@ namespace PHPdot\QrCode\Enum;
 
 enum ErrorCorrection: string
 {
-    case Low = 'L';
-    case Medium = 'M';
-    case Quartile = 'Q';
-    case High = 'H';
+    case LOW = 'L';
+    case MEDIUM = 'M';
+    case QUARTILE = 'Q';
+    case HIGH = 'H';
 
     /**
      * Approximate fraction of the symbol that can be restored at this level.
@@ -29,10 +29,10 @@ enum ErrorCorrection: string
     public function recoveryRate(): float
     {
         return match ($this) {
-            self::Low => 0.07,
-            self::Medium => 0.15,
-            self::Quartile => 0.25,
-            self::High => 0.30,
+            self::LOW => 0.07,
+            self::MEDIUM => 0.15,
+            self::QUARTILE => 0.25,
+            self::HIGH => 0.30,
         };
     }
 }

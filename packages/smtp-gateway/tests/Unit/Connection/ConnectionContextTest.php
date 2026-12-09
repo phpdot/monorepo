@@ -117,10 +117,10 @@ final class ConnectionContextTest extends TestCase
     #[Test]
     public function stateDelegatesToStateMachine(): void
     {
-        self::assertSame(SessionState::Connected, $this->context->state());
+        self::assertSame(SessionState::CONNECTED, $this->context->state());
 
         $this->stateMachine->greeted();
-        self::assertSame(SessionState::Greeted, $this->context->state());
+        self::assertSame(SessionState::GREETED, $this->context->state());
     }
 
     #[Test]

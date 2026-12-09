@@ -43,7 +43,7 @@ final class Totp extends Otp
      */
     public function __construct(
         Secret $secret,
-        Algorithm $algorithm = Algorithm::Sha1,
+        Algorithm $algorithm = Algorithm::SHA1,
         int $digits = 6,
         private readonly int $period = 30,
         private readonly ClockInterface $clock = new SystemClock(),

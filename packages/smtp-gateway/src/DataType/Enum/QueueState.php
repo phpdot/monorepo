@@ -13,8 +13,8 @@ namespace PHPdot\Mail\Gateway\DataType\Enum;
 
 enum QueueState: string
 {
-    case Pending = 'pending';
-    case Sending = 'sending';
-    case Sent = 'sent';
-    case Failed = 'failed';
+    case PENDING = 'pending';
+    case SENDING = 'sending';
+    case SENT = 'sent';
+    case FAILED = 'failed';
 }

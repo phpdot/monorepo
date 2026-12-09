@@ -22,7 +22,7 @@ final class SvgRendererTest extends TestCase
 
     public function test_format(): void
     {
-        self::assertSame(ImageFormat::Svg, $this->renderer->format());
+        self::assertSame(ImageFormat::SVG, $this->renderer->format());
     }
 
     public function test_produces_well_formed_svg(): void

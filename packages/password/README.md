@@ -91,8 +91,8 @@ The answer is an enum; an application maps each case to its own error. With
 use PHPdot\Password\Validation\PasswordRules;
 
 $rules = PasswordRules::for($policy, [
-    PasswordProblem::TooShort->value => AuthErrors::PASSWORD_TOO_SHORT,
-    PasswordProblem::Common->value   => AuthErrors::PASSWORD_COMMON,
+    PasswordProblem::TOO_SHORT->value => AuthErrors::PASSWORD_TOO_SHORT,
+    PasswordProblem::COMMON->value   => AuthErrors::PASSWORD_COMMON,
     // a problem without an error is not checked as a rule
 ], about: [$email, $name]);
 ```

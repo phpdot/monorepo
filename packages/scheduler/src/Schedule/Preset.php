@@ -15,10 +15,10 @@ namespace PHPdot\Scheduler\Schedule;
 
 enum Preset: string
 {
-    case EveryMinute = 'every-minute';
-    case EveryFiveMinutes = 'every-5-minutes';
-    case Hourly = 'hourly';
-    case DailyMidnight = 'daily-midnight';
+    case EVERY_MINUTE = 'every-minute';
+    case EVERY_FIVE_MINUTES = 'every-5-minutes';
+    case HOURLY = 'hourly';
+    case DAILY_MIDNIGHT = 'daily-midnight';
 
     /**
      * @param string $scheduleId The seed spreading staggered presets
@@ -28,10 +28,10 @@ enum Preset: string
     public function expression(string $scheduleId): string
     {
         return match ($this) {
-            self::EveryMinute => '60s',
-            self::EveryFiveMinutes => '300s',
-            self::Hourly => '0 * * * *',
-            self::DailyMidnight => sprintf('%d 0 * * *', crc32($scheduleId) % 60),
+            self::EVERY_MINUTE => '60s',
+            self::EVERY_FIVE_MINUTES => '300s',
+            self::HOURLY => '0 * * * *',
+            self::DAILY_MIDNIGHT => sprintf('%d 0 * * *', crc32($scheduleId) % 60),
         };
     }
 

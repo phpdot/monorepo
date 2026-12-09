@@ -21,14 +21,14 @@ final class ReplyBuilderTest extends TestCase
     #[Test]
     public function singleLineReply(): void
     {
-        $reply = $this->rb->reply(ReplyCode::Ok, 'OK');
+        $reply = $this->rb->reply(ReplyCode::OK, 'OK');
         self::assertSame("250 OK\r\n", $reply);
     }
 
     #[Test]
     public function multiLineReply(): void
     {
-        $reply = $this->rb->multiLine(ReplyCode::Ok, ['Hello', 'SIZE 25000000', 'STARTTLS']);
+        $reply = $this->rb->multiLine(ReplyCode::OK, ['Hello', 'SIZE 25000000', 'STARTTLS']);
         self::assertSame("250-Hello\r\n250-SIZE 25000000\r\n250 STARTTLS\r\n", $reply);
     }
 

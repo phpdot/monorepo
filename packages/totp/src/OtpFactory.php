@@ -54,7 +54,7 @@ final readonly class OtpFactory
      */
     public function totp(
         Secret $secret,
-        Algorithm $algorithm = Algorithm::Sha1,
+        Algorithm $algorithm = Algorithm::SHA1,
         int $digits = 6,
         int $period = 30,
         int $epoch = 0,
@@ -73,7 +73,7 @@ final readonly class OtpFactory
      */
     public function hotp(
         Secret $secret,
-        Algorithm $algorithm = Algorithm::Sha1,
+        Algorithm $algorithm = Algorithm::SHA1,
         int $digits = 6,
     ): Hotp {
         return new Hotp($secret, $algorithm, $digits);

@@ -13,15 +13,15 @@ namespace PHPdot\Scheduler\Engine;
 
 enum TickResult: string
 {
-    case NotDue = 'not_due';
-    case HostBusy = 'host_busy';
-    case OverlapSkipped = 'overlap_skipped';
-    case ClaimLost = 'claim_lost';
-    case PatternError = 'pattern_error';
-    case StoreError = 'store_error';
-    case Succeeded = 'succeeded';
-    case Failed = 'failed';
-    case TimedOut = 'timed_out';
-    case Interrupted = 'interrupted';
-    case Fenced = 'fenced';
+    case NOT_DUE = 'not_due';
+    case HOST_BUSY = 'host_busy';
+    case OVERLAP_SKIPPED = 'overlap_skipped';
+    case CLAIM_LOST = 'claim_lost';
+    case PATTERN_ERROR = 'pattern_error';
+    case STORE_ERROR = 'store_error';
+    case SUCCEEDED = 'succeeded';
+    case FAILED = 'failed';
+    case TIMED_OUT = 'timed_out';
+    case INTERRUPTED = 'interrupted';
+    case FENCED = 'fenced';
 }

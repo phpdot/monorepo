@@ -68,7 +68,7 @@ use PHPdot\QrCode\Color;
 use PHPdot\QrCode\Enum\ErrorCorrection;
 
 $png = $qr->create('WIFI:T:WPA;S:phpdot;P:secret;;')
-    ->errorCorrection(ErrorCorrection::High)
+    ->errorCorrection(ErrorCorrection::HIGH)
     ->size(512)
     ->margin(2)
     ->foreground(Color::fromHex('#101828'))

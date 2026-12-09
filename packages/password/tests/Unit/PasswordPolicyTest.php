@@ -34,27 +34,27 @@ final class PasswordPolicyTest extends TestCase
     public static function passwords(): array
     {
         return [
-            'nothing' => ['', PasswordProblem::TooShort],
-            'nine characters' => ['abcdefghi', PasswordProblem::TooShort],
+            'nothing' => ['', PasswordProblem::TOO_SHORT],
+            'nine characters' => ['abcdefghi', PasswordProblem::TOO_SHORT],
             'ten characters' => ['xk4mv9qz2p', null],
             'ten characters of several bytes each' => ['كلمةسرقوية٢', null],
             'the byte ceiling' => [str_repeat('xk4mv9qz', 128), null],
-            'one byte over the ceiling' => [str_repeat('xk4mv9qz', 128) . 'a', PasswordProblem::TooLong],
-            'one character repeated' => ['aaaaaaaaaa', PasswordProblem::Weak],
-            'one character of several bytes repeated' => [str_repeat('ك', 10), PasswordProblem::Weak],
-            'a keyboard row' => ['qwertyuiop', PasswordProblem::Weak],
-            'a keyboard row in another case' => ['QwertyUiop', PasswordProblem::Weak],
-            'the digits in order' => ['1234567890', PasswordProblem::Weak],
-            'the digits backwards' => ['0987654321', PasswordProblem::Weak],
-            'the alphabet' => ['abcdefghij', PasswordProblem::Weak],
-            'two sequences' => ['1234abcdef', PasswordProblem::Weak],
-            'a keyboard row then digits' => ['qwerty123456', PasswordProblem::Weak],
-            'a short piece repeated' => ['abababababab', PasswordProblem::Weak],
-            'a common password' => ['homelesspa', PasswordProblem::Common],
-            'a common password in another case' => ['Passer2009', PasswordProblem::Common],
-            'a common password that is no pattern' => ['1q2w3e4r5t', PasswordProblem::Common],
+            'one byte over the ceiling' => [str_repeat('xk4mv9qz', 128) . 'a', PasswordProblem::TOO_LONG],
+            'one character repeated' => ['aaaaaaaaaa', PasswordProblem::WEAK],
+            'one character of several bytes repeated' => [str_repeat('ك', 10), PasswordProblem::WEAK],
+            'a keyboard row' => ['qwertyuiop', PasswordProblem::WEAK],
+            'a keyboard row in another case' => ['QwertyUiop', PasswordProblem::WEAK],
+            'the digits in order' => ['1234567890', PasswordProblem::WEAK],
+            'the digits backwards' => ['0987654321', PasswordProblem::WEAK],
+            'the alphabet' => ['abcdefghij', PasswordProblem::WEAK],
+            'two sequences' => ['1234abcdef', PasswordProblem::WEAK],
+            'a keyboard row then digits' => ['qwerty123456', PasswordProblem::WEAK],
+            'a short piece repeated' => ['abababababab', PasswordProblem::WEAK],
+            'a common password' => ['homelesspa', PasswordProblem::COMMON],
+            'a common password in another case' => ['Passer2009', PasswordProblem::COMMON],
+            'a common password that is no pattern' => ['1q2w3e4r5t', PasswordProblem::COMMON],
             'a long passphrase' => ['correct horse battery', null],
-            'a password known from a breach' => [self::BREACHED, PasswordProblem::Breached],
+            'a password known from a breach' => [self::BREACHED, PasswordProblem::BREACHED],
         ];
     }
 
@@ -72,16 +72,16 @@ final class PasswordPolicyTest extends TestCase
         $about = ['ada.king@example.test', 'Ada Lovelace'];
 
         foreach (['my-net5-password', 'NET5 forever and ever', 'ｎｅｔ５ is fullwidth', 'N.e.t.5 with dots!', 'lovelace-river-91', 'adaking-garden-7', 'ada.king1234567'] as $built) {
-            self::assertSame(PasswordProblem::Personal, $policy->check($built, $about), $built);
+            self::assertSame(PasswordProblem::PERSONAL, $policy->check($built, $about), $built);
         }
 
         foreach (['amber lattice voyage 53', 'ada-is-only-three-letters'] as $fine) {
             self::assertNull($policy->check($fine, $about), $fine . ' is not built on the person');
         }
 
-        self::assertSame(PasswordProblem::Personal, $policy->check('José2024!!', ['someone@example.test', 'José Ramos']), 'a name with an accent counts whole');
-        self::assertSame(PasswordProblem::Personal, $policy->check("someone\xffwrote this", ['someone@example.test', 'Grace Hopper']), 'bytes that are not UTF-8 never slip past the rule');
-        self::assertSame(PasswordProblem::Personal, $policy->check('محمود-2026-بيت', ['someone@example.test', 'محمود حسن']), 'a name in another script counts too');
+        self::assertSame(PasswordProblem::PERSONAL, $policy->check('José2024!!', ['someone@example.test', 'José Ramos']), 'a name with an accent counts whole');
+        self::assertSame(PasswordProblem::PERSONAL, $policy->check("someone\xffwrote this", ['someone@example.test', 'Grace Hopper']), 'bytes that are not UTF-8 never slip past the rule');
+        self::assertSame(PasswordProblem::PERSONAL, $policy->check('محمود-2026-بيت', ['someone@example.test', 'محمود حسن']), 'a name in another script counts too');
     }
 
     #[Test]
@@ -89,7 +89,7 @@ final class PasswordPolicyTest extends TestCase
     {
         $policy = $this->policy(new FakeBreachLookup());
 
-        self::assertSame(PasswordProblem::Personal, $policy->check('k3vq9zmp-is-in-the-name', ['u-k3vq9zmp']));
+        self::assertSame(PasswordProblem::PERSONAL, $policy->check('k3vq9zmp-is-in-the-name', ['u-k3vq9zmp']));
         self::assertNull($policy->check('k3vq9zmp-is-in-the-name', []), 'a generated username means nothing in a password');
     }
 
@@ -151,8 +151,8 @@ final class PasswordPolicyTest extends TestCase
     {
         $policy = $this->policy(new FakeBreachLookup(), new PasswordConfig(minLength: 8));
 
-        self::assertSame(PasswordProblem::Common, $policy->check('password1'));
-        self::assertSame(PasswordProblem::Common, $policy->check('iloveyou1'));
+        self::assertSame(PasswordProblem::COMMON, $policy->check('password1'));
+        self::assertSame(PasswordProblem::COMMON, $policy->check('iloveyou1'));
         self::assertNull($policy->check('xk4mv9qz'));
     }
 

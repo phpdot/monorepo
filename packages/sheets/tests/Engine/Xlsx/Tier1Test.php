@@ -35,7 +35,7 @@ final class Tier1Test extends TestCase
     public function testBordersRenderToStylesAndCellXf(): void
     {
         $styles = $this->stylesFor(
-            (new Style())->withBorder(BorderStyle::Thin, Color::hex('#FF0000')),
+            (new Style())->withBorder(BorderStyle::THIN, Color::hex('#FF0000')),
         );
 
         self::assertStringContainsString('<borders count="2">', $styles);
@@ -59,8 +59,8 @@ final class Tier1Test extends TestCase
     {
         $styles = $this->stylesFor(
             (new Style())
-                ->withHorizontalAlign(HorizontalAlign::Center)
-                ->withVerticalAlign(VerticalAlign::Center)
+                ->withHorizontalAlign(HorizontalAlign::CENTER)
+                ->withVerticalAlign(VerticalAlign::CENTER)
                 ->withWrapText(),
         );
 
@@ -109,7 +109,7 @@ final class Tier1Test extends TestCase
         $writer = Spreadsheet::writer($path);
         $writer->startSheet('Data');
         $writer->addRow(['tall'], null, 30.0);
-        $writer->addRowObject(new Row([new Cell('also tall', CellType::String)], null, 22.5));
+        $writer->addRowObject(new Row([new Cell('also tall', CellType::STRING)], null, 22.5));
         $writer->close();
 
         $sheet = $this->member($path, 'xl/worksheets/sheet1.xml');
@@ -133,9 +133,9 @@ final class Tier1Test extends TestCase
                 ->withFontName('Calibri')
                 ->withFontColor(Color::hex('#FFFFFF'))
                 ->withBackgroundColor(Color::hex('#2E5496'))
-                ->withHorizontalAlign(HorizontalAlign::Center)
+                ->withHorizontalAlign(HorizontalAlign::CENTER)
                 ->withWrapText()
-                ->withBorder(BorderStyle::Medium)
+                ->withBorder(BorderStyle::MEDIUM)
                 ->withNumberFormat(NumberFormats::PERCENT_2),
         );
 
