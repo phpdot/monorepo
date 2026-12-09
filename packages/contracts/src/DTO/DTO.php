@@ -19,8 +19,10 @@ declare(strict_types=1);
  * same way: a row this application selected cannot be invalid, a query string
  * must degrade, a write body must be rejected. One `fromArray()` here would
  * force all three through the coercion the first one wants — which silently
- * turns a missing email into `''` on the boundary that needed an error. The
- * builder of each DTO owns its construction rule instead.
+ * turns a missing email into `''` on the boundary that needed an error. A DTO
+ * carries data only, so the rule lives with whoever builds it: the repository
+ * maps a row to an EntityDTO, the service narrows a plain array into a
+ * FilterDTO or a SaveDTO and judges it.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT

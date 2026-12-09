@@ -10,12 +10,11 @@ declare(strict_types=1);
  * uniqueness or state rule may still reject it. Audit reads this
  * classification to know a change was attempted.
  *
- * Construction rule: a named constructor that VALIDATES and REJECTS. It has no
- * `fromArray()`, and the reason is sharper here than anywhere else — coercion
- * turns a missing required value into a default, so `To::string(null)` would
- * store a user with an empty email rather than failing. A FilterDTO degrades
- * because a wrong question deserves a sane answer; a SaveDTO must not, because
- * a wrong write deserves an error.
+ * It carries data only: no named constructor, no `fromArray()`, no validation.
+ * The service narrows a plain array into it (`submitted(array $input)`), one
+ * method every door uses, and the service judges it when it saves: a wrong
+ * write is answered with an error there, never turned into a default here. A
+ * SaveDTO holds what was sent, as sent, so a refused form can be shown again.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
