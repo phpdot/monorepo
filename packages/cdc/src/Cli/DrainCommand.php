@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace PHPdot\Cdc\Cli;
 
 use DateTimeImmutable;
-use PHPdot\Cdc\Config\CdcConfig;
 use PHPdot\Cdc\Drain;
 use PHPdot\Console\Command;
 use PHPdot\Contracts\Cdc\ChangeSourceInterface;
@@ -30,18 +29,16 @@ final class DrainCommand extends Command
     public function __construct(
         private readonly ChangeSourceInterface $source,
         private readonly Drain $drain,
-        private readonly CdcConfig $config,
     ) {
         parent::__construct();
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $output->writeln(sprintf('Draining — changes older than %ds are told as late.', $this->config->staleAfterSeconds));
+        $output->writeln('Draining — each change is told to the listeners of its table.');
 
         $this->source->consume(function (string $body) use ($output): void {
-            $now = new DateTimeImmutable();
-            $output->writeln($now->format('H:i:s') . '  ' . $this->drain->take($body, $now));
+            $output->writeln(new DateTimeImmutable()->format('H:i:s') . '  ' . $this->drain->take($body));
         });
 
         $this->error($output, 'The source ended the stream.');

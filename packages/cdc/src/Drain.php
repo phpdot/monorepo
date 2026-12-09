@@ -6,10 +6,8 @@ declare(strict_types=1);
  * One change message in; the listeners of its table told. Every message is settled here and
  * the outcome said in one line: a message is never retried.
  *
- * A change told in time is a RowChanged. One that reached the drain too long after its commit
- * is a RowLate instead, told as its row stands now — so a row told late moments ago is not told
- * again. When the drain falls behind a flood, the same rows change thousands of times; telling
- * each would keep it behind and bury every reader.
+ * Every change is told as a RowChanged, however long after its commit it arrives: a listener
+ * takes the id and reads the row again, so a late change still sends the row as it stands.
  *
  * A listener that throws costs only itself: the others still hear the change, the failure is
  * logged, and the next message is taken.
@@ -21,7 +19,6 @@ declare(strict_types=1);
 namespace PHPdot\Cdc;
 
 use DateTimeImmutable;
-use PHPdot\Cdc\Config\CdcConfig;
 use PHPdot\Contracts\Logs\TraceKernelInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use Psr\Container\ContainerInterface;
@@ -29,18 +26,10 @@ use Throwable;
 
 final class Drain
 {
-    private const int REMEMBERED = 50000;
-
-    /**
-     * @var array<string, int> Rows told late, and when
-     */
-    private array $told = [];
-
     public function __construct(
         private readonly ChangeListeners $listeners,
         private readonly ContainerInterface $container,
         private readonly TracerInterface $tracer,
-        private readonly CdcConfig $config,
     ) {}
 
     /**
@@ -48,7 +37,7 @@ final class Drain
      *
      * @param list<class-string> $listeners
      */
-    private function tell(array $listeners, RowChanged|RowLate $change, string $committed, bool $traced): Throwable|null
+    private function tell(array $listeners, RowChanged $change, string $committed, bool $traced): Throwable|null
     {
         $failed = null;
 
@@ -83,11 +72,10 @@ final class Drain
      * Settles one message and says, in a line, what became of it.
      *
      * @param string $body The change message
-     * @param DateTimeImmutable $now
      *
      * @return string
      */
-    public function take(string $body, DateTimeImmutable $now): string
+    public function take(string $body): string
     {
         $message = json_decode($body, true);
 
@@ -120,27 +108,19 @@ final class Drain
             return "{$line} → malformed: commit time {$committed}";
         }
 
-        $age = $now->getTimestamp() - $committedAt->getTimestamp();
-        $late = $age > $this->config->staleAfterSeconds;
-        $listeners = $this->listeners->of($table, $action, $late);
+        $listeners = $this->listeners->of($table, $action);
 
         if ($listeners === []) {
-            return $late ? "{$line} → stale ({$age}s), skipped" : "{$line} → no listener, skipped";
+            return "{$line} → no listener, skipped";
         }
 
-        if ($late && $this->toldMomentsAgo($table . ':' . self::key($record), $now->getTimestamp())) {
-            return "{$line} → stale ({$age}s), told moments ago as it stands";
-        }
-
-        $change = $late
-            ? new RowLate(table: $table, action: $action, record: $record, committed_at: $committedAt)
-            : new RowChanged(
-                table: $table,
-                action: $action,
-                record: $record,
-                changes: $action === 'update' ? self::row($message['changes'] ?? null) : null,
-                committed_at: $committedAt,
-            );
+        $change = new RowChanged(
+            table: $table,
+            action: $action,
+            record: $record,
+            changes: $action === 'update' ? self::row($message['changes'] ?? null) : null,
+            committed_at: $committedAt,
+        );
 
         $traces = $this->container->has(TraceKernelInterface::class) ? $this->container->get(TraceKernelInterface::class) : null;
         $traced = $traces instanceof TraceKernelInterface;
@@ -151,48 +131,7 @@ final class Drain
             return "{$line} → failed: {$failed->getMessage()}";
         }
 
-        return $late ? "{$line} → stale, committed {$committed} ({$age}s ago), told as late" : "{$line} → dispatched";
-    }
-
-    private function toldMomentsAgo(string $row, int $at): bool
-    {
-        $since = $at - $this->config->coalesceSeconds;
-
-        if (($this->told[$row] ?? PHP_INT_MIN) > $since) {
-            return true;
-        }
-
-        if (count($this->told) > self::REMEMBERED) {
-            $this->told = array_filter($this->told, static fn(int $when): bool => $when > $since);
-        }
-
-        $this->told[$row] = $at;
-
-        return false;
-    }
-
-    /**
-     * Which row a change is to: its id, or — a row joining two others — the ids it joins.
-     *
-     * @param array<string, mixed> $record
-     */
-    private static function key(array $record): string
-    {
-        if (is_scalar($record['id'] ?? null)) {
-            return (string) $record['id'];
-        }
-
-        $ids = [];
-
-        foreach ($record as $column => $value) {
-            if (str_ends_with($column, '_id') && is_scalar($value)) {
-                $ids[$column] = (string) $value;
-            }
-        }
-
-        ksort($ids);
-
-        return implode('/', $ids);
+        return "{$line} → dispatched";
     }
 
     private static function moment(string $committed): DateTimeImmutable|null

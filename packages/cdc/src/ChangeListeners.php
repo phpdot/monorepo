@@ -17,7 +17,6 @@ use PHPdot\Cdc\Attribute\OnChange;
 use PHPdot\Cdc\Exception\InvalidListenerException;
 use ReflectionMethod;
 use ReflectionNamedType;
-use ReflectionUnionType;
 
 final class ChangeListeners
 {
@@ -40,18 +39,17 @@ final class ChangeListeners
      *
      * @param string $table schema.table
      * @param string $action insert, update or delete
-     * @param bool $late Whether the change is told late
      *
      * @throws InvalidListenerException
      *
      * @return list<class-string>
      */
-    public function of(string $table, string $action, bool $late): array
+    public function of(string $table, string $action): array
     {
         $listeners = [];
 
         foreach ($this->all()[$table] ?? [] as $entry) {
-            if (($late ? $entry->late : $entry->inTime) && in_array($action, $entry->actions, true) && !in_array($entry->listener, $listeners, true)) {
+            if (in_array($action, $entry->actions, true) && !in_array($entry->listener, $listeners, true)) {
                 $listeners[] = $entry->listener;
             }
         }
@@ -89,14 +87,12 @@ final class ChangeListeners
                 throw InvalidListenerException::actions($found->class, $mark->table);
             }
 
-            $accepts = self::accepts($found->class);
+            self::mustAcceptAChange($found->class);
 
             $byTable[$mark->table][] = new ChangeListener(
                 table: $mark->table,
                 actions: $mark->actions,
                 listener: $found->class,
-                inTime: in_array(RowChanged::class, $accepts, true),
-                late: in_array(RowLate::class, $accepts, true),
             );
         }
 
@@ -109,10 +105,8 @@ final class ChangeListeners
      * @param class-string $listener
      *
      * @throws InvalidListenerException
-     *
-     * @return list<string>
      */
-    private static function accepts(string $listener): array
+    private static function mustAcceptAChange(string $listener): void
     {
         if (!method_exists($listener, '__invoke')) {
             throw InvalidListenerException::shape($listener);
@@ -121,19 +115,8 @@ final class ChangeListeners
         $parameters = new ReflectionMethod($listener, '__invoke')->getParameters();
         $type = count($parameters) === 1 ? $parameters[0]->getType() : null;
 
-        $names = match (true) {
-            $type instanceof ReflectionNamedType => [$type->getName()],
-            $type instanceof ReflectionUnionType => array_map(
-                static fn(mixed $one): string => $one instanceof ReflectionNamedType ? $one->getName() : '',
-                $type->getTypes(),
-            ),
-            default => [],
-        };
-
-        if ($names === [] || array_diff($names, [RowChanged::class, RowLate::class]) !== []) {
+        if (!$type instanceof ReflectionNamedType || $type->getName() !== RowChanged::class) {
             throw InvalidListenerException::shape($listener);
         }
-
-        return array_values($names);
     }
 }
