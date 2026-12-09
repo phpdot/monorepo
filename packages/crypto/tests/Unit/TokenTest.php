@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace PHPdot\Crypto\Tests\Unit;
 
-use InvalidArgumentException;
 use PHPdot\Crypto\Cli\KeyCommand;
 use PHPdot\Crypto\Config\CryptoConfig;
 use PHPdot\Crypto\Crypto;
+use PHPdot\Crypto\Exception\InvalidTokenException;
 use PHPdot\Crypto\Key;
 use PHPdot\Crypto\Keyring;
 use PHPdot\Crypto\Token;
@@ -37,7 +37,8 @@ final class TokenTest extends TestCase
     #[Test]
     public function aTokenTooShortToBeSafeIsRefused(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidTokenException::class);
+        $this->expectExceptionMessage('A token is at least 16 random bytes.');
 
         Token::generate(15);
     }

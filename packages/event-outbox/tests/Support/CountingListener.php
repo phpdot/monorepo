@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\EventOutbox\Tests\Support;
 
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use Throwable;
 
 final class CountingListener
@@ -21,11 +21,11 @@ final class CountingListener
     public Throwable|null $fails = null;
 
     /**
-     * @var list<AsyncEvent>
+     * @var list<AsyncEventInterface>
      */
     public array $heard = [];
 
-    public function __invoke(AsyncEvent $event): void
+    public function __invoke(AsyncEventInterface $event): void
     {
         $this->calls++;
         $this->heard[] = $event;

@@ -14,16 +14,16 @@ namespace PHPdot\Password\Breach;
 
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
-use PHPdot\Password\Contract\BreachLookup;
-use PHPdot\Password\Contract\RangeSource;
+use PHPdot\Password\Contract\BreachLookupInterface;
+use PHPdot\Password\Contract\RangeSourceInterface;
 use SensitiveParameter;
 
 #[Singleton]
-#[Binds(BreachLookup::class)]
-final readonly class RangeBreachLookup implements BreachLookup
+#[Binds(BreachLookupInterface::class)]
+final readonly class RangeBreachLookup implements BreachLookupInterface
 {
     public function __construct(
-        private RangeSource $source,
+        private RangeSourceInterface $source,
     ) {}
 
     public function breached(#[SensitiveParameter] string $password): bool|null

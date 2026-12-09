@@ -14,9 +14,9 @@ namespace PHPdot\OAuth2\Client\Access;
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Contracts\Security\Secret;
-use PHPdot\OAuth2\Client\Contract\ConnectionStore;
-use PHPdot\OAuth2\Client\Contract\ProviderRepository;
-use PHPdot\OAuth2\Client\Contract\Transport;
+use PHPdot\OAuth2\Client\Contract\ConnectionStoreInterface;
+use PHPdot\OAuth2\Client\Contract\ProviderRepositoryInterface;
+use PHPdot\OAuth2\Client\Contract\TransportInterface;
 use PHPdot\OAuth2\Client\Exception\ConnectionUnavailable;
 use PHPdot\OAuth2\Client\Exception\OAuth2ClientException;
 use PHPdot\OAuth2\Client\Exception\TokenExpired;
@@ -29,10 +29,10 @@ use Throwable;
 final readonly class Connections
 {
     public function __construct(
-        private ConnectionStore $store,
+        private ConnectionStoreInterface $store,
         private CipherInterface $cipher,
-        private ProviderRepository $providers,
-        private Transport $transport,
+        private ProviderRepositoryInterface $providers,
+        private TransportInterface $transport,
     ) {}
 
     /**

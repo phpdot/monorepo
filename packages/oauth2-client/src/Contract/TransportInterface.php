@@ -14,7 +14,7 @@ namespace PHPdot\OAuth2\Client\Contract;
 use PHPdot\OAuth2\Client\Transport\Answer;
 use SensitiveParameter;
 
-interface Transport
+interface TransportInterface
 {
     /**
      * Posts a form and reads the JSON that comes back, whatever its status.

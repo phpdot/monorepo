@@ -17,6 +17,8 @@ use PHPdot\Password\Exception\PasswordException;
 use PHPdot\Password\PasswordHasher;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
+use SensitiveParameter;
 
 final class PasswordHasherTest extends TestCase
 {
@@ -221,15 +223,15 @@ final class PasswordHasherTest extends TestCase
         $parameters = [];
 
         foreach (['hash', 'verify'] as $method) {
-            $parameters[] = new \ReflectionMethod(PasswordHasher::class, $method)->getParameters()[0];
-            $parameters[] = new \ReflectionMethod(PasswordHasherInterface::class, $method)->getParameters()[0];
+            $parameters[] = new ReflectionMethod(PasswordHasher::class, $method)->getParameters()[0];
+            $parameters[] = new ReflectionMethod(PasswordHasherInterface::class, $method)->getParameters()[0];
         }
 
-        $parameters[] = new \ReflectionMethod(PasswordConfig::class, '__construct')->getParameters()[0];
-        $parameters[] = new \ReflectionMethod(PasswordConfig::class, '__construct')->getParameters()[2];
+        $parameters[] = new ReflectionMethod(PasswordConfig::class, '__construct')->getParameters()[0];
+        $parameters[] = new ReflectionMethod(PasswordConfig::class, '__construct')->getParameters()[2];
 
         foreach ($parameters as $parameter) {
-            self::assertNotSame([], $parameter->getAttributes(\SensitiveParameter::class), $parameter->getName());
+            self::assertNotSame([], $parameter->getAttributes(SensitiveParameter::class), $parameter->getName());
         }
     }
 

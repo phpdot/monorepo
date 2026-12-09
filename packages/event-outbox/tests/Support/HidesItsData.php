@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace PHPdot\EventOutbox\Tests\Support;
 
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 
-final readonly class HidesItsData implements AsyncEvent
+final readonly class HidesItsData implements AsyncEventInterface
 {
     public Envelope $envelope;
 

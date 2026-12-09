@@ -62,7 +62,7 @@ final class AsyncDispatchException extends EventException
     public static function notAsyncEvent(string $handlerClass, string $eventClass): self
     {
         return new self(
-            "Event '{$eventClass}' has the async listener '{$handlerClass}' but does not implement AsyncEvent",
+            "Event '{$eventClass}' has the async listener '{$handlerClass}' but does not implement AsyncEventInterface",
             $handlerClass,
             $eventClass,
         );

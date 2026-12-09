@@ -16,7 +16,7 @@ namespace PHPdot\Password;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Password\Config\PasswordConfig;
-use PHPdot\Password\Contract\BreachLookup;
+use PHPdot\Password\Contract\BreachLookupInterface;
 use PHPdot\Password\Exception\PasswordException;
 use PHPdot\Password\Policy\CommonPasswords;
 use PHPdot\Password\Policy\PersonalWords;
@@ -29,12 +29,12 @@ final readonly class PasswordPolicy
 {
     /**
      * @param PasswordConfig $config
-     * @param BreachLookup $breaches
+     * @param BreachLookupInterface $breaches
      * @param ContainerInterface|null $container Asked for a tracer, to say when the lookup could not answer
      */
     public function __construct(
         private PasswordConfig $config,
-        private BreachLookup $breaches,
+        private BreachLookupInterface $breaches,
         private ContainerInterface|null $container,
     ) {}
 

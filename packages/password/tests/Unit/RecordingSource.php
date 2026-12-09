@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 namespace PHPdot\Password\Tests\Unit;
 
-use PHPdot\Password\Contract\RangeSource;
+use PHPdot\Password\Contract\RangeSourceInterface;
 
-final class RecordingSource implements RangeSource
+final class RecordingSource implements RangeSourceInterface
 {
     /**
      * @var list<string>

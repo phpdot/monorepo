@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace PHPdot\EventOutbox\Tests\Support;
 
 use DateTimeImmutable;
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 
-final readonly class Everything implements AsyncEvent
+final readonly class Everything implements AsyncEventInterface
 {
     /**
      * @param array<mixed> $tags

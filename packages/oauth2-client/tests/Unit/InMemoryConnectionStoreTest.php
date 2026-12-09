@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\OAuth2\Client\Tests\Unit;
 
-use PHPdot\OAuth2\Client\Contract\ConnectionStore;
+use PHPdot\OAuth2\Client\Contract\ConnectionStoreInterface;
 use PHPdot\OAuth2\Client\Store\InMemoryConnectionStore;
 use PHPdot\OAuth2\Client\Tests\Support\ConnectionStoreContract;
 
@@ -19,12 +19,12 @@ final class InMemoryConnectionStoreTest extends ConnectionStoreContract
 {
     private InMemoryConnectionStore|null $store = null;
 
-    protected function store(): ConnectionStore
+    protected function store(): ConnectionStoreInterface
     {
         return $this->store ??= new InMemoryConnectionStore();
     }
 
-    protected function another(): ConnectionStore
+    protected function another(): ConnectionStoreInterface
     {
         return $this->store();
     }

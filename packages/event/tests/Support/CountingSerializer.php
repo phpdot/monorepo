@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Support;
 
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use RuntimeException;
 
@@ -31,14 +31,14 @@ final class CountingSerializer implements EventSerializerInterface
         private readonly array $unstorable = [],
     ) {}
 
-    public function serialize(AsyncEvent $event): string
+    public function serialize(AsyncEventInterface $event): string
     {
         $this->serialized++;
 
         return (string) json_encode(get_object_vars($event));
     }
 
-    public function deserialize(string $class, string $payload): AsyncEvent
+    public function deserialize(string $class, string $payload): AsyncEventInterface
     {
         throw new RuntimeException('Not used by these tests.');
     }

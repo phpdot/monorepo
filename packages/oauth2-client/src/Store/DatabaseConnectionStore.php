@@ -17,12 +17,12 @@ use PHPdot\Database\DatabaseConnection;
 use PHPdot\OAuth2\Client\Access\Connection;
 use PHPdot\OAuth2\Client\Access\ConnectionStatus;
 use PHPdot\OAuth2\Client\Config\OAuth2ClientConfig;
-use PHPdot\OAuth2\Client\Contract\ConnectionStore;
+use PHPdot\OAuth2\Client\Contract\ConnectionStoreInterface;
 use Throwable;
 
 #[Scoped]
-#[Binds(ConnectionStore::class)]
-final readonly class DatabaseConnectionStore implements ConnectionStore
+#[Binds(ConnectionStoreInterface::class)]
+final readonly class DatabaseConnectionStore implements ConnectionStoreInterface
 {
     private const int ERROR_LENGTH = 500;
 

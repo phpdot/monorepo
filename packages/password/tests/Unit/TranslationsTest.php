@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+/**
+ * The English text shipped for every password problem, and nothing beside it.
+ *
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
 namespace PHPdot\Password\Tests\Unit;
 
 use PHPdot\Password\PasswordProblem;

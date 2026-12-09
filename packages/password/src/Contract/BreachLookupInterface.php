@@ -13,7 +13,7 @@ namespace PHPdot\Password\Contract;
 
 use SensitiveParameter;
 
-interface BreachLookup
+interface BreachLookupInterface
 {
     /**
      * True when the password is known from a breach, false when it is not, null when the lookup

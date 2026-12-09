@@ -13,9 +13,9 @@ namespace PHPdot\OAuth2\Client\Store;
 
 use PHPdot\OAuth2\Client\Access\Connection;
 use PHPdot\OAuth2\Client\Access\ConnectionStatus;
-use PHPdot\OAuth2\Client\Contract\ConnectionStore;
+use PHPdot\OAuth2\Client\Contract\ConnectionStoreInterface;
 
-final class InMemoryConnectionStore implements ConnectionStore
+final class InMemoryConnectionStore implements ConnectionStoreInterface
 {
     /**
      * @var array<string, Connection>

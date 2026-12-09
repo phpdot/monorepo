@@ -77,7 +77,7 @@ resolve from the container; `event:list` prints the discovered surface (event, l
 mode) with `--event <name>` to filter.
 
 Fail-loud at boot: a declared event that is not a class, a priority outside 0-10, an async
-listener of an event that is not an `AsyncEvent`, a negative delay or fewer than one attempt is a
+listener of an event that is not an `AsyncEventInterface`, a negative delay or fewer than one attempt is a
 `ListenerException` naming the listener — never a silent listener that never fires.
 
 ### Dispatching
@@ -98,11 +98,11 @@ an async listener ordered before the stopper is still recorded. Every dispatch c
 ### Async listeners
 
 ```php
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\Sensitive;
 
-final readonly class PasswordResetRequested implements AsyncEvent
+final readonly class PasswordResetRequested implements AsyncEventInterface
 {
     public function __construct(
         public Envelope $envelope,
@@ -130,7 +130,7 @@ with retries. The store, the serializer, the relay and the worker are `phpdot/ev
 | `delay: 3600` | Seconds to wait before the listener may run |
 | `attempts: 5` | Tries before the publication is failed (default 5) |
 
-- The event must implement `AsyncEvent`: it carries an `Envelope`, whose `event_id` with the
+- The event must implement `AsyncEventInterface`: it carries an `Envelope`, whose `event_id` with the
   listener's class is what makes the listener run once.
 - The event's constructor parameters are its data, and are what is stored. Carry ids, not
   objects. A parameter marked `#[Sensitive]` is encrypted at rest.

@@ -114,5 +114,5 @@ final class SingleListenerFixture {}
 #[Listener(event: 'EventB', order: 2)]
 final class MultiListenerFixture {}
 
-#[Listener(event: 'AsyncEvent', async: true, priority: 5)]
+#[Listener(event: 'AsyncEventInterface', async: true, priority: 5)]
 final class AsyncListenerFixture {}

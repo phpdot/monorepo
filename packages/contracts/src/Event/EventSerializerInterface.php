@@ -18,13 +18,13 @@ interface EventSerializerInterface
     /**
      * The event as text.
      *
-     * @param AsyncEvent $event
+     * @param AsyncEventInterface $event
      *
      * @throws Throwable When the event holds something that cannot be stored
      *
      * @return string
      */
-    public function serialize(AsyncEvent $event): string;
+    public function serialize(AsyncEventInterface $event): string;
 
     /**
      * The event of that class, rebuilt from its text.
@@ -34,9 +34,9 @@ interface EventSerializerInterface
      *
      * @throws Throwable When the class is not a background event or the text is not one of it
      *
-     * @return AsyncEvent
+     * @return AsyncEventInterface
      */
-    public function deserialize(string $class, string $payload): AsyncEvent;
+    public function deserialize(string $class, string $payload): AsyncEventInterface;
 
     /**
      * Check, without an event at hand, that events of that class can be stored and rebuilt.

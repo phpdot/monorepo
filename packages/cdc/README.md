@@ -7,7 +7,7 @@ screen, a counter, a search index, a cache.
 
 It is **best effort by design**: a change is told once and never retried. What must not be
 lost — an email, a payment, revoking access — belongs in
-[`phpdot/event-outbox`](../event-outbox), not here.
+[`phpdot/event-outbox`](https://github.com/phpdot/event-outbox), not here.
 
 ## Table of Contents
 
@@ -30,7 +30,7 @@ lost — an email, a payment, revoking access — belongs in
 | `symfony/console` | `^8.0` |
 
 A `ChangeSourceInterface` delivers the messages; this package ships none
-([`phpdot/rabbitmq`](../rabbitmq) has one).
+([`phpdot/rabbitmq`](https://github.com/phpdot/rabbitmq) has one).
 
 ## Installation
 

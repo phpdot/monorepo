@@ -15,13 +15,13 @@ use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Security\Secret;
 use PHPdot\OAuth2\Client\Config\OAuth2ClientConfig;
-use PHPdot\OAuth2\Client\Contract\ProviderRepository;
+use PHPdot\OAuth2\Client\Contract\ProviderRepositoryInterface;
 use PHPdot\OAuth2\Client\Exception\InvalidConfigurationException;
 use SensitiveParameter;
 
 #[Singleton]
-#[Binds(ProviderRepository::class)]
-final readonly class ConfigProviderRepository implements ProviderRepository
+#[Binds(ProviderRepositoryInterface::class)]
+final readonly class ConfigProviderRepository implements ProviderRepositoryInterface
 {
     public function __construct(
         private OAuth2ClientConfig $config,

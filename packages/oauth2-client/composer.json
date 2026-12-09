@@ -3,6 +3,12 @@
     "description": "An OAuth 2.0 and OpenID Connect client: the authorization-code flow, sign-in by ID token, and long-lived connections whose tokens are kept sealed and refreshed by one daemon.",
     "type": "library",
     "license": "MIT",
+    "authors": [
+        {
+            "name": "Omar Hamdan",
+            "email": "omar@phpdot.com"
+        }
+    ],
     "keywords": [
         "oauth2",
         "openid-connect",
@@ -11,16 +17,6 @@
         "refresh-token",
         "phpdot"
     ],
-    "authors": [
-        {
-            "name": "Omar Hamdan",
-            "email": "omar@phpdot.com"
-        }
-    ],
-    "support": {
-        "source": "https://github.com/phpdot/oauth2-client",
-        "issues": "https://github.com/phpdot/monorepo/issues"
-    },
     "require": {
         "php": ">=8.5",
         "ext-mbstring": "*",
@@ -49,7 +45,7 @@
     "suggest": {
         "phpdot/container": "Autowires the container-attribute services and the #[Config] DTO declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
         "phpdot/crypto": "The CipherInterface that seals the stored tokens; any implementation of the contract works.",
-        "phpdot/database": "The ready DatabaseConnectionStore and oauth:install; another ConnectionStore works without it."
+        "phpdot/database": "The ready DatabaseConnectionStore and oauth:install; another ConnectionStoreInterface works without it."
     },
     "autoload": {
         "psr-4": {
@@ -74,5 +70,9 @@
     },
     "config": {
         "sort-packages": true
+    },
+    "support": {
+        "source": "https://github.com/phpdot/oauth2-client",
+        "issues": "https://github.com/phpdot/monorepo/issues"
     }
 }

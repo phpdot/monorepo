@@ -18,7 +18,7 @@ declare(strict_types=1);
 namespace PHPdot\EventOutbox;
 
 use Closure;
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\PermanentFailure;
@@ -105,11 +105,11 @@ final readonly class Worker
      * @throws UnknownListenerException When the pair is not one the application declares
      * @throws Throwable When the payload is not that event
      *
-     * @return array{AsyncEvent, ListenerEntry}
+     * @return array{AsyncEventInterface, ListenerEntry}
      */
     private function open(Publication $publication): array
     {
-        if (!class_exists($publication->eventType) || !is_subclass_of($publication->eventType, AsyncEvent::class)) {
+        if (!class_exists($publication->eventType) || !is_subclass_of($publication->eventType, AsyncEventInterface::class)) {
             throw UnknownListenerException::notAnEvent($publication->eventType);
         }
 

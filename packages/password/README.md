@@ -85,7 +85,7 @@ Leave out of `about` what the person never chose, such as a generated username: 
 nothing in a password.
 
 The answer is an enum; an application maps each case to its own error. With
-[`phpdot/validator`](../validator):
+[`phpdot/validator`](https://github.com/phpdot/validator):
 
 ```php
 use PHPdot\Password\Validation\PasswordRules;
@@ -103,17 +103,17 @@ it by itself, and an application replaces any of them by defining the same key.
 
 ### Breached passwords
 
-`Contract\BreachLookup` answers `true`, `false`, or `null` when it could not answer. A lookup
+`Contract\BreachLookupInterface` answers `true`, `false`, or `null` when it could not answer. A lookup
 that cannot answer **lets the password through** and a notice is logged
 (`password.breach_lookup_unanswered`, channel `security`), so sign-up never stops because a
 service is down.
 
 `Breach\RangeBreachLookup` looks up by k-anonymity: only the first five characters of the
-password's SHA-1 are given to a `Contract\RangeSource`, and the match is made locally against
+password's SHA-1 are given to a `Contract\RangeSourceInterface`, and the match is made locally against
 the rows that come back. A row with a count of zero is padding and matches nothing.
 
 `Breach\NoRangeSource` is bound by default: every range is empty, nothing leaves the server, and
-no password is found breached. To switch the rule on, bind `Contract\RangeSource` to
+no password is found breached. To switch the rule on, bind `Contract\RangeSourceInterface` to
 `Breach\HttpRangeSource` and name the service in the configuration:
 
 ```php

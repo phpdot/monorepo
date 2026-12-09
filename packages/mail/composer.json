@@ -38,7 +38,7 @@
         "phpdot/container": "Auto-wires the mailer via #[Singleton], #[Binds] and #[Config] attributes (inert at runtime; standalone consumers don't need it installed).",
         "phpdot/config": "Populates MailConfig from config/mail.php when used with phpdot/package.",
         "phpdot/package": "Auto-discovers the mailer's services via attribute scanning.",
-        "phpdot/contracts": "Mailer::queue() records the message as a background event (AsyncEvent, Envelope).",
+        "phpdot/contracts": "Mailer::queue() records the message as a background event (AsyncEventInterface, Envelope).",
         "phpdot/event": "Mailer::queue() dispatches MailQueued, and SendQueuedMail is its async listener; add the package's src/Queue directory to listener discovery.",
         "psr/container": "Mailer::queue() asks the container for the event dispatcher when it is called.",
         "psr/event-dispatcher": "The dispatcher Mailer::queue() dispatches through."

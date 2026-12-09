@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace PHPdot\OAuth2\Client\Tests\Support;
 
-use PHPdot\OAuth2\Client\Contract\ProviderRepository;
+use PHPdot\OAuth2\Client\Contract\ProviderRepositoryInterface;
 use PHPdot\OAuth2\Client\Provider\ProviderDefinition;
 
-final readonly class FixedProviders implements ProviderRepository
+final readonly class FixedProviders implements ProviderRepositoryInterface
 {
     /**
      * @var array<string, ProviderDefinition>

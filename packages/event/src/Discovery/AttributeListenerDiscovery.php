@@ -18,7 +18,7 @@ namespace PHPdot\Event\Discovery;
 
 use PHPdot\Attribute\Registry;
 use PHPdot\Attribute\Scanner;
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Event\Attribute\Listener;
 use PHPdot\Event\Contract\ListenerDiscoveryInterface;
 use PHPdot\Event\DTO\ListenerEntry;
@@ -63,7 +63,7 @@ final class AttributeListenerDiscovery implements ListenerDiscoveryInterface
                 throw ListenerException::shapeMismatch($result->class, $listener->event);
             }
 
-            if ($listener->async && !is_a($listener->event, AsyncEvent::class, true)) {
+            if ($listener->async && !is_a($listener->event, AsyncEventInterface::class, true)) {
                 throw ListenerException::notAsyncEvent($listener->event, $result->class);
             }
 

@@ -12,10 +12,10 @@ declare(strict_types=1);
 
 namespace PHPdot\Password\Breach;
 
-use PHPdot\Password\Contract\BreachLookup;
+use PHPdot\Password\Contract\BreachLookupInterface;
 use SensitiveParameter;
 
-final class FakeBreachLookup implements BreachLookup
+final class FakeBreachLookup implements BreachLookupInterface
 {
     /**
      * @var list<string>

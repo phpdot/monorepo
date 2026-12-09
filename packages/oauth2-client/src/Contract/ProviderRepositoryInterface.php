@@ -13,7 +13,7 @@ namespace PHPdot\OAuth2\Client\Contract;
 
 use PHPdot\OAuth2\Client\Provider\ProviderDefinition;
 
-interface ProviderRepository
+interface ProviderRepositoryInterface
 {
     /**
      * The provider known by this code, or null when there is none or it is switched off.

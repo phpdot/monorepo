@@ -212,8 +212,8 @@ final class EventSerializerTest extends TestCase
             'a union parameter' => [CarriesAUnion::class, "its parameter 'id' must be"],
             'a parameter that is not a public property' => [HidesItsData::class, "its parameter 'secret' is not a public property"],
             'a sensitive parameter that is not text' => [SensitiveNumber::class, 'must be a string'],
-            'a class that is not a background event' => [NotAnEvent::class, 'not a class that implements AsyncEvent'],
-            'no class at all' => ['No\\Such\\Class', 'not a class that implements AsyncEvent'],
+            'a class that is not a background event' => [NotAnEvent::class, 'not a class that implements AsyncEventInterface'],
+            'no class at all' => ['No\\Such\\Class', 'not a class that implements AsyncEventInterface'],
         ];
     }
 

@@ -11,12 +11,12 @@ declare(strict_types=1);
 
 namespace PHPdot\RateLimit\Tests\Support;
 
-use PHPdot\RateLimit\Contract\LimitStore;
+use PHPdot\RateLimit\Contract\LimitStoreInterface;
 use PHPUnit\Framework\Attributes\Test;
 
 trait LimitStoreCases
 {
-    abstract protected function store(): LimitStore;
+    abstract protected function store(): LimitStoreInterface;
 
     abstract protected function key(): string;
 

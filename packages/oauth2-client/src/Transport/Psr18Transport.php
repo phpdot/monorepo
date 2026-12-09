@@ -13,7 +13,7 @@ namespace PHPdot\OAuth2\Client\Transport;
 
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
-use PHPdot\OAuth2\Client\Contract\Transport;
+use PHPdot\OAuth2\Client\Contract\TransportInterface;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -21,8 +21,8 @@ use Psr\Http\Message\StreamFactoryInterface;
 use SensitiveParameter;
 
 #[Singleton]
-#[Binds(Transport::class)]
-final readonly class Psr18Transport implements Transport
+#[Binds(TransportInterface::class)]
+final readonly class Psr18Transport implements TransportInterface
 {
     private const int LARGEST = 262144;
 

@@ -25,10 +25,10 @@ use PHPdot\OAuth2\Client\Access\Refresher;
 use PHPdot\OAuth2\Client\Cli\InstallCommand;
 use PHPdot\OAuth2\Client\Cli\RefreshCommand;
 use PHPdot\OAuth2\Client\Config\OAuth2ClientConfig;
-use PHPdot\OAuth2\Client\Contract\ConnectionStore;
-use PHPdot\OAuth2\Client\Contract\KeySources;
-use PHPdot\OAuth2\Client\Contract\ProviderRepository;
-use PHPdot\OAuth2\Client\Contract\Transport;
+use PHPdot\OAuth2\Client\Contract\ConnectionStoreInterface;
+use PHPdot\OAuth2\Client\Contract\KeySourcesInterface;
+use PHPdot\OAuth2\Client\Contract\ProviderRepositoryInterface;
+use PHPdot\OAuth2\Client\Contract\TransportInterface;
 use PHPdot\OAuth2\Client\Flow\AuthorizationFlow;
 use PHPdot\OAuth2\Client\Flow\TokenSet;
 use PHPdot\OAuth2\Client\Identity\RemoteKeySources;
@@ -138,28 +138,28 @@ final class CommandsTest extends TestCase
             ClientInterface::class => $http,
             RequestFactoryInterface::class => $factory,
             StreamFactoryInterface::class => $factory,
-            ProviderRepository::class => static fn(ContainerInterface $c): mixed => $c->get(ConfigProviderRepository::class),
-            Transport::class => static fn(ContainerInterface $c): mixed => $c->get(Psr18Transport::class),
-            KeySources::class => static fn(ContainerInterface $c): mixed => $c->get(RemoteKeySources::class),
+            ProviderRepositoryInterface::class => static fn(ContainerInterface $c): mixed => $c->get(ConfigProviderRepository::class),
+            TransportInterface::class => static fn(ContainerInterface $c): mixed => $c->get(Psr18Transport::class),
+            KeySourcesInterface::class => static fn(ContainerInterface $c): mixed => $c->get(RemoteKeySources::class),
         ])->build();
 
-        foreach ([ConfigProviderRepository::class => ProviderRepository::class, Psr18Transport::class => Transport::class, RemoteKeySources::class => KeySources::class, DatabaseConnectionStore::class => ConnectionStore::class] as $class => $contract) {
+        foreach ([ConfigProviderRepository::class => ProviderRepositoryInterface::class, Psr18Transport::class => TransportInterface::class, RemoteKeySources::class => KeySourcesInterface::class, DatabaseConnectionStore::class => ConnectionStoreInterface::class] as $class => $contract) {
             $binds = new ReflectionClass($class)->getAttributes(Binds::class);
 
             self::assertCount(1, $binds, $class);
             self::assertSame([$contract], $binds[0]->getArguments());
         }
 
-        self::assertInstanceOf(ConfigProviderRepository::class, $container->get(ProviderRepository::class));
-        self::assertInstanceOf(Psr18Transport::class, $container->get(Transport::class));
-        self::assertInstanceOf(RemoteKeySources::class, $container->get(KeySources::class));
+        self::assertInstanceOf(ConfigProviderRepository::class, $container->get(ProviderRepositoryInterface::class));
+        self::assertInstanceOf(Psr18Transport::class, $container->get(TransportInterface::class));
+        self::assertInstanceOf(RemoteKeySources::class, $container->get(KeySourcesInterface::class));
         self::assertInstanceOf(AuthorizationFlow::class, $container->get(AuthorizationFlow::class));
 
-        $providers = $container->get(ProviderRepository::class);
-        $sources = $container->get(KeySources::class);
+        $providers = $container->get(ProviderRepositoryInterface::class);
+        $sources = $container->get(KeySourcesInterface::class);
 
-        self::assertInstanceOf(ProviderRepository::class, $providers);
-        self::assertInstanceOf(KeySources::class, $sources);
+        self::assertInstanceOf(ProviderRepositoryInterface::class, $providers);
+        self::assertInstanceOf(KeySourcesInterface::class, $sources);
 
         $definition = $providers->find('acme');
 

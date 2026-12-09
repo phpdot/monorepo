@@ -13,9 +13,9 @@ declare(strict_types=1);
 namespace PHPdot\RateLimit\Store;
 
 use Closure;
-use PHPdot\RateLimit\Contract\LimitStore;
+use PHPdot\RateLimit\Contract\LimitStoreInterface;
 
-final class MemoryLimitStore implements LimitStore
+final class MemoryLimitStore implements LimitStoreInterface
 {
     /**
      * @var array<string, array{count: int, until: int}>

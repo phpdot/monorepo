@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\RateLimit\Tests\Integration;
 
-use PHPdot\RateLimit\Contract\LimitStore;
+use PHPdot\RateLimit\Contract\LimitStoreInterface;
 use PHPdot\RateLimit\Exception\RateLimitException;
 use PHPdot\RateLimit\Store\RedisLimitStore;
 use PHPdot\RateLimit\Tests\Support\ArrayContainer;
@@ -22,6 +22,7 @@ use PHPdot\Redis\RedisConnection;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Throwable;
 
 #[Group('integration')]
@@ -94,14 +95,14 @@ final class RedisLimitStoreTest extends TestCase
     #[Test]
     public function aContainerThatGivesSomethingElseIsAFailureNotAnAllowance(): void
     {
-        $store = new RedisLimitStore(new ArrayContainer([RedisConnection::class => new \stdClass()]));
+        $store = new RedisLimitStore(new ArrayContainer([RedisConnection::class => new stdClass()]));
 
         $this->expectException(RateLimitException::class);
 
         $store->count($this->key, 60);
     }
 
-    protected function store(): LimitStore
+    protected function store(): LimitStoreInterface
     {
         return new RedisLimitStore(new ArrayContainer([RedisConnection::class => $this->redis]));
     }

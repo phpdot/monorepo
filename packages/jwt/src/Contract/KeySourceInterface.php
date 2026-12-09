@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Jwt\Contract;
 
-interface KeySource
+interface KeySourceInterface
 {
     /**
      * The keys as JWKs, by key id.

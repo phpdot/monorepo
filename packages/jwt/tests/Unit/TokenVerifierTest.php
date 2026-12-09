@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Jwt\Tests\Unit;
 
 use Firebase\JWT\JWT;
-use PHPdot\Jwt\Contract\KeySource;
+use PHPdot\Jwt\Contract\KeySourceInterface;
 use PHPdot\Jwt\Exception\InvalidKeyException;
 use PHPdot\Jwt\Exception\InvalidTokenException;
 use PHPdot\Jwt\Expectation;
@@ -165,7 +165,7 @@ final class TokenVerifierTest extends TestCase
     #[Test]
     public function aTokenThatNamesAnUnknownKeyMakesTheSourceAskAgainOnce(): void
     {
-        $source = new class implements KeySource {
+        $source = new class implements KeySourceInterface {
             /**
              * @var list<bool>
              */

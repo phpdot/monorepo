@@ -14,9 +14,9 @@ namespace PHPdot\OAuth2\Client\Access;
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\OAuth2\Client\Config\OAuth2ClientConfig;
-use PHPdot\OAuth2\Client\Contract\ConnectionStore;
-use PHPdot\OAuth2\Client\Contract\ProviderRepository;
-use PHPdot\OAuth2\Client\Contract\Transport;
+use PHPdot\OAuth2\Client\Contract\ConnectionStoreInterface;
+use PHPdot\OAuth2\Client\Contract\ProviderRepositoryInterface;
+use PHPdot\OAuth2\Client\Contract\TransportInterface;
 use PHPdot\OAuth2\Client\Event\ConnectionBroke;
 use PHPdot\OAuth2\Client\Flow\ClientCredentials;
 use PHPdot\OAuth2\Client\Flow\TokenSet;
@@ -30,18 +30,18 @@ final readonly class Refresher
     private const array GONE = ['invalid_grant', 'invalid_client', 'unauthorized_client'];
 
     /**
-     * @param ConnectionStore $store
+     * @param ConnectionStoreInterface $store
      * @param CipherInterface $cipher
-     * @param ProviderRepository $providers
-     * @param Transport $transport
+     * @param ProviderRepositoryInterface $providers
+     * @param TransportInterface $transport
      * @param OAuth2ClientConfig $config
      * @param ContainerInterface|null $container Asked for an event dispatcher, to announce a connection that broke
      */
     public function __construct(
-        private ConnectionStore $store,
+        private ConnectionStoreInterface $store,
         private CipherInterface $cipher,
-        private ProviderRepository $providers,
-        private Transport $transport,
+        private ProviderRepositoryInterface $providers,
+        private TransportInterface $transport,
         private OAuth2ClientConfig $config,
         private ContainerInterface|null $container,
     ) {}

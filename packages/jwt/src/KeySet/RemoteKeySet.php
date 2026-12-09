@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Jwt\KeySet;
 
-use PHPdot\Jwt\Contract\KeySource;
+use PHPdot\Jwt\Contract\KeySourceInterface;
 use PHPdot\Jwt\Exception\InvalidKeyException;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
@@ -22,7 +22,7 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\SimpleCache\CacheInterface;
 use Throwable;
 
-final class RemoteKeySet implements KeySource
+final class RemoteKeySet implements KeySourceInterface
 {
     private const int LARGEST = 262144;
 

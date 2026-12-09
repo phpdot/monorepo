@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Contracts\Event;
 
-interface AsyncEvent
+interface AsyncEventInterface
 {
     public Envelope $envelope { get; }
 }

@@ -74,7 +74,7 @@ final class AttributeListenerDiscoveryTest extends TestCase
     public function anAsyncListenerOfAnEventThatIsNotABackgroundEventFailsLoud(): void
     {
         $this->expectException(ListenerException::class);
-        $this->expectExceptionMessage('does not implement AsyncEvent');
+        $this->expectExceptionMessage('does not implement AsyncEventInterface');
 
         (new AttributeListenerDiscovery([__DIR__ . '/../Fixtures/Discovery/Invalid/NotAsync']))->discover();
     }

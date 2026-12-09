@@ -13,7 +13,7 @@ namespace PHPdot\OAuth2\Client\Contract;
 
 use PHPdot\OAuth2\Client\Access\Connection;
 
-interface ConnectionStore
+interface ConnectionStoreInterface
 {
     /**
      * The id of the connection this owner has to this account at this provider, if any.
