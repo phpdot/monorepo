@@ -85,10 +85,10 @@ final class CommandsTest extends TestCase
 
         $output = new BufferedOutput();
 
-        self::assertSame(0, $app->run(new StringInput('oauth:refresh --once'), $output));
+        self::assertSame(0, $app->run(new StringInput('oauth:refresh'), $output));
         self::assertStringContainsString('Renewed 1.', $output->fetch());
         self::assertSame('access-2', $connections->accessToken($id, time() + 600)->reveal());
-        self::assertSame(1, $app->run(new StringInput('oauth:refresh --once --interval=soon'), new BufferedOutput()));
+        self::assertSame(1, $app->run(new StringInput('oauth:refresh --interval=soon'), new BufferedOutput()));
         self::assertEqualsWithDelta(time(), $store->find($id)?->refreshedAt, 5);
     }
 
@@ -105,7 +105,7 @@ final class CommandsTest extends TestCase
         $app->addCommands([new RefreshCommand($refresher, $config)]);
         $output = new BufferedOutput();
 
-        self::assertSame(1, $app->run(new StringInput('oauth:refresh --once'), $output), 'the table was never installed');
+        self::assertSame(1, $app->run(new StringInput('oauth:refresh'), $output), 'the table was never installed');
 
         $shown = $output->fetch();
 

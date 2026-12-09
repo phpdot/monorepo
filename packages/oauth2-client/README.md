@@ -123,7 +123,7 @@ $connections->disconnect($id, time());
 
 ```bash
 php bin/console oauth:install    # the connections table
-php bin/console oauth:refresh    # the daemon; several may run
+php bin/console oauth:refresh --watch    # under a supervisor; several may run (without --watch: one pass)
 ```
 
 - Tokens are stored sealed with `CipherInterface`, for a purpose that holds the connection's

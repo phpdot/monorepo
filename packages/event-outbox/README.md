@@ -41,7 +41,7 @@ composer require phpdot/event-outbox
 
 ```bash
 php console events:install     # creates the publications table
-php console events:relay       # one process, under a supervisor
+php console events:relay --watch   # one process, under a supervisor
 php console events:work        # as many processes as needed, under a supervisor
 ```
 
@@ -126,7 +126,7 @@ nullable or not. Carry ids, not objects.
 | Command | Does |
 |---|---|
 | `events:install` | Creates the table and any missing index |
-| `events:relay [--once] [--interval=ms]` | Hands due publications to the transport |
+| `events:relay [--watch] [--interval=ms]` | Hands due publications to the transport: one pass, or pass after pass with `--watch` |
 | `events:work` | Runs listeners as ids are delivered |
 | `events:failed [--limit=50]` | Lists failed publications with their last error |
 | `events:retry <id>` / `--all` | Makes failed publications pending again |
