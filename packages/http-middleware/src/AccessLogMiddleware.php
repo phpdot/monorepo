@@ -39,6 +39,8 @@ final class AccessLogMiddleware implements MiddlewareInterface
      */
     private const ROUTINE_CLIENT_STATUSES = [404, 405, 410];
 
+    private const string LOG_KEY = 'request.handled';
+
     /**
      * @param TracerInterface $tracer Carries the root span and the channel the line is written to
      * @param string $channel Channel of the access line
@@ -155,7 +157,7 @@ final class AccessLogMiddleware implements MiddlewareInterface
             $fields['refused'] = $refused;
         }
 
-        $message = sprintf('%s %s %d', $request->getMethod(), $request->getRequestTarget(), $status);
+        $message = self::LOG_KEY;
         $channel = $this->tracer->channel($this->channel);
 
         match ($this->level($status)) {
