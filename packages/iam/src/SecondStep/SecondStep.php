@@ -419,11 +419,7 @@ final readonly class SecondStep
             return;
         }
 
-        try {
-            $events->dispatch($event);
-        } catch (Throwable $failure) {
-            $this->tracer()?->channel('auth')->error('second_step.event_failed', ['event' => $event::class, 'reason' => $failure::class]);
-        }
+        $events->dispatch($event);
     }
 
     private function refused(string $identityId, string $reason): void

@@ -46,6 +46,7 @@ use PHPdot\Session\SessionId;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use RuntimeException;
 
 final class SignInLinksTest extends TestCase
 {
@@ -217,8 +218,12 @@ final class SignInLinksTest extends TestCase
         $this->events->fails = true;
         $this->links->wait('globex', 'subject-7', 'eve@example.com');
 
-        self::assertTrue($this->links->connect('eve', 'user'), 'a broken listener does not undo a connection');
-        self::assertContains('signin_link.event_failed', array_column($this->tracer->logs, 'message'));
+        try {
+            $this->links->connect('eve', 'user');
+            self::fail('an event that could not be recorded was swallowed');
+        } catch (RuntimeException) {
+            self::assertNotContains('signin_link.event_failed', array_column($this->tracer->logs, 'message'));
+        }
     }
 
     #[Test]

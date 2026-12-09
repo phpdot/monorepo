@@ -197,6 +197,21 @@ starts runs as the same actor. A queue worker uses it to run each listener as th
 A session never becomes a `ClientIdentity`: the identity a session is rebuilt from is a person
 or the guest.
 
+### Events
+
+The package dispatches its security events (`RememberTokenReused`, `SecondStepClosed`,
+`SecondStepChanged`, `PasskeyCounterWentBack`, `SignInLinkConnected`) through the bound
+`Psr\EventDispatcher\EventDispatcherInterface`, when there is one. A dispatch that throws is
+never caught here: it fails the operation it belongs to. With an outbox the dispatch is a write
+in the caller's transaction, so a failure means the database is failing, and what was done is
+rolled back with it. Wrap the operation in a transaction for that to hold.
+
+One of them no application service can wrap: `RememberMeMiddleware` meets a copied cookie in
+the pipeline. It asks the container for `PHPdot\Contracts\Database\TransactionInterface`
+(`phpdot/database` binds its manager) and spends the cookie, signs the device out and raises the
+alarm as one unit: an alarm that cannot be recorded leaves the device signed in and the cookie
+unspent, and the next request raises it again. With nothing bound the three run in sequence.
+
 ### Usernames
 
 ```php

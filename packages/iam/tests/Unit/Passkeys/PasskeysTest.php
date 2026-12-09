@@ -282,6 +282,16 @@ final class PasskeysTest extends TestCase
         self::assertSame(['ada', 'user', $this->passkeys->held('ada', 'user')[0]->id], [$told[0]->identityId, $told[0]->identityType, $told[0]->passkeyId]);
         self::assertSame(2, $this->counter($soft), 'nothing is kept from an answer that went back');
 
+        $this->events->fails = true;
+        $soft->counter = 0;
+
+        try {
+            $engine->attempt(new PasskeyCredentials($soft->get($this->passkeys->ask())));
+            self::fail('a copied passkey was met and the event was lost without a word');
+        } catch (RuntimeException) {
+            self::assertNotContains('passkey.event_failed', array_column($this->tracer->logs, 'message'));
+        }
+
         $soft->counter = 2;
 
         self::assertTrue($engine->attempt(new PasskeyCredentials($soft->get($this->passkeys->ask())))->isAuthenticated(), 'the real one goes on');

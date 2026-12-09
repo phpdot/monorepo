@@ -25,7 +25,6 @@ use PHPdot\WebAuthn\WebauthnUser;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use SensitiveParameter;
-use Throwable;
 
 #[Scoped]
 final readonly class Passkeys
@@ -204,11 +203,7 @@ final readonly class Passkeys
             return;
         }
 
-        try {
-            $events->dispatch($event);
-        } catch (Throwable $failure) {
-            $this->tracer()?->channel('auth')->error('passkey.event_failed', ['event' => $event::class, 'reason' => $failure::class]);
-        }
+        $events->dispatch($event);
     }
 
     private function tracer(): TracerInterface|null
