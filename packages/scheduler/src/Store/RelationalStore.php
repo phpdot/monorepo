@@ -14,6 +14,7 @@ namespace PHPdot\Scheduler\Store;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Scheduler\Contract\RecentFailuresInterface;
 use PHPdot\Scheduler\Contract\SchedulerStoreInterface;
@@ -58,12 +59,14 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
 
     /**
      * @param DatabaseConnection $connection The shared store connection
+     * @param TracerInterface $tracer Where a schedule row that cannot be read is written, on the `queue` channel
      * @param int $maxAttempts Times one fire may be handed to a runner before it is recorded failed instead of adopted
      *
      * @throws InvalidConfigurationException When the attempt ceiling is below one.
      */
     public function __construct(
         private readonly DatabaseConnection $connection,
+        private readonly TracerInterface $tracer,
         private readonly int $maxAttempts = self::DEFAULT_MAX_ATTEMPTS,
     ) {
         if ($maxAttempts < 1) {
@@ -771,7 +774,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
             try {
                 $definitions[] = $this->hydrateDefinition($row);
             } catch (Throwable $failure) {
-                error_log(sprintf('[scheduler] schedule %s skipped, its row does not parse: %s', $id, $failure->getMessage()));
+                $this->tracer->channel('queue')->error('schedule.unreadable', ['schedule' => $id, 'outcome' => 'skipped', 'error' => $failure->getMessage()]);
             }
         }
 

@@ -19,6 +19,7 @@ use PHPdot\Scheduler\Schedule\Pattern;
 use PHPdot\Scheduler\Schedule\ScheduleDefinition;
 use PHPdot\Scheduler\Tests\Support\FakeRunner;
 use PHPdot\Scheduler\Tests\Support\FakeStore;
+use PHPdot\Scheduler\Tests\Support\RecordingTracer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -34,7 +35,7 @@ final class SchedulerTest extends TestCase
             pattern: Pattern::cron('0 3 * * *'),
         ));
         $runner = new FakeRunner();
-        $engine = new Scheduler($store, $runner, new SchedulerConfig());
+        $engine = new Scheduler($store, new RecordingTracer(), $runner, new SchedulerConfig());
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:00:00+00:00'));
 
@@ -54,7 +55,7 @@ final class SchedulerTest extends TestCase
             timeoutSeconds: 45,
         ));
         $runner = new FakeRunner();
-        $engine = new Scheduler($store, $runner, new SchedulerConfig(serverHost: 'box-1'));
+        $engine = new Scheduler($store, new RecordingTracer(), $runner, new SchedulerConfig(serverHost: 'box-1'));
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
@@ -76,7 +77,7 @@ final class SchedulerTest extends TestCase
         );
         $store->saveDefinition($definition);
         $store->claim($definition, '2026-09-05T12:34:00+00:00', 'box-2:77', 'box-2', 60, 5);
-        $engine = new Scheduler($store, new FakeRunner(), new SchedulerConfig(serverHost: 'box-1'));
+        $engine = new Scheduler($store, new RecordingTracer(), new FakeRunner(), new SchedulerConfig(serverHost: 'box-1'));
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
@@ -93,7 +94,7 @@ final class SchedulerTest extends TestCase
             pattern: Pattern::every('60s'),
         ));
         $store->liveRunsForHost = 1;
-        $engine = new Scheduler($store, new FakeRunner(), new SchedulerConfig(concurrencyLimit: 1));
+        $engine = new Scheduler($store, new RecordingTracer(), new FakeRunner(), new SchedulerConfig(concurrencyLimit: 1));
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
@@ -114,7 +115,7 @@ final class SchedulerTest extends TestCase
             command: 'dot fine',
             pattern: Pattern::every('60s'),
         ));
-        $engine = new Scheduler($store, new FakeRunner(), new SchedulerConfig());
+        $engine = new Scheduler($store, new RecordingTracer(), new FakeRunner(), new SchedulerConfig());
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
         $bySchedule = [];
@@ -138,7 +139,7 @@ final class SchedulerTest extends TestCase
         ));
         $runner = new FakeRunner();
         $runner->nextReturns(new RunnerResult(RunnerOutcome::Failed, 7, 120, 'partial output', 'Exited with code 7.'));
-        $engine = new Scheduler($store, $runner, new SchedulerConfig());
+        $engine = new Scheduler($store, new RecordingTracer(), $runner, new SchedulerConfig());
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
@@ -159,7 +160,7 @@ final class SchedulerTest extends TestCase
             pattern: Pattern::every('60s'),
         ));
         $store->refuseFinish = true;
-        $engine = new Scheduler($store, new FakeRunner(), new SchedulerConfig());
+        $engine = new Scheduler($store, new RecordingTracer(), new FakeRunner(), new SchedulerConfig());
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
@@ -177,7 +178,7 @@ final class SchedulerTest extends TestCase
             pattern: Pattern::every('60s'),
         ));
         $runner = new FakeRunner();
-        $engine = new Scheduler($store, $runner, new SchedulerConfig(heartbeatSeconds: 15));
+        $engine = new Scheduler($store, new RecordingTracer(), $runner, new SchedulerConfig(heartbeatSeconds: 15));
 
         $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
@@ -194,7 +195,7 @@ final class SchedulerTest extends TestCase
             pattern: Pattern::every('60s'),
         ));
         $store->heartbeatsThrow = true;
-        $engine = new Scheduler($store, new FakeRunner(), new SchedulerConfig());
+        $engine = new Scheduler($store, new RecordingTracer(), new FakeRunner(), new SchedulerConfig());
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
@@ -213,7 +214,7 @@ final class SchedulerTest extends TestCase
         ));
         $store->heartbeatsRefused = true;
         $runner = new FakeRunner();
-        $engine = new Scheduler($store, $runner, new SchedulerConfig());
+        $engine = new Scheduler($store, new RecordingTracer(), $runner, new SchedulerConfig());
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
@@ -250,7 +251,7 @@ final class SchedulerTest extends TestCase
 
             public function stopAll(): void {}
         };
-        $engine = new Scheduler($store, $runner, new SchedulerConfig(leaseTtlSeconds: 3, heartbeatSeconds: 1));
+        $engine = new Scheduler($store, new RecordingTracer(), $runner, new SchedulerConfig(leaseTtlSeconds: 3, heartbeatSeconds: 1));
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
@@ -268,12 +269,13 @@ final class SchedulerTest extends TestCase
             pattern: Pattern::every('60s'),
         ));
         $store->finishThrows = true;
-        $engine = new Scheduler($store, new FakeRunner(), new SchedulerConfig());
+        $engine = new Scheduler($store, $tracer = new RecordingTracer(), new FakeRunner(), new SchedulerConfig());
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
         self::assertSame(TickResult::Fenced, $report->outcomes[0]->result);
         self::assertSame('the outcome could not be recorded; the run will be adopted and run again', $report->outcomes[0]->detail);
+        self::assertSame([['queue', 'warning', 'run.finish_failed'], ['queue', 'error', 'run.outcome_unrecorded']], array_map(static fn(array $log): array => [$log['channel'], $log['level'], $log['message']], $tracer->logs));
         self::assertSame(RunState::Running, $store->runs['every-minute|2026-09-05T12:34:00+00:00']->state);
     }
 
@@ -292,10 +294,11 @@ final class SchedulerTest extends TestCase
 
         $store->failingSchedules = ['m-middle'];
         $runner = new FakeRunner();
-        $engine = new Scheduler($store, $runner, new SchedulerConfig());
+        $engine = new Scheduler($store, $tracer = new RecordingTracer(), $runner, new SchedulerConfig());
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
+        self::assertSame([['queue', 'error', 'schedule.store_failed', 'm-middle']], array_map(static fn(array $log): array => [$log['channel'], $log['level'], $log['message'], $log['context']['schedule'] ?? null], $tracer->logs));
         self::assertSame(
             [TickResult::Succeeded, TickResult::StoreError, TickResult::Succeeded],
             array_map(static fn(TickOutcome $outcome): TickResult => $outcome->result, $report->outcomes),
@@ -315,7 +318,7 @@ final class SchedulerTest extends TestCase
         ));
         $store->nextAttempt = 2;
         $runner = new FakeRunner();
-        $engine = new Scheduler($store, $runner, new SchedulerConfig());
+        $engine = new Scheduler($store, new RecordingTracer(), $runner, new SchedulerConfig());
 
         $engine->trigger('nightly', new DateTimeImmutable('2026-09-05T12:00:00+00:00'));
 
@@ -340,7 +343,7 @@ final class SchedulerTest extends TestCase
             pattern: Pattern::every('60s'),
         ));
         $runner = new FakeRunner();
-        $engine = new Scheduler($store, $runner, new SchedulerConfig());
+        $engine = new Scheduler($store, new RecordingTracer(), $runner, new SchedulerConfig());
         $engine->abort();
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
@@ -358,7 +361,7 @@ final class SchedulerTest extends TestCase
             command: 'dot nightly',
             pattern: Pattern::cron('0 3 * * *'),
         ));
-        $engine = new Scheduler($store, new FakeRunner(), new SchedulerConfig());
+        $engine = new Scheduler($store, new RecordingTracer(), new FakeRunner(), new SchedulerConfig());
 
         self::assertNull($engine->trigger('missing'));
 

@@ -24,6 +24,7 @@ use PHPdot\Scheduler\Runner\ProcessRunner;
 use PHPdot\Scheduler\Store\RelationalStore;
 use PHPdot\Scheduler\Store\SchedulerSchema;
 use PHPdot\Scheduler\Tests\Support\NamedSeededCommand;
+use PHPdot\Scheduler\Tests\Support\RecordingTracer;
 use PHPdot\Scheduler\Tests\Support\SeededEchoCommand;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
@@ -46,8 +47,8 @@ abstract class CommandTestCase extends TestCase
     {
         $this->connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
         (new SchedulerSchema($this->connection))->install();
-        $this->store = new RelationalStore($this->connection);
-        $engine = new Scheduler($this->store, new ProcessRunner(), new SchedulerConfig(serverHost: 'test-host'));
+        $this->store = new RelationalStore($this->connection, new RecordingTracer());
+        $engine = new Scheduler($this->store, new RecordingTracer(), new ProcessRunner(), new SchedulerConfig(serverHost: 'test-host'));
 
         $this->app = new Application('scheduler test', '0.1.0');
         $this->app->setAutoExit(false);
