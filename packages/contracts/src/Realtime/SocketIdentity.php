@@ -15,7 +15,7 @@ namespace PHPdot\Contracts\Realtime;
 final readonly class SocketIdentity
 {
     /**
-     * @param string $id Whoever the application acts for on this socket; empty for a socket nobody identified
+     * @param string $id Whoever the socket's messages run as, in the platform's actor format: `user:42`, `client:key-7`, `guest`
      * @param array<string, bool|float|int|string|null> $attributes Other ids the application needs beside it
      */
     public function __construct(
