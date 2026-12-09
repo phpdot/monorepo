@@ -45,12 +45,15 @@ final class AccessLogMiddleware implements MiddlewareInterface
      * @param (Closure(): (string|null))|null $user Names the signed-in user of the request, or null when there is none
      * @param (Closure(ServerRequestInterface): (string|null))|null $clientIp Resolves the client address through
      *                                                                        the trusted proxies; without it the connected peer is logged
+     * @param (Closure(): (string|null))|null $route Names the route the request matched (`app:module.action`), asked
+     *                                               after the pipeline ran; the part before the colon is the app
      */
     public function __construct(
         private readonly TracerInterface $tracer,
         private readonly string $channel = 'http',
         private readonly Closure|null $user = null,
         private readonly Closure|null $clientIp = null,
+        private readonly Closure|null $route = null,
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -65,9 +68,9 @@ final class AccessLogMiddleware implements MiddlewareInterface
             throw $error;
         }
 
-        $this->record($request, $response->getStatusCode(), $response->getBody()->getSize(), $startedAt);
+        $this->record($request, $response->getStatusCode(), $response->getBody()->getSize(), $startedAt, Refused::codes($response));
 
-        return $response;
+        return Refused::strip($response);
     }
 
     /**
@@ -77,8 +80,9 @@ final class AccessLogMiddleware implements MiddlewareInterface
      * gets exactly one line.
      *
      * @param int $startedAt Monotonic hrtime mark taken when the request entered.
+     * @param list<string> $refused The error codes the door marked its answer with.
      */
-    private function record(ServerRequestInterface $request, int $status, null|int $bytes, int $startedAt): void
+    private function record(ServerRequestInterface $request, int $status, null|int $bytes, int $startedAt, array $refused = []): void
     {
         $path = $request->getUri()->getPath();
         $query = $request->getUri()->getQuery();
@@ -87,6 +91,7 @@ final class AccessLogMiddleware implements MiddlewareInterface
         $client = $this->clientAddress($request);
         $host = $request->getUri()->getHost();
         $user = $this->asked($this->user);
+        $route = $this->asked($this->route);
 
         /**
          * One field set, stamped on the span and carried in the log context, so the two
@@ -102,6 +107,14 @@ final class AccessLogMiddleware implements MiddlewareInterface
             'http.status_code' => $status,
             'http.server.duration_ms' => round((hrtime(true) - $startedAt) / 1e6, 3),
         ];
+
+        if ($route !== '') {
+            $fields['route'] = $route;
+        }
+
+        if (str_contains($route, ':') && !str_starts_with($route, ':')) {
+            $fields['app'] = strstr($route, ':', true);
+        }
 
         if ($host !== '') {
             $fields['url.host'] = $host;
@@ -135,6 +148,11 @@ final class AccessLogMiddleware implements MiddlewareInterface
 
         foreach ($fields as $key => $value) {
             $span->setAttribute($key, $value);
+        }
+
+        if ($refused !== []) {
+            $span->setAttribute('refused', implode(',', $refused));
+            $fields['refused'] = $refused;
         }
 
         $message = sprintf('%s %s %d', $request->getMethod(), $request->getRequestTarget(), $status);
