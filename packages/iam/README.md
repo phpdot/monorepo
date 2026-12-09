@@ -115,10 +115,51 @@ $next = SafeReturn::inside($query['return'] ?? null) ?? '/';
 - A session whose identity no longer exists, or that the revalidator refuses, is ended the
   moment `SessionAuthenticator::current()` reads it: the keys are removed, the session is
   invalidated, and `session.ended` (`identity_revoked`) is noted on the `auth` channel.
-- `RequireSignedIn` answers a `GET` with a 303 to the sign-in route (`iam.signInRoute`,
-  default `auth.signin`) carrying `?return=` when the path is safe; any other method throws
+- `RequireSignedIn` answers a browser asking for a page — a `GET` whose `Accept` prefers
+  `text/html` — with a 303 to the sign-in route (`iam.signInRoute`, default `auth.signin`)
+  carrying `?return=` when the path is safe. Anything else (an API read with
+  `Accept: application/json`, an Ajax call, any other method, no `Accept` at all) throws
   `Exception\NotSignedIn`, which the error handler renders as 401. It needs `phpdot/routing`.
 - `SafeReturn::inside()` accepts a plain path inside the site and nothing else.
+
+### Route guards
+
+Every route answers to one of four guards. A route that states none is **not** open.
+
+```php
+use PHPdot\Iam\Http\PermissionMiddleware;
+use PHPdot\Iam\Http\RouteGuards;
+
+$router->middleware(RouteGuards::class);                       // once, on the router
+
+$router->group('/hr', function (RouteGroup $hr): void {
+    $hr->get('/employees', [EmployeesController::class, 'index']);
+})->middleware(PermissionMiddleware::require('hr:employees.view'));   // every permission named
+
+$router->get('/me', [AccountController::class, 'show'])
+    ->middleware(PermissionMiddleware::signedIn());            // anyone real, whatever they hold
+
+$router->get('/signin', [SignInController::class, 'form'])
+    ->middleware(PermissionMiddleware::public());              // everyone, the guest included
+
+$router->get('/reports', [ReportsController::class, 'index']); // no guard: anyone real
+```
+
+| Guard | Who goes through |
+|---|---|
+| `PermissionMiddleware::require(...)` | Who holds every permission named |
+| `PermissionMiddleware::signedIn()` | Anyone real: a signed-in person or an API client |
+| `PermissionMiddleware::public()` | Everyone |
+| none | Anyone real. A forgotten guard is "anyone signed in", never "everyone" |
+
+- A guest's browser asking for a page is sent to the sign-in page; anything else is refused with
+  401 (`Exception\NotSignedIn`), as `RequireSignedIn` does.
+- Someone signed in without the grant is refused with 403 (`Exception\AuthorizationDeniedException`)
+  and `access.denied` is noted; they are never sent to a sign-in page they are already past.
+- `RouteGuards` must be a middleware of the router: a guard that runs without it throws.
+  `RequireSignedIn::class` on a route counts as that route's guard.
+- The route guard is an early check for pages. A service still checks its own permission, so
+  every door (form, Ajax, API, MCP) gets the same answer.
 
 ### Who is running
 

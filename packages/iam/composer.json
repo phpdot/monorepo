@@ -58,7 +58,7 @@
         "phpdot/http": "PSR-7/17 message plumbing for hosts wiring the authorization edge as middleware.",
         "phpdot/password": "The password hasher the password stage asks for (PasswordHasherInterface of phpdot/contracts); any implementation of the contract works.",
         "phpdot/rate-limit": "The ready SignInThrottle and the second step's door count on its atomic limiter; another LoginThrottleInterface works without it.",
-        "phpdot/routing": "The router RequireSignedIn asks for the sign-in address (Http\\RequireSignedIn).",
+        "phpdot/routing": "The router the route guards run in and ask for the sign-in address (Http\\RouteGuards, Http\\PermissionMiddleware, Http\\RequireSignedIn).",
         "phpdot/session": "Session-backed authenticator and pending-auth store (SessionAuthenticator, SessionPendingAuthStore) over any SessionInterface implementation.",
         "phpdot/totp": "The authenticator-app codes of the second step (SecondStep\\AuthenticatorApp).",
         "phpdot/webauthn": "Passkeys as a sign-in and as a second step (Passkeys\\Passkeys, Stages\\PasskeyStage)."
