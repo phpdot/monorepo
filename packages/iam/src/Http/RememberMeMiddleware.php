@@ -74,7 +74,7 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
 
         if ($this->signingOut($request)) {
             $this->remember->end($cookie);
-            $this->tracer()?->channel('auth')->info('signout.remembered_device_ended');
+            $this->tracer()?->channel('security')->info('signout.remembered_device_ended');
 
             return SetCookies::with($this->responses->createResponse(303)->withHeader('Location', $this->router()->url($this->config->signInRoute)), $this->remember->clearing());
         }
@@ -98,7 +98,7 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
         }
 
         if ($entered === null) {
-            $this->tracer()?->channel('auth')->notice('remember.refused', [
+            $this->tracer()?->channel('security')->notice('remember.refused', [
                 'reason' => match (true) {
                     $remembered === null => 'cookie_not_alive',
                     $remembered->copied => 'cookie_copied',
@@ -189,13 +189,13 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
     {
         $this->devices->signOut($remembered->identityId, $remembered->identityType, $remembered->deviceId, 'remember_token_reused');
 
+        $this->tracer()?->channel('security')->warning('remember.token_reused', ['identity_id' => $remembered->identityId]);
+
         $events = $this->container->has(EventDispatcherInterface::class) ? $this->container->get(EventDispatcherInterface::class) : null;
 
         if ($events instanceof EventDispatcherInterface) {
             $events->dispatch(new RememberTokenReused($remembered->identityId, $remembered->identityType, $remembered->deviceId));
         }
-
-        $this->tracer()?->channel('auth')->warning('remember.token_reused', ['identity_id' => $remembered->identityId]);
     }
 
     private function router(): Router

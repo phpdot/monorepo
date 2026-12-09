@@ -161,6 +161,7 @@ runtime, never by a deploy.
 | `ext-mbstring` | `*` |
 | `dragonmantank/cron-expression` | `^3.0` |
 | `phpdot/console` | `^0.7` |
+| `phpdot/contracts` | `^0.7` |
 | `phpdot/database` | `^0.7` |
 | `psr/clock` | `^1.0` |
 | `symfony/console` | `^8.0` |

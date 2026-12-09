@@ -18,6 +18,7 @@ use PHPdot\Scheduler\Schedule\ScheduleDefinition;
 use PHPdot\Scheduler\Store\Columns;
 use PHPdot\Scheduler\Store\RelationalStore;
 use PHPdot\Scheduler\Store\SchedulerSchema;
+use PHPdot\Scheduler\Tests\Support\RecordingTracer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -56,7 +57,7 @@ abstract class RelationalStoreTestCase extends TestCase
         $this->schema->drop();
         $this->schema->install();
 
-        $this->store = new RelationalStore($this->connection);
+        $this->store = new RelationalStore($this->connection, new RecordingTracer());
     }
 
     protected function tearDown(): void
@@ -394,7 +395,7 @@ abstract class RelationalStoreTestCase extends TestCase
     #[Test]
     public function everyAbandonedAttemptStaysInTheLog(): void
     {
-        $this->store = new RelationalStore($this->connection, maxAttempts: 6);
+        $this->store = new RelationalStore($this->connection, new RecordingTracer(), maxAttempts: 6);
         $definition = $this->storedDefinition();
         $run = null;
 
@@ -418,7 +419,7 @@ abstract class RelationalStoreTestCase extends TestCase
     #[Test]
     public function aFireAbandonedPastTheCeilingIsRecordedFailed(): void
     {
-        $this->store = new RelationalStore($this->connection, maxAttempts: 2);
+        $this->store = new RelationalStore($this->connection, new RecordingTracer(), maxAttempts: 2);
         $definition = $this->storedDefinition();
         $first = $this->store->claim($definition, '2026-09-05T12:00:00+00:00', 'box-1:100', 'box-1', 60, 5);
 
@@ -449,7 +450,7 @@ abstract class RelationalStoreTestCase extends TestCase
     #[Test]
     public function aStaleRunPastTheCeilingYieldsToTheDueFire(): void
     {
-        $this->store = new RelationalStore($this->connection, maxAttempts: 2);
+        $this->store = new RelationalStore($this->connection, new RecordingTracer(), maxAttempts: 2);
         $definition = $this->storedDefinition();
         $first = $this->store->claim($definition, '2026-09-05T12:00:00+00:00', 'box-1:100', 'box-1', 60, 5);
 
@@ -474,7 +475,7 @@ abstract class RelationalStoreTestCase extends TestCase
     #[Test]
     public function aLiveRunAtTheCeilingIsLeftToFinish(): void
     {
-        $this->store = new RelationalStore($this->connection, maxAttempts: 2);
+        $this->store = new RelationalStore($this->connection, new RecordingTracer(), maxAttempts: 2);
         $definition = $this->storedDefinition();
         $first = $this->store->claim($definition, '2026-09-05T12:00:00+00:00', 'box-1:100', 'box-1', 60, 5);
 
@@ -494,7 +495,7 @@ abstract class RelationalStoreTestCase extends TestCase
     {
         $this->expectException(InvalidConfigurationException::class);
 
-        new RelationalStore($this->connection, maxAttempts: 0);
+        new RelationalStore($this->connection, new RecordingTracer(), maxAttempts: 0);
     }
 
     #[Test]

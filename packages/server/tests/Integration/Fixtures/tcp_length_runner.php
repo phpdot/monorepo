@@ -69,6 +69,6 @@ $handler = new class ($tcpServer, $factory) implements RequestHandlerInterface, 
     public function handleTcpClose(int $fd): void {}
 };
 
-$server = new Server(new ServerConfig(workerNum: 1, hookFlags: 0));
+$server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1, hookFlags: 0));
 $server->attach($tcpServer);
 $server->serve($handler);

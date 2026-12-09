@@ -15,6 +15,7 @@ use Closure;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
+use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Database\TransactionInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Crypto\Config\CryptoConfig;
@@ -45,6 +46,7 @@ use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPdot\Routing\Router;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -119,21 +121,30 @@ final class RememberMeMiddlewareTest extends TestCase
     }
 
     /**
-     * The same middleware, in an application whose store gives it a transaction.
+     * The same middleware in a wired application: one container binding gives the stores
+     * their connection and gives the middleware its transaction.
      */
     private function inOneUnit(): void
     {
         $connection = $this->connection;
-        $unit = new class ($connection) implements TransactionInterface {
-            public function __construct(private readonly DatabaseConnection $connection) {}
+        $container = new ContainerBuilder()
+            ->addDefinitions([
+                ...$this->services,
+                DatabaseConnection::class => $connection,
+                TransactionInterface::class => static fn(ContainerInterface $container): mixed => $container->get(DatabaseConnection::class),
+            ])
+            ->build();
 
-            public function transaction(Closure $work): mixed
-            {
-                return $this->connection->transaction(static fn(): mixed => $work());
-            }
-        };
+        self::assertSame($container->get(DatabaseConnection::class), $container->get(TransactionInterface::class));
 
-        $this->middleware = $this->middleware(new IamConfig(signOutRoute: 'auth.signout'), $this->services + [TransactionInterface::class => $unit]);
+        $config = new IamConfig(signOutRoute: 'auth.signout');
+        $stores = $container->get(DatabaseConnection::class);
+        self::assertInstanceOf(DatabaseConnection::class, $stores);
+        $this->sessions = new DatabaseSessionRegistry($stores, $this->clock, $config);
+        $tokens = new DatabaseRememberTokenStore($stores, $config);
+        $this->remember = new RememberMe($tokens, $this->sessions, $this->clock, $config);
+        $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($stores, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
+        $this->middleware = new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, $container);
     }
 
     #[Test]
@@ -240,7 +251,7 @@ final class RememberMeMiddlewareTest extends TestCase
         } catch (RuntimeException) {
             self::assertNotNull($this->sessions->stands($standing, 'ada', 'user'), 'the sign-out went back with the alarm');
             self::assertNull($this->sessions->find($standing)?->revokedReason);
-            self::assertNotContains('remember.token_reused', array_column($this->tracer->logs, 'message'));
+            self::assertContains('remember.token_reused', array_column($this->tracer->logs, 'message'), 'a copy that was met is always written down, whatever becomes of the alarm');
         }
 
         $this->events->fails = false;

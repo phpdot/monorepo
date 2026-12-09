@@ -8,6 +8,7 @@ use PHPdot\Database\Connection\Sqlite\SqliteConfig;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Scheduler\Run\RunState;
 use PHPdot\Scheduler\Store\RelationalStore;
+use PHPdot\Scheduler\Tests\Support\RecordingTracer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -37,7 +38,7 @@ final class WorkDaemonTest extends TestCase
             while (microtime(true) < $deadline) {
                 try {
                     $watcherConnection ??= new DatabaseConnection(new SqliteConfig(database: $database));
-                    $watcher ??= new RelationalStore($watcherConnection);
+                    $watcher ??= new RelationalStore($watcherConnection, new RecordingTracer());
 
                     if ($watcher->hasLiveRun('long-task')) {
                         $claimed = true;

@@ -148,7 +148,7 @@ final class SessionAuthenticatorTest extends TestCase
         self::assertFalse($session->has('_auth.type'));
         self::assertSame(1, $session->invalidations());
         self::assertNull($pending->get());
-        self::assertSame([['channel' => 'auth', 'level' => 'notice', 'message' => 'session.ended', 'context' => ['reason' => 'identity_revoked']]], $tracer->logs);
+        self::assertSame([['channel' => 'security', 'level' => 'notice', 'message' => 'session.ended', 'context' => ['reason' => 'identity_revoked']]], $tracer->logs);
 
         self::assertNull($authenticator->current());
         self::assertSame(1, $refusing->asked, 'nothing is left to ask about');

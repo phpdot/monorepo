@@ -72,7 +72,7 @@ $handler = new class ($factory) implements RequestHandlerInterface, SseHandlerIn
     }
 };
 
-$server = new Server(new ServerConfig(
+$server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(
     workerNum: 2,
     mode: SWOOLE_BASE,
     pidFile: (string) (getenv('PHPDOT_TEST_PID_FILE') ?: ''),
@@ -84,6 +84,6 @@ if ($maxRequest > 0) {
     $server->override(['max_request' => $maxRequest]);
 }
 
-$server->attach(new HttpServer($factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
+$server->attach(new HttpServer(\PHPdot\Server\Tests\Support\Services::traced(), $factory, new HttpServerConfig(host: '127.0.0.1', port: $port)));
 $handler->server = $server;
 $server->serve($handler);

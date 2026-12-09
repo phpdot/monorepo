@@ -49,7 +49,7 @@ final readonly class SignInThrottle implements LoginThrottleInterface
             $tracer = $this->container !== null && $this->container->has(TracerInterface::class) ? $this->container->get(TracerInterface::class) : null;
 
             if ($tracer instanceof TracerInterface) {
-                $tracer->channel('auth')->warning('signin.no_client_address');
+                $tracer->channel('security')->warning('signin.no_client_address');
             }
         }
 

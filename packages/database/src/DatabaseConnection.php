@@ -23,6 +23,7 @@ use Doctrine\DBAL\Exception\ConnectionException as DbalConnectionException;
 use Doctrine\DBAL\Exception\RetryableException as DbalRetryableException;
 use Doctrine\DBAL\ParameterType;
 use PDO;
+use PHPdot\Contracts\Database\TransactionInterface;
 use PHPdot\Database\Connection\ConnectionConfig;
 use PHPdot\Database\Exception\ConnectionException;
 use PHPdot\Database\Exception\DatabaseException;
@@ -42,7 +43,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
 
-final class DatabaseConnection
+final class DatabaseConnection implements TransactionInterface
 {
     private DbalConnection $dbal;
 
@@ -565,7 +566,7 @@ final class DatabaseConnection
      *
      * @template T
      *
-     * @param \Closure(DatabaseConnection): T $callback
+     * @param (\Closure(DatabaseConnection): T)|(\Closure(): T) $callback Given this connection; work that takes nothing is run as it is
      * @param int $maxRetries Maximum number of attempts (deadlock retry, top-level only)
      *
      * @throws \Throwable When the transaction fails after all retries
@@ -966,7 +967,8 @@ final class DatabaseConnection
             $this->readDbal->getNativeConnection();
             $this->readConnected = true;
         } catch (DbalException $e) {
-            $this->logger->warning('Read replica connection failed, falling back to primary', [
+            $this->logger->warning('replica.unreachable', [
+                'outcome' => 'primary_used',
                 'host' => $params['host'] ?? '',
                 'error' => $e->getMessage(),
             ]);
@@ -1183,14 +1185,14 @@ final class DatabaseConnection
             }
         }
 
-        $this->logger->debug('Query executed', [
+        $this->logger->debug('query.executed', [
             'query' => $sql,
             'bindings' => $bindings,
             'time_ms' => $timeMs,
         ]);
 
         if ($timeMs > $this->config->options()->slowQueryThreshold) {
-            $this->logger->warning('Slow query detected', [
+            $this->logger->warning('query.slow', [
                 'query' => $sql,
                 'time_ms' => $timeMs,
             ]);

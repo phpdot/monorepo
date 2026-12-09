@@ -59,7 +59,7 @@ $handler = new class ($factory) implements RequestHandlerInterface {
     }
 };
 
-$server = new Server(new ServerConfig(workerNum: 1, hookFlags: 0));
+$server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1, hookFlags: 0));
 
 $server->events()->subscribe(new class implements OnStartInterface {
     public function onStart(Server $server): void
@@ -68,5 +68,5 @@ $server->events()->subscribe(new class implements OnStartInterface {
     }
 });
 
-$server->attach(new HttpServer($factory, new HttpServerConfig(host: '127.0.0.1', port: $port, http2: true)));
+$server->attach(new HttpServer(\PHPdot\Server\Tests\Support\Services::traced(), $factory, new HttpServerConfig(host: '127.0.0.1', port: $port, http2: true)));
 $server->serve($handler);

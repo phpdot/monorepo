@@ -17,6 +17,7 @@ namespace PHPdot\Scheduler\Engine;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Scheduler\Clock\SystemClock;
 use PHPdot\Scheduler\Config\SchedulerConfig;
 use PHPdot\Scheduler\Contract\SchedulerStoreInterface;
@@ -40,12 +41,14 @@ final class Scheduler
 
     /**
      * @param SchedulerStoreInterface $store Where definitions, claims, and history live
+     * @param TracerInterface $tracer Where a store failure the pass survives is written, on the `queue` channel
      * @param TaskRunnerInterface $runner How claimed tasks execute
      * @param SchedulerConfig $config This server's identity and lease arithmetic
      * @param ClockInterface $clock The clock ticks evaluate against
      */
     public function __construct(
         private SchedulerStoreInterface $store,
+        private TracerInterface $tracer,
         private TaskRunnerInterface $runner = new ProcessRunner(),
         private SchedulerConfig $config = new SchedulerConfig(),
         private ClockInterface $clock = new SystemClock(),
@@ -118,7 +121,7 @@ final class Scheduler
         try {
             return $this->evaluate($definition, $at);
         } catch (Throwable $failure) {
-            error_log(sprintf('[scheduler] schedule %s skipped this pass, its store call failed: %s', $definition->id, $failure->getMessage()));
+            $this->tracer->channel('queue')->error('schedule.store_failed', ['schedule' => $definition->id, 'outcome' => 'skipped_this_pass', 'error' => $failure->getMessage()]);
 
             return new TickOutcome($definition->id, null, TickResult::StoreError, null, $failure->getMessage());
         }
@@ -323,7 +326,7 @@ final class Scheduler
         try {
             return $this->store->finish($run, $outcome) ? null : 'a newer attempt owns the run';
         } catch (Throwable $failure) {
-            error_log(sprintf('[scheduler] run %d finish write failed: %s', $run->id, $failure->getMessage()));
+            $this->tracer->channel('queue')->warning('run.finish_failed', ['run' => $run->id, 'error' => $failure->getMessage()]);
         }
 
         try {
@@ -335,12 +338,7 @@ final class Scheduler
         } catch (Throwable) {
         }
 
-        error_log(sprintf(
-            '[scheduler] run %d (schedule %s, tick %s) finished but its outcome could not be recorded; the row may be adopted and re-run.',
-            $run->id,
-            $run->scheduleId,
-            $run->tick,
-        ));
+        $this->tracer->channel('queue')->error('run.outcome_unrecorded', ['run' => $run->id, 'schedule' => $run->scheduleId, 'tick' => $run->tick, 'outcome' => 'may_run_again']);
 
         return 'the outcome could not be recorded; the run will be adopted and run again';
     }

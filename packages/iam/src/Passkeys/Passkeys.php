@@ -116,7 +116,7 @@ final readonly class Passkeys
             $this->store->rename($identityId, $identityType, $kept['id'], $name);
         }
 
-        $this->tracer()?->channel('auth')->info('passkey.added', ['identity_id' => $identityId]);
+        $this->tracer()?->channel('security')->info('passkey.added', ['identity_id' => $identityId]);
 
         return $kept['id'];
     }
@@ -190,7 +190,7 @@ final readonly class Passkeys
 
     private function refused(string|null $identityId, string $reason): null
     {
-        $this->tracer()?->channel('auth')->notice('passkey.refused', ['identity_id' => $identityId, 'reason' => $reason]);
+        $this->tracer()?->channel('security')->notice('passkey.refused', ['identity_id' => $identityId, 'reason' => $reason]);
 
         return null;
     }

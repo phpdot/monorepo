@@ -40,7 +40,7 @@ if ($database === '') {
 $connection = new DatabaseConnection(new SqliteConfig(database: $database));
 (new SchedulerSchema($connection))->install();
 
-$store = new RelationalStore($connection);
+$store = new RelationalStore($connection, new \PHPdot\Scheduler\Tests\Support\RecordingTracer());
 $store->saveDefinition(new ScheduleDefinition(
     id: 'long-task',
     command: 'sleep 30',
@@ -50,7 +50,7 @@ $store->saveDefinition(new ScheduleDefinition(
 ));
 
 $config = new SchedulerConfig(serverHost: 'work-test-host');
-$engine = new Scheduler($store, new ProcessRunner(), $config);
+$engine = new Scheduler($store, new \PHPdot\Scheduler\Tests\Support\RecordingTracer(), new ProcessRunner(), $config);
 
 $app = new Application('scheduler work fixture', '0.1.0');
 $app->setAutoExit(false);

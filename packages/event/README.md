@@ -90,7 +90,7 @@ Dispatch runs two phases: every sync listener first, in `order` (lowest first), 
 `StoppableEventInterface` semantics honored per PSR-14 — then one publication per async listener
 is recorded, all together. Propagation stop halts everything after it, async listeners included;
 an async listener ordered before the stopper is still recorded. Every dispatch carries a span
-(`event.dispatch` on the `event` channel) with one `event.listener` event per listener.
+(`event.dispatch` on the `queue` channel) with one `event.listener` event per listener.
 
 `LazyDispatcher` is an `EventDispatcherInterface` to hand to services: it asks the
 `ListenerProvider` first and resolves the real dispatcher only for an event that has a listener.

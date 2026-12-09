@@ -59,7 +59,7 @@ $connection->statement($driver === 'mysql'
     ? sprintf('SET SESSION TRANSACTION ISOLATION LEVEL %s', strtoupper($level))
     : sprintf("SET default_transaction_isolation TO '%s'", $level));
 
-$store = new RelationalStore($connection);
+$store = new RelationalStore($connection, new \PHPdot\Scheduler\Tests\Support\RecordingTracer());
 $definition = $store->definition('every-minute');
 
 fwrite(STDERR, "ready\n");

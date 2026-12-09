@@ -59,7 +59,7 @@ final readonly class SignInLinks
         }
 
         $this->session->set(self::WAITING, ['provider' => $provider, 'subject' => $subject, 'email' => $email, 'name' => $name, 'avatar' => $avatar ?? '', 'at' => $this->clock->now()->getTimestamp()]);
-        $this->tracer()?->channel('auth')->info('signin_link.waiting', ['provider' => $provider]);
+        $this->tracer()?->channel('security')->info('signin_link.waiting', ['provider' => $provider]);
 
         return true;
     }
@@ -105,12 +105,12 @@ final readonly class SignInLinks
         $this->session->remove(self::WAITING);
 
         if ($offered === null || $waiting === null || !$this->store->attach($identityId, $identityType, $waiting['provider'], $waiting['subject'], $waiting['email'], $waiting['name'], $waiting['avatar'], $this->clock->now()->getTimestamp())) {
-            $this->tracer()?->channel('auth')->notice('signin_link.connect_refused', ['identity_id' => $identityId]);
+            $this->tracer()?->channel('security')->notice('signin_link.connect_refused', ['identity_id' => $identityId]);
 
             return false;
         }
 
-        $this->tracer()?->channel('auth')->info('signin_link.connected', ['identity_id' => $identityId, 'provider' => $waiting['provider']]);
+        $this->tracer()?->channel('security')->info('signin_link.connected', ['identity_id' => $identityId, 'provider' => $waiting['provider']]);
         $events = $this->container !== null && $this->container->has(EventDispatcherInterface::class) ? $this->container->get(EventDispatcherInterface::class) : null;
 
         if ($events instanceof EventDispatcherInterface) {

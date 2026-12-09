@@ -68,7 +68,7 @@ final class EventDispatcher implements EventDispatcherInterface
     public function dispatch(object $event): object
     {
         $span = $this->tracer
-            ->channel('event')
+            ->channel('queue')
             ->span('event.dispatch', 'internal')
             ->setAttribute('event.class', $event::class);
 

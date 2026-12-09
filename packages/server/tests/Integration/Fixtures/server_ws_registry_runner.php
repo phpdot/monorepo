@@ -46,7 +46,7 @@ if ($httpPort <= 0 || $tcpPort <= 0) {
 }
 
 $factory = new ResponseFactory();
-$server = new Server(new ServerConfig(workerNum: 1, hookFlags: 0));
+$server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1, hookFlags: 0));
 $registry = new ConnectionRegistry($server);
 $tcpServer = new TcpServer(new TcpServerConfig(host: '127.0.0.1', port: $tcpPort));
 
@@ -131,6 +131,6 @@ $handler = new class ($factory, $registry, $tcpServer, $tcpPort) implements Requ
     }
 };
 
-$server->attach(new HttpServer($factory, new HttpServerConfig(host: '127.0.0.1', port: $httpPort)));
+$server->attach(new HttpServer(\PHPdot\Server\Tests\Support\Services::traced(), $factory, new HttpServerConfig(host: '127.0.0.1', port: $httpPort)));
 $server->attach($tcpServer);
 $server->serve($handler);

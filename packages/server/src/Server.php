@@ -25,6 +25,7 @@ namespace PHPdot\Server;
 use Closure;
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
+use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Contracts\Server\ServerInterface;
 use PHPdot\Contracts\Server\SseHandlerInterface;
 use PHPdot\Contracts\Server\WebSocketHandlerInterface;
@@ -33,9 +34,12 @@ use PHPdot\Server\Contract\Transport;
 use PHPdot\Server\Event\LifecycleEventRegistry;
 use PHPdot\Server\Exception\ServerException;
 use PHPdot\Server\Http\HttpServer;
+use PHPdot\Server\Listener\RecyclingNotice;
 use PHPdot\Server\Process\ControlSocket;
 use PHPdot\Server\Process\OrphanWatchdog;
 use PHPdot\Server\Process\ProcessManager;
+use PHPdot\Server\Trace\BoundTracer;
+use Psr\Container\ContainerInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Swoole\Http\Server as SwooleHttpServer;
 use Swoole\Server as SwooleServer;
@@ -71,15 +75,29 @@ final class Server implements ServerInterface
     /**
      * __construct.
      *
+     * @param ContainerInterface $container Asked for a tracer at the moment the server writes a line, never before
      * @param ServerConfig $config
      * @param LifecycleEventRegistry $events
      * @param ProcessManager $processes
      */
     public function __construct(
+        private readonly ContainerInterface $container,
         private readonly ServerConfig $config = new ServerConfig(),
         private readonly LifecycleEventRegistry $events = new LifecycleEventRegistry(),
         private readonly ProcessManager $processes = new ProcessManager(),
     ) {}
+
+    /**
+     * The tracer the server's own lines are written through, asked from the container now.
+     *
+     * @internal
+     *
+     * @throws ServerException When the container binds no tracer.
+     */
+    public function tracer(): TracerInterface
+    {
+        return BoundTracer::of($this->container);
+    }
 
     /**
      * Attach a transport (HttpServer, TcpServer, …). Transport-agnostic: the
@@ -213,15 +231,12 @@ final class Server implements ServerInterface
             return [];
         }
 
-        error_log(
-            '[server] ' . implode(' and ', $reasons) . ' — connections outlive requests: '
-            . 'worker recycling disabled (max_request=0), drain window raised to >= 30s; '
-            . 'use override() to force different values',
-        );
+        $maxWaitTime = max($this->config->maxWaitTime, 30);
+        $this->events->subscribe(new RecyclingNotice($reasons, $maxWaitTime));
 
         return [
             'max_request' => 0,
-            'max_wait_time' => max($this->config->maxWaitTime, 30),
+            'max_wait_time' => $maxWaitTime,
         ];
     }
 

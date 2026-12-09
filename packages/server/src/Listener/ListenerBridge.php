@@ -31,6 +31,7 @@ use PHPdot\Server\Event\ServerStarted;
 use PHPdot\Server\Event\WorkerExiting;
 use PHPdot\Server\Event\WorkerStarted;
 use PHPdot\Server\Server;
+use PHPdot\Server\Trace\BoundTracer;
 use Psr\Container\ContainerInterface;
 use Throwable;
 
@@ -51,36 +52,15 @@ final class ListenerBridge implements
      * ListenerScan process boundary as JSON); nothing here may sharpen them
      * to class-strings, because proving that means loading the class.
      *
-     * @param ContainerInterface $container Builds listener instances on first use
+     * @param ContainerInterface $container Builds listener instances on first use, and gives the tracer a failure is written through
      * @param array<string, list<string>> $routes Event class => listener classes,
      *                                            as resolved by the ListenerScan
      *                                            subprocess
-     * @param \Closure(string): void|null $logger Receives isolation messages;
-     *                                            null logs via error_log
      */
     public function __construct(
         private readonly ContainerInterface $container,
         private readonly array $routes = [],
-        private readonly null|\Closure $logger = null,
     ) {}
-
-    /**
-     * Emit a bridge log line through the injected logger or error_log.
-     *
-     * @param string $message The log line
-     *
-     * @return void
-     */
-    private function log(string $message): void
-    {
-        if ($this->logger !== null) {
-            ($this->logger)($message);
-
-            return;
-        }
-
-        error_log($message);
-    }
 
     /**
      * @inheritDoc
@@ -139,12 +119,7 @@ final class ListenerBridge implements
 
                 $listener($event);
             } catch (Throwable $e) {
-                $this->log(sprintf(
-                    '[server-listener] %s failed on %s: %s',
-                    $class,
-                    $event::class,
-                    $e->getMessage(),
-                ));
+                BoundTracer::of($this->container)->channel('http')->error('server.listener_failed', ['listener' => $class, 'event' => $event::class, 'error' => $e->getMessage()]);
             }
         }
     }
