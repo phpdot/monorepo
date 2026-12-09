@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\EventOutbox\Tests\Unit;
 
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\PermanentFailure;
 use PHPdot\Contracts\Event\Publication;
@@ -210,7 +210,7 @@ final class WorkerTest extends TestCase
     {
         $order = [];
         $id = $this->queued(new AccountChanged($this->envelope(), 'user-1'));
-        $listener = static function (AsyncEvent $event) use (&$order): void {
+        $listener = static function (AsyncEventInterface $event) use (&$order): void {
             $order[] = 'listener';
         };
         $before = static function (Envelope $envelope) use (&$order): void {
@@ -243,7 +243,7 @@ final class WorkerTest extends TestCase
         return new Worker($this->store, $this->serializer, $this->listeners, new Services($services + [CountingListener::class => $this->listener]));
     }
 
-    private function queued(AsyncEvent $event, string $listener = CountingListener::class): string
+    private function queued(AsyncEventInterface $event, string $listener = CountingListener::class): string
     {
         $publication = Publication::pending($event->envelope->event_id, $event::class, $listener, $this->serializer->serialize($event));
         $this->store->record([$publication]);

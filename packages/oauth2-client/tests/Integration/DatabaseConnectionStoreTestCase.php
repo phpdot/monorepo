@@ -13,7 +13,7 @@ namespace PHPdot\OAuth2\Client\Tests\Integration;
 
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\OAuth2\Client\Config\OAuth2ClientConfig;
-use PHPdot\OAuth2\Client\Contract\ConnectionStore;
+use PHPdot\OAuth2\Client\Contract\ConnectionStoreInterface;
 use PHPdot\OAuth2\Client\Store\ConnectionSchema;
 use PHPdot\OAuth2\Client\Store\DatabaseConnectionStore;
 use PHPdot\OAuth2\Client\Tests\Support\ConnectionStoreContract;
@@ -43,12 +43,12 @@ abstract class DatabaseConnectionStoreTestCase extends ConnectionStoreContract
         return is_string($value) && $value !== '' ? $value : $default;
     }
 
-    protected function store(): ConnectionStore
+    protected function store(): ConnectionStoreInterface
     {
         return new DatabaseConnectionStore($this->database(), self::config());
     }
 
-    protected function another(): ConnectionStore
+    protected function another(): ConnectionStoreInterface
     {
         if (!$this->shared()) {
             return $this->store();

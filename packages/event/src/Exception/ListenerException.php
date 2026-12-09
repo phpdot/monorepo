@@ -132,7 +132,7 @@ final class ListenerException extends EventException
     public static function notAsyncEvent(string $eventClass, string $handlerClass): self
     {
         return new self(
-            "Listener '{$handlerClass}' is async but event '{$eventClass}' does not implement AsyncEvent",
+            "Listener '{$handlerClass}' is async but event '{$eventClass}' does not implement AsyncEventInterface",
             $handlerClass,
             $eventClass,
         );

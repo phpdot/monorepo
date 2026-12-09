@@ -14,13 +14,13 @@ namespace PHPdot\RateLimit;
 
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\RateLimit\Config\RateLimitConfig;
-use PHPdot\RateLimit\Contract\LimitStore;
+use PHPdot\RateLimit\Contract\LimitStoreInterface;
 
 #[Singleton]
 final readonly class RateLimiter
 {
     public function __construct(
-        private LimitStore $store,
+        private LimitStoreInterface $store,
         private RateLimitConfig $config,
     ) {}
 

@@ -1,6 +1,6 @@
 # phpdot/event-outbox
 
-Reliable background listeners for [`phpdot/event`](../event). A listener marked `async: true` is
+Reliable background listeners for [`phpdot/event`](https://github.com/phpdot/event). A listener marked `async: true` is
 recorded as a **publication** in the same database transaction as the change that caused it, and
 run afterwards by a worker — once, with retries, and with a record of what happened.
 
@@ -50,12 +50,12 @@ php console events:work        # as many processes as needed, under a supervisor
 ### An event and its listener
 
 ```php
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\Sensitive;
 use PHPdot\Event\Attribute\Listener;
 
-final readonly class PasswordResetRequested implements AsyncEvent
+final readonly class PasswordResetRequested implements AsyncEventInterface
 {
     public function __construct(
         public Envelope $envelope,

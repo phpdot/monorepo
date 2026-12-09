@@ -14,12 +14,12 @@ declare(strict_types=1);
 namespace PHPdot\Password\Breach;
 
 use PHPdot\Password\Config\PasswordConfig;
-use PHPdot\Password\Contract\RangeSource;
+use PHPdot\Password\Contract\RangeSourceInterface;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 
-final readonly class HttpRangeSource implements RangeSource
+final readonly class HttpRangeSource implements RangeSourceInterface
 {
     private const int LARGEST = 1_048_576;
 

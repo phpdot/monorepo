@@ -85,7 +85,7 @@ A provider's quirks are values of its definition:
 | `enabled` | `true` | `false` switches the provider off |
 
 Definitions kept elsewhere — a database an administrator edits — come through an
-implementation of `Contract\ProviderRepository`.
+implementation of `Contract\ProviderRepositoryInterface`.
 
 ### Identity
 
@@ -149,9 +149,9 @@ php bin/console oauth:refresh    # the daemon; several may run
 | `Identity\RemoteKeySources` | Each provider's published keys |
 | `Access\Connections` | Connect, read the token, disconnect |
 | `Access\Refresher` | One pass of the refresh daemon |
-| `Contract\ConnectionStore` | `Store\DatabaseConnectionStore`, `Store\InMemoryConnectionStore` |
-| `Contract\ProviderRepository` | `Provider\ConfigProviderRepository` |
-| `Contract\Transport` | `Transport\Psr18Transport` |
+| `Contract\ConnectionStoreInterface` | `Store\DatabaseConnectionStore`, `Store\InMemoryConnectionStore` |
+| `Contract\ProviderRepositoryInterface` | `Provider\ConfigProviderRepository` |
+| `Contract\TransportInterface` | `Transport\Psr18Transport` |
 | `Cli\InstallCommand`, `Cli\RefreshCommand` | `oauth:install`, `oauth:refresh` |
 
 ## Testing

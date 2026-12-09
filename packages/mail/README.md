@@ -80,7 +80,7 @@ open, so it is not sent if that transaction rolls back, it waits if the mail ser
 and a failed delivery is tried again.
 
 It needs what `send()` does not: `phpdot/event` with a publication store
-([`phpdot/event-outbox`](../event-outbox)), the mailer built with the container, and
+([`phpdot/event-outbox`](https://github.com/phpdot/event-outbox)), the mailer built with the container, and
 `src/Queue` among the directories listener discovery scans. Without an event dispatcher
 `queue()` throws `MailException`.
 

@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Password\Contract;
 
-interface RangeSource
+interface RangeSourceInterface
 {
     /**
      * The rows for the first five characters of a SHA-1, one "SUFFIX:COUNT" per line; null when

@@ -23,7 +23,7 @@ past the limit, and counting is one atomic step in the store, so two servers nev
 | `psr/http-server-handler` | `^1.0` |
 | `psr/http-server-middleware` | `^1.0` |
 
-The store shared by every server needs [`phpdot/redis`](../redis).
+The store shared by every server needs [`phpdot/redis`](https://github.com/phpdot/redis).
 
 ## Installation
 
@@ -91,7 +91,7 @@ Put it where the paths cost something and ask for nothing first.
 | `Store\RedisLimitStore` | Production: one script per count, one per refund, shared by every server |
 | `Store\MemoryLimitStore` | Tests, or one process. Workers do not share it |
 
-Another store implements `Contract\LimitStore`; each of its methods must be one step.
+Another store implements `Contract\LimitStoreInterface`; each of its methods must be one step.
 
 ## Architecture
 

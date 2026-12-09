@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 namespace PHPdot\Jwt\KeySet;
 
-use PHPdot\Jwt\Contract\KeySource;
+use PHPdot\Jwt\Contract\KeySourceInterface;
 
-final readonly class StaticKeySet implements KeySource
+final readonly class StaticKeySet implements KeySourceInterface
 {
     /**
      * @var array<string, array<string, mixed>>

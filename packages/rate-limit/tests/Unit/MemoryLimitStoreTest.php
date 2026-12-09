@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\RateLimit\Tests\Unit;
 
-use PHPdot\RateLimit\Contract\LimitStore;
+use PHPdot\RateLimit\Contract\LimitStoreInterface;
 use PHPdot\RateLimit\Store\MemoryLimitStore;
 use PHPdot\RateLimit\Tests\Support\LimitStoreCases;
 use PHPUnit\Framework\Attributes\Test;
@@ -49,7 +49,7 @@ final class MemoryLimitStoreTest extends TestCase
         self::assertSame(60, $store->left('k'));
     }
 
-    protected function store(): LimitStore
+    protected function store(): LimitStoreInterface
     {
         return $this->store;
     }

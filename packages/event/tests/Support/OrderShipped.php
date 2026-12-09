@@ -11,11 +11,11 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Support;
 
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Event\Event\StoppableEvent;
 
-final class OrderShipped extends StoppableEvent implements AsyncEvent
+final class OrderShipped extends StoppableEvent implements AsyncEventInterface
 {
     public function __construct(
         public readonly Envelope $envelope,

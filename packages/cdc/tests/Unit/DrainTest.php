@@ -29,6 +29,7 @@ use PHPdot\Contracts\Logs\PendingLogInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 final class DrainTest extends TestCase
 {
@@ -273,7 +274,7 @@ final class DrainTest extends TestCase
 
         $drain->take($this->message(['table' => 'mail.messages', 'record' => ['id' => 'after']]), new DateTimeImmutable('2026-12-05T22:21:00Z'));
 
-        $told = new \ReflectionProperty(Drain::class, 'told')->getValue($drain);
+        $told = new ReflectionProperty(Drain::class, 'told')->getValue($drain);
         self::assertIsArray($told);
         self::assertCount(1, $told);
     }

@@ -15,7 +15,7 @@ namespace PHPdot\Jwt;
 
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
-use PHPdot\Jwt\Contract\KeySource;
+use PHPdot\Jwt\Contract\KeySourceInterface;
 use PHPdot\Jwt\Exception\InvalidKeyException;
 use PHPdot\Jwt\Exception\InvalidTokenException;
 use Throwable;
@@ -28,13 +28,13 @@ final readonly class TokenVerifier
     private array $algorithms;
 
     /**
-     * @param KeySource $keys
+     * @param KeySourceInterface $keys
      * @param list<string> $algorithms The algorithms accepted, such as ['RS256']
      *
      * @throws InvalidKeyException When the list is empty or names an algorithm this package does not verify with
      */
     public function __construct(
-        private KeySource $keys,
+        private KeySourceInterface $keys,
         array $algorithms,
     ) {
         if ($algorithms === []) {

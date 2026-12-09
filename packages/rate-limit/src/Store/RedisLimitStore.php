@@ -14,14 +14,14 @@ namespace PHPdot\RateLimit\Store;
 
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
-use PHPdot\RateLimit\Contract\LimitStore;
+use PHPdot\RateLimit\Contract\LimitStoreInterface;
 use PHPdot\RateLimit\Exception\RateLimitException;
 use PHPdot\Redis\RedisConnection;
 use Psr\Container\ContainerInterface;
 
 #[Singleton]
-#[Binds(LimitStore::class)]
-final readonly class RedisLimitStore implements LimitStore
+#[Binds(LimitStoreInterface::class)]
+final readonly class RedisLimitStore implements LimitStoreInterface
 {
     private const string COUNT = <<<'LUA'
         local count = redis.call('INCR', KEYS[1])

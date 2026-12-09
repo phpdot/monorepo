@@ -5,7 +5,7 @@ read-only per-package mirrors.
 
 ## Packages
 
-The 42 packages in this monorepo, each published as a read-only mirror at `github.com/phpdot/<name>`:
+The 53 packages in this monorepo, each published as a read-only mirror at `github.com/phpdot/<name>`:
 
 | Package | Description |
 |---|---|
@@ -32,12 +32,14 @@ The 42 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/http-middleware`](packages/http-middleware) | PSR-15 middlewares for PHPdot. |
 | [`phpdot/iam`](packages/iam) | Identity and access management for the PHPdot ecosystem — staged policy-driven authentication, typed permissions, and policy-class authorization. No policy engine, no DSL. |
 | [`phpdot/i18n`](packages/i18n) | Internationalization with ICU MessageFormat, pluggable loaders, PSR-16 caching. |
-| [`phpdot/jwt`](packages/jwt) | Signed tokens on firebase/php-jwt: key sets that follow rotation, claims checks, an algorithm allow-list per key, signing and JWKS publishing. |
+| [`phpdot/imap`](packages/imap) | Enterprise-grade IMAP4rev1/IMAP4rev2 protocol library for PHP |
+| [`phpdot/jwt`](packages/jwt) | Signed tokens on firebase/php-jwt: key sets that follow an issuer's rotation, claims checks, an algorithm allow-list per key, signing and JWKS publishing. |
 | [`phpdot/logs`](packages/logs) | Tracer, span, and pending-log core implementing the contracts observability boundary. |
 | [`phpdot/mail`](packages/mail) | Coroutine-safe transactional email for the PHPdot ecosystem: a fluent, immutable message builder over any symfony/mailer transport. |
+| [`phpdot/mail-parser`](packages/mail-parser) | Zero-dependency RFC-compliant EML/email parser for PHP 8.5+ |
 | [`phpdot/mcp`](packages/mcp) | Model Context Protocol server for the PHPdot ecosystem — attribute-discovered tools, permission-filtered exposure per actor, Streamable HTTP through the official SDK, sessions shared across Swoole workers. |
 | [`phpdot/mongodb`](packages/mongodb) | Resilient MongoDB client with fluent CRUD builders, Document object, exception translation, and query logging. |
-| [`phpdot/oauth2-client`](packages/oauth2-client) | An OAuth 2.0 / OpenID Connect client: the authorization-code flow, sign-in by ID token, and sealed long-lived connections refreshed by one daemon. |
+| [`phpdot/oauth2-client`](packages/oauth2-client) | An OAuth 2.0 and OpenID Connect client: the authorization-code flow, sign-in by ID token, and long-lived connections whose tokens are kept sealed and refreshed by one daemon. |
 | [`phpdot/package`](packages/package) | Package discovery and definition loading for the PHPdot container. |
 | [`phpdot/password`](packages/password) | Passwords: Argon2id hashing with a rotating pepper, an acceptance policy (length, patterns, common, personal, breached) and a k-anonymity breach lookup. |
 | [`phpdot/path`](packages/path) | Project-root discovery and named path resolution for PHPdot, configured via phpdot/config. |
@@ -54,6 +56,7 @@ The 42 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/server`](packages/server) | Swoole HTTP, WebSocket, and TCP server for PSR-15 handlers. |
 | [`phpdot/session`](packages/session) | Secure session management with pluggable handlers, flash data, CSRF tokens, and PSR-15 middleware. |
 | [`phpdot/sheets`](packages/sheets) | Fast, streaming, low-memory XLSX reader and writer with charts, images, conditional formatting and data validation built in. |
+| [`phpdot/smtp-gateway`](packages/smtp-gateway) | SMTP access gateway for PHP: accepts email from users' clients over SMTP, stores it, hands it to a transport. |
 | [`phpdot/template`](packages/template) | Swoole-safe Twig integration with auto-discovered extensions for the PHPdot ecosystem. |
 | [`phpdot/totp`](packages/totp) | Coroutine-safe, zero-dependency HOTP/TOTP (RFC 4226 / RFC 6238) with provisioning URIs for the PHPdot ecosystem. |
 | [`phpdot/tracelog`](packages/tracelog) | Channel-based log backend: handlers, formatters, and fail-closed record encryption. |

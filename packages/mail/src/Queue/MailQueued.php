@@ -17,14 +17,14 @@ declare(strict_types=1);
 
 namespace PHPdot\Mail\Queue;
 
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\Sensitive;
 use PHPdot\Mail\Message\Attachment;
 use PHPdot\Mail\Message\Mailbox;
 use PHPdot\Mail\Message\Message;
 
-final readonly class MailQueued implements AsyncEvent
+final readonly class MailQueued implements AsyncEventInterface
 {
     /**
      * @param Envelope $envelope

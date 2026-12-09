@@ -96,7 +96,7 @@ $document = Jwk::set([Jwk::fromPublicKey($publicKeyPem, 'ES256', 'key-1')]);
 |---|---|
 | `TokenVerifier` | Picks the key, checks algorithm against key, verifies, checks claims |
 | `Expectation` | The issuers, audience, nonce and leeway a token must meet |
-| `Contract\KeySource` | Where public keys come from: `keys(fresh)` |
+| `Contract\KeySourceInterface` | Where public keys come from: `keys(fresh)` |
 | `KeySet\RemoteKeySet` | An issuer's keys over PSR-18, kept in PSR-16, refetched under a floor |
 | `KeySet\StaticKeySet` | A fixed key set |
 | `TokenSigner` | Signs claims with one private key and its id |

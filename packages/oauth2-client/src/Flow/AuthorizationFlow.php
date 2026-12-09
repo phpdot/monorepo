@@ -14,7 +14,7 @@ namespace PHPdot\OAuth2\Client\Flow;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Session\SessionInterface;
 use PHPdot\OAuth2\Client\Config\OAuth2ClientConfig;
-use PHPdot\OAuth2\Client\Contract\Transport;
+use PHPdot\OAuth2\Client\Contract\TransportInterface;
 use PHPdot\OAuth2\Client\Exception\InvalidConfigurationException;
 use PHPdot\OAuth2\Client\Identity\IdTokens;
 use PHPdot\OAuth2\Client\Identity\ProviderAccounts;
@@ -43,7 +43,7 @@ final readonly class AuthorizationFlow
     private const int PROOF_SECONDS = 300;
 
     public function __construct(
-        private Transport $transport,
+        private TransportInterface $transport,
         private IdTokens $tokens,
         private ProviderAccounts $accounts,
         private OAuth2ClientConfig $config,

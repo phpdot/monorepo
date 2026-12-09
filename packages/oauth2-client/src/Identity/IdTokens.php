@@ -15,7 +15,7 @@ use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Jwt\Exception\JwtException;
 use PHPdot\Jwt\Expectation;
 use PHPdot\Jwt\TokenVerifier;
-use PHPdot\OAuth2\Client\Contract\KeySources;
+use PHPdot\OAuth2\Client\Contract\KeySourcesInterface;
 use PHPdot\OAuth2\Client\Provider\ProviderDefinition;
 
 #[Singleton]
@@ -24,7 +24,7 @@ final readonly class IdTokens
     private const int LEEWAY = 60;
 
     public function __construct(
-        private KeySources $keys,
+        private KeySourcesInterface $keys,
     ) {}
 
     /**

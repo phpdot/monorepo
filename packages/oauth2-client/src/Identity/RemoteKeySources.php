@@ -13,9 +13,9 @@ namespace PHPdot\OAuth2\Client\Identity;
 
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
-use PHPdot\Jwt\Contract\KeySource;
+use PHPdot\Jwt\Contract\KeySourceInterface;
 use PHPdot\Jwt\KeySet\RemoteKeySet;
-use PHPdot\OAuth2\Client\Contract\KeySources;
+use PHPdot\OAuth2\Client\Contract\KeySourcesInterface;
 use PHPdot\OAuth2\Client\Provider\ProviderDefinition;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Client\ClientInterface;
@@ -23,11 +23,11 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\SimpleCache\CacheInterface;
 
 #[Singleton]
-#[Binds(KeySources::class)]
-final class RemoteKeySources implements KeySources
+#[Binds(KeySourcesInterface::class)]
+final class RemoteKeySources implements KeySourcesInterface
 {
     /**
-     * @var array<string, KeySource>
+     * @var array<string, KeySourceInterface>
      */
     private array $sets = [];
 
@@ -42,7 +42,7 @@ final class RemoteKeySources implements KeySources
         private readonly ContainerInterface|null $container,
     ) {}
 
-    public function of(ProviderDefinition $provider): KeySource
+    public function of(ProviderDefinition $provider): KeySourceInterface
     {
         return $this->sets[$provider->keys] ??= new RemoteKeySet($this->http, $this->requests, $provider->keys, $this->cache());
     }

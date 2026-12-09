@@ -22,7 +22,7 @@ use JsonException;
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Crypt\CipherInterface;
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\Sensitive;
@@ -51,7 +51,7 @@ final readonly class EventSerializer implements EventSerializerInterface
     /**
      * @throws UnstorableEventException
      */
-    public function serialize(AsyncEvent $event): string
+    public function serialize(AsyncEventInterface $event): string
     {
         $values = get_object_vars($event);
         $data = [];
@@ -71,9 +71,9 @@ final readonly class EventSerializer implements EventSerializerInterface
     /**
      * @throws UnstorableEventException
      */
-    public function deserialize(string $class, string $payload): AsyncEvent
+    public function deserialize(string $class, string $payload): AsyncEventInterface
     {
-        if (!class_exists($class) || !is_subclass_of($class, AsyncEvent::class)) {
+        if (!class_exists($class) || !is_subclass_of($class, AsyncEventInterface::class)) {
             throw UnstorableEventException::payload($class, 'the class is not a background event');
         }
 
@@ -125,8 +125,8 @@ final readonly class EventSerializer implements EventSerializerInterface
      */
     private function parameters(string $class): array
     {
-        if (!class_exists($class) || !is_subclass_of($class, AsyncEvent::class)) {
-            throw UnstorableEventException::shape($class, 'it is not a class that implements AsyncEvent');
+        if (!class_exists($class) || !is_subclass_of($class, AsyncEventInterface::class)) {
+            throw UnstorableEventException::shape($class, 'it is not a class that implements AsyncEventInterface');
         }
 
         $reflection = new ReflectionClass($class);

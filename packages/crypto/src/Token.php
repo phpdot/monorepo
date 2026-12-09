@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Crypto;
 
-use InvalidArgumentException;
+use PHPdot\Crypto\Exception\InvalidTokenException;
 use SensitiveParameter;
 
 final class Token
@@ -22,12 +22,12 @@ final class Token
     /**
      * A new random token, safe in a URL: 32 bytes give 43 characters.
      *
-     * @throws InvalidArgumentException When fewer than 16 bytes are asked for
+     * @throws InvalidTokenException When fewer than 16 bytes are asked for
      */
     public static function generate(int $bytes = 32): string
     {
         if ($bytes < self::LEAST_BYTES) {
-            throw new InvalidArgumentException('A token is at least ' . self::LEAST_BYTES . ' random bytes.');
+            throw InvalidTokenException::tooShort(self::LEAST_BYTES);
         }
 
         return sodium_bin2base64(random_bytes($bytes), SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);

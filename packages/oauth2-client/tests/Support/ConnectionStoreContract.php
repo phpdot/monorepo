@@ -13,7 +13,7 @@ namespace PHPdot\OAuth2\Client\Tests\Support;
 
 use PHPdot\OAuth2\Client\Access\Connection;
 use PHPdot\OAuth2\Client\Access\ConnectionStatus;
-use PHPdot\OAuth2\Client\Contract\ConnectionStore;
+use PHPdot\OAuth2\Client\Contract\ConnectionStoreInterface;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -21,12 +21,12 @@ abstract class ConnectionStoreContract extends TestCase
 {
     protected const int NOW = 1_800_000_000;
 
-    abstract protected function store(): ConnectionStore;
+    abstract protected function store(): ConnectionStoreInterface;
 
     /**
      * A second handle on the same rows, as another process would have.
      */
-    abstract protected function another(): ConnectionStore;
+    abstract protected function another(): ConnectionStoreInterface;
 
     #[Test]
     public function aConnectionIsKeptAndFoundByItsIdItsOwnerAndItsAccount(): void

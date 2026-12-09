@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace PHPdot\OAuth2\Client\Contract;
 
-use PHPdot\Jwt\Contract\KeySource;
+use PHPdot\Jwt\Contract\KeySourceInterface;
 use PHPdot\OAuth2\Client\Provider\ProviderDefinition;
 
-interface KeySources
+interface KeySourcesInterface
 {
-    public function of(ProviderDefinition $provider): KeySource;
+    public function of(ProviderDefinition $provider): KeySourceInterface;
 }

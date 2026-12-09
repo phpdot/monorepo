@@ -14,7 +14,7 @@ namespace PHPdot\Mail\Tests\Unit\Queue;
 
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Crypt\CipherInterface;
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Event\Attribute\Listener;
 use PHPdot\Event\Discovery\AttributeListenerDiscovery;
@@ -50,7 +50,7 @@ final class MailQueueTest extends TestCase
 
         self::assertCount(1, $dispatched);
         self::assertInstanceOf(MailQueued::class, $dispatched[0]);
-        self::assertInstanceOf(AsyncEvent::class, $dispatched[0]);
+        self::assertInstanceOf(AsyncEventInterface::class, $dispatched[0]);
         self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $dispatched[0]->envelope->event_id);
         self::assertSame('Your report', $dispatched[0]->subject);
     }

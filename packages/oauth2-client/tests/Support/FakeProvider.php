@@ -12,19 +12,19 @@ declare(strict_types=1);
 namespace PHPdot\OAuth2\Client\Tests\Support;
 
 use PHPdot\Contracts\Security\Secret;
-use PHPdot\Jwt\Contract\KeySource;
+use PHPdot\Jwt\Contract\KeySourceInterface;
 use PHPdot\Jwt\Jwk;
 use PHPdot\Jwt\KeySet\StaticKeySet;
 use PHPdot\Jwt\TokenSigner;
-use PHPdot\OAuth2\Client\Contract\KeySources;
-use PHPdot\OAuth2\Client\Contract\Transport;
+use PHPdot\OAuth2\Client\Contract\KeySourcesInterface;
+use PHPdot\OAuth2\Client\Contract\TransportInterface;
 use PHPdot\OAuth2\Client\Provider\ClientAssertion;
 use PHPdot\OAuth2\Client\Provider\ProviderDefinition;
 use PHPdot\OAuth2\Client\Transport\Answer;
 use RuntimeException;
 use SensitiveParameter;
 
-final class FakeProvider implements Transport, KeySources
+final class FakeProvider implements TransportInterface, KeySourcesInterface
 {
     public const string KID = 'key-1';
 
@@ -145,7 +145,7 @@ final class FakeProvider implements Transport, KeySources
         return new Answer(200, $answer);
     }
 
-    public function of(ProviderDefinition $provider): KeySource
+    public function of(ProviderDefinition $provider): KeySourceInterface
     {
         return new StaticKeySet($this->away ? [] : [Jwk::fromPublicKey($this->public, 'RS256', self::KID)]);
     }

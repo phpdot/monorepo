@@ -17,6 +17,7 @@ use PHPdot\Contracts\Security\Secret;
 use PHPdot\Crypto\Config\CryptoConfig;
 use PHPdot\Crypto\Crypto;
 use PHPdot\Crypto\Key as CryptoKey;
+use PHPdot\OAuth2\Client\Access\Connection;
 use PHPdot\OAuth2\Client\Access\Connections;
 use PHPdot\OAuth2\Client\Access\ConnectionStatus;
 use PHPdot\OAuth2\Client\Access\Refresher;
@@ -85,7 +86,7 @@ final class ConnectionsTest extends TestCase
         self::assertNotNull($victim);
         self::assertNotNull($other);
 
-        $this->store->save(new \PHPdot\OAuth2\Client\Access\Connection($second, $other->owner, $other->provider, $other->accountId, $other->scopes, $victim->accessToken, $victim->refreshToken, $other->expiresAt), self::NOW);
+        $this->store->save(new Connection($second, $other->owner, $other->provider, $other->accountId, $other->scopes, $victim->accessToken, $victim->refreshToken, $other->expiresAt), self::NOW);
 
         try {
             $this->connections->accessToken($second, self::NOW);

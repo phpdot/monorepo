@@ -13,7 +13,7 @@ namespace PHPdot\Password\Exception;
 
 use RuntimeException;
 
-final class PasswordException extends RuntimeException
+class PasswordException extends RuntimeException
 {
     public static function invalidConfiguration(string $field, string $reason): self
     {

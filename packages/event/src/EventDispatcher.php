@@ -26,7 +26,7 @@ namespace PHPdot\Event;
 
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
-use PHPdot\Contracts\Event\AsyncEvent;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\Publication;
 use PHPdot\Contracts\Event\PublicationStoreInterface;
@@ -165,7 +165,7 @@ final class EventDispatcher implements EventDispatcherInterface
         $first = $entries[0]->handlerClass;
 
         try {
-            if (!$event instanceof AsyncEvent) {
+            if (!$event instanceof AsyncEventInterface) {
                 throw AsyncDispatchException::notAsyncEvent($first, $event::class);
             }
 

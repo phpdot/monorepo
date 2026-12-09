@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\RateLimit\Contract;
 
-interface LimitStore
+interface LimitStoreInterface
 {
     /**
      * Counts one more use and gives the count after it. A counter that starts here, or has no
