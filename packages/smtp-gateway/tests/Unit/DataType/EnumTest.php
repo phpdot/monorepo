@@ -19,16 +19,16 @@ final class EnumTest extends TestCase
     #[Test]
     public function authMechanismFromStringValid(): void
     {
-        self::assertSame(AuthMechanism::Plain, AuthMechanism::fromString('PLAIN'));
-        self::assertSame(AuthMechanism::Login, AuthMechanism::fromString('LOGIN'));
-        self::assertSame(AuthMechanism::XOAuth2, AuthMechanism::fromString('XOAUTH2'));
+        self::assertSame(AuthMechanism::PLAIN, AuthMechanism::fromString('PLAIN'));
+        self::assertSame(AuthMechanism::LOGIN, AuthMechanism::fromString('LOGIN'));
+        self::assertSame(AuthMechanism::XOAUTH2, AuthMechanism::fromString('XOAUTH2'));
     }
 
     #[Test]
     public function authMechanismFromStringCaseInsensitive(): void
     {
-        self::assertSame(AuthMechanism::Plain, AuthMechanism::fromString('plain'));
-        self::assertSame(AuthMechanism::Login, AuthMechanism::fromString('login'));
+        self::assertSame(AuthMechanism::PLAIN, AuthMechanism::fromString('plain'));
+        self::assertSame(AuthMechanism::LOGIN, AuthMechanism::fromString('login'));
     }
 
     #[Test]
@@ -43,17 +43,17 @@ final class EnumTest extends TestCase
     #[Test]
     public function queueStateValues(): void
     {
-        self::assertSame('pending', QueueState::Pending->value);
-        self::assertSame('sending', QueueState::Sending->value);
-        self::assertSame('sent', QueueState::Sent->value);
-        self::assertSame('failed', QueueState::Failed->value);
+        self::assertSame('pending', QueueState::PENDING->value);
+        self::assertSame('sending', QueueState::SENDING->value);
+        self::assertSame('sent', QueueState::SENT->value);
+        self::assertSame('failed', QueueState::FAILED->value);
     }
 
     #[Test]
     public function queueStateFromString(): void
     {
-        self::assertSame(QueueState::Pending, QueueState::from('pending'));
-        self::assertSame(QueueState::Sent, QueueState::from('sent'));
+        self::assertSame(QueueState::PENDING, QueueState::from('pending'));
+        self::assertSame(QueueState::SENT, QueueState::from('sent'));
     }
 
     // === SessionState ===
@@ -61,13 +61,13 @@ final class EnumTest extends TestCase
     #[Test]
     public function sessionStateValues(): void
     {
-        self::assertSame('CONNECTED', SessionState::Connected->value);
-        self::assertSame('GREETED', SessionState::Greeted->value);
-        self::assertSame('SECURED', SessionState::Secured->value);
-        self::assertSame('AUTHENTICATED', SessionState::Authenticated->value);
-        self::assertSame('TRANSACTION', SessionState::Transaction->value);
-        self::assertSame('DATA', SessionState::Data->value);
-        self::assertSame('CLOSING', SessionState::Closing->value);
+        self::assertSame('CONNECTED', SessionState::CONNECTED->value);
+        self::assertSame('GREETED', SessionState::GREETED->value);
+        self::assertSame('SECURED', SessionState::SECURED->value);
+        self::assertSame('AUTHENTICATED', SessionState::AUTHENTICATED->value);
+        self::assertSame('TRANSACTION', SessionState::TRANSACTION->value);
+        self::assertSame('DATA', SessionState::DATA->value);
+        self::assertSame('CLOSING', SessionState::CLOSING->value);
     }
 
     // === SmtpCommand ===
@@ -75,30 +75,30 @@ final class EnumTest extends TestCase
     #[Test]
     public function smtpCommandValues(): void
     {
-        self::assertSame('EHLO', SmtpCommand::Ehlo->value);
-        self::assertSame('HELO', SmtpCommand::Helo->value);
-        self::assertSame('MAIL', SmtpCommand::MailFrom->value);
-        self::assertSame('RCPT', SmtpCommand::RcptTo->value);
-        self::assertSame('DATA', SmtpCommand::Data->value);
-        self::assertSame('RSET', SmtpCommand::Rset->value);
-        self::assertSame('NOOP', SmtpCommand::Noop->value);
-        self::assertSame('QUIT', SmtpCommand::Quit->value);
-        self::assertSame('STARTTLS', SmtpCommand::StartTls->value);
-        self::assertSame('AUTH', SmtpCommand::Auth->value);
+        self::assertSame('EHLO', SmtpCommand::EHLO->value);
+        self::assertSame('HELO', SmtpCommand::HELO->value);
+        self::assertSame('MAIL', SmtpCommand::MAIL_FROM->value);
+        self::assertSame('RCPT', SmtpCommand::RCPT_TO->value);
+        self::assertSame('DATA', SmtpCommand::DATA->value);
+        self::assertSame('RSET', SmtpCommand::RSET->value);
+        self::assertSame('NOOP', SmtpCommand::NOOP->value);
+        self::assertSame('QUIT', SmtpCommand::QUIT->value);
+        self::assertSame('STARTTLS', SmtpCommand::START_TLS->value);
+        self::assertSame('AUTH', SmtpCommand::AUTH->value);
     }
 
     #[Test]
     public function smtpCommandFromLineValid(): void
     {
-        self::assertSame(SmtpCommand::Ehlo, SmtpCommand::fromLine('EHLO example.com'));
-        self::assertSame(SmtpCommand::MailFrom, SmtpCommand::fromLine('MAIL FROM:<a@b.com>'));
-        self::assertSame(SmtpCommand::Quit, SmtpCommand::fromLine('QUIT'));
+        self::assertSame(SmtpCommand::EHLO, SmtpCommand::fromLine('EHLO example.com'));
+        self::assertSame(SmtpCommand::MAIL_FROM, SmtpCommand::fromLine('MAIL FROM:<a@b.com>'));
+        self::assertSame(SmtpCommand::QUIT, SmtpCommand::fromLine('QUIT'));
     }
 
     #[Test]
     public function smtpCommandFromLineCaseInsensitive(): void
     {
-        self::assertSame(SmtpCommand::Ehlo, SmtpCommand::fromLine('ehlo example.com'));
+        self::assertSame(SmtpCommand::EHLO, SmtpCommand::fromLine('ehlo example.com'));
     }
 
     #[Test]
@@ -112,34 +112,34 @@ final class EnumTest extends TestCase
     #[Test]
     public function replyCodeSuccessCodes(): void
     {
-        self::assertTrue(ReplyCode::ServiceReady->isSuccess());
-        self::assertTrue(ReplyCode::Ok->isSuccess());
-        self::assertTrue(ReplyCode::AuthSuccess->isSuccess());
+        self::assertTrue(ReplyCode::SERVICE_READY->isSuccess());
+        self::assertTrue(ReplyCode::OK->isSuccess());
+        self::assertTrue(ReplyCode::AUTH_SUCCESS->isSuccess());
     }
 
     #[Test]
     public function replyCodeIntermediateCodes(): void
     {
-        self::assertTrue(ReplyCode::AuthContinue->isIntermediate());
-        self::assertTrue(ReplyCode::StartMailInput->isIntermediate());
-        self::assertFalse(ReplyCode::Ok->isIntermediate());
+        self::assertTrue(ReplyCode::AUTH_CONTINUE->isIntermediate());
+        self::assertTrue(ReplyCode::START_MAIL_INPUT->isIntermediate());
+        self::assertFalse(ReplyCode::OK->isIntermediate());
     }
 
     #[Test]
     public function replyCodeTransientFailureCodes(): void
     {
-        self::assertTrue(ReplyCode::ServiceNotAvailable->isTransientFailure());
-        self::assertTrue(ReplyCode::MailboxBusy->isTransientFailure());
-        self::assertFalse(ReplyCode::Ok->isTransientFailure());
+        self::assertTrue(ReplyCode::SERVICE_NOT_AVAILABLE->isTransientFailure());
+        self::assertTrue(ReplyCode::MAILBOX_BUSY->isTransientFailure());
+        self::assertFalse(ReplyCode::OK->isTransientFailure());
     }
 
     #[Test]
     public function replyCodePermanentFailureCodes(): void
     {
-        self::assertTrue(ReplyCode::SyntaxError->isPermanentFailure());
-        self::assertTrue(ReplyCode::AuthFailed->isPermanentFailure());
-        self::assertTrue(ReplyCode::TransactionFailed->isPermanentFailure());
-        self::assertFalse(ReplyCode::Ok->isPermanentFailure());
+        self::assertTrue(ReplyCode::SYNTAX_ERROR->isPermanentFailure());
+        self::assertTrue(ReplyCode::AUTH_FAILED->isPermanentFailure());
+        self::assertTrue(ReplyCode::TRANSACTION_FAILED->isPermanentFailure());
+        self::assertFalse(ReplyCode::OK->isPermanentFailure());
     }
 
     #[Test]

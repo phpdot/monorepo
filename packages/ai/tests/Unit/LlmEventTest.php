@@ -18,25 +18,25 @@ final class LlmEventTest extends TestCase
     {
         $delta = LlmEvent::delta('Hel');
 
-        self::assertSame(LlmEventType::Delta, $delta->type);
+        self::assertSame(LlmEventType::DELTA, $delta->type);
         self::assertSame('Hel', $delta->text);
         self::assertNull($delta->toolCall);
 
         $call = new ToolCallDTO('id-1', 'catalog_search', ['query' => 'kettle']);
         $toolCall = LlmEvent::toolCall($call);
 
-        self::assertSame(LlmEventType::ToolCall, $toolCall->type);
+        self::assertSame(LlmEventType::TOOL_CALL, $toolCall->type);
         self::assertSame($call, $toolCall->toolCall);
 
         $done = LlmEvent::done(new LlmUsage(11, 22));
 
-        self::assertSame(LlmEventType::Done, $done->type);
+        self::assertSame(LlmEventType::DONE, $done->type);
         self::assertSame(11, $done->usage?->inputTokens);
         self::assertSame(22, $done->usage?->outputTokens);
 
         $error = LlmEvent::error('overloaded');
 
-        self::assertSame(LlmEventType::Error, $error->type);
+        self::assertSame(LlmEventType::ERROR, $error->type);
         self::assertSame('overloaded', $error->message);
     }
 }

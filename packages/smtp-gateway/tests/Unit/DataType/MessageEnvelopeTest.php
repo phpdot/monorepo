@@ -20,7 +20,7 @@ final class MessageEnvelopeTest extends TestCase
             sender: 'from@test.com',
             recipients: ['to@test.com'],
             size: 2048,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'omar',
             clientIp: '10.0.0.1',
             receivedAt: $now,
@@ -30,7 +30,7 @@ final class MessageEnvelopeTest extends TestCase
         self::assertSame('from@test.com', $envelope->sender);
         self::assertSame(['to@test.com'], $envelope->recipients);
         self::assertSame(2048, $envelope->size);
-        self::assertSame(QueueState::Pending, $envelope->state);
+        self::assertSame(QueueState::PENDING, $envelope->state);
         self::assertSame('omar', $envelope->authUser);
         self::assertSame('10.0.0.1', $envelope->clientIp);
         self::assertSame($now, $envelope->receivedAt);
@@ -49,7 +49,7 @@ final class MessageEnvelopeTest extends TestCase
             sender: 'a@b.com',
             recipients: ['c@d.com', 'e@f.com'],
             size: 1024,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'user',
             clientIp: '127.0.0.1',
             receivedAt: $now,
@@ -98,7 +98,7 @@ final class MessageEnvelopeTest extends TestCase
         self::assertSame('a@b.com', $envelope->sender);
         self::assertSame(['c@d.com'], $envelope->recipients);
         self::assertSame(1024, $envelope->size);
-        self::assertSame(QueueState::Pending, $envelope->state);
+        self::assertSame(QueueState::PENDING, $envelope->state);
         self::assertSame(3, $envelope->attempts);
         self::assertSame('error msg', $envelope->lastError);
         self::assertNotNull($envelope->nextRetryAt);
@@ -114,7 +114,7 @@ final class MessageEnvelopeTest extends TestCase
             sender: 'a@b.com',
             recipients: ['c@d.com'],
             size: 1024,
-            state: QueueState::Sent,
+            state: QueueState::SENT,
             authUser: 'user',
             clientIp: '127.0.0.1',
             receivedAt: $now,
@@ -137,17 +137,17 @@ final class MessageEnvelopeTest extends TestCase
     public function withStateTransitionsSetsState(): void
     {
         $envelope = $this->createEnvelope();
-        $sending = $envelope->withState(QueueState::Sending);
+        $sending = $envelope->withState(QueueState::SENDING);
 
-        self::assertSame(QueueState::Sending, $sending->state);
-        self::assertSame(QueueState::Pending, $envelope->state); // Original unchanged
+        self::assertSame(QueueState::SENDING, $sending->state);
+        self::assertSame(QueueState::PENDING, $envelope->state); // Original unchanged
     }
 
     #[Test]
     public function withStateSentSetsSentAt(): void
     {
         $envelope = $this->createEnvelope();
-        $sent = $envelope->withState(QueueState::Sent);
+        $sent = $envelope->withState(QueueState::SENT);
 
         self::assertNotNull($sent->sentAt);
     }
@@ -161,14 +161,14 @@ final class MessageEnvelopeTest extends TestCase
             sender: 'a@b.com',
             recipients: ['c@d.com'],
             size: 100,
-            state: QueueState::Sending,
+            state: QueueState::SENDING,
             authUser: 'user',
             clientIp: '127.0.0.1',
             receivedAt: new \DateTimeImmutable(),
             sentAt: $originalTime,
         );
 
-        $sent = $envelope->withState(QueueState::Sent);
+        $sent = $envelope->withState(QueueState::SENT);
         self::assertSame($originalTime, $sent->sentAt);
     }
 
@@ -176,7 +176,7 @@ final class MessageEnvelopeTest extends TestCase
     public function withStatePreservesOtherFields(): void
     {
         $envelope = $this->createEnvelope();
-        $sending = $envelope->withState(QueueState::Sending);
+        $sending = $envelope->withState(QueueState::SENDING);
 
         self::assertSame($envelope->id, $sending->id);
         self::assertSame($envelope->sender, $sending->sender);
@@ -195,7 +195,7 @@ final class MessageEnvelopeTest extends TestCase
         $nextRetry = new \DateTimeImmutable('+30 seconds');
         $retried = $envelope->withRetry('Connection timeout', $nextRetry);
 
-        self::assertSame(QueueState::Pending, $retried->state);
+        self::assertSame(QueueState::PENDING, $retried->state);
         self::assertSame(1, $retried->attempts);
         self::assertSame('Connection timeout', $retried->lastError);
         self::assertSame($nextRetry, $retried->nextRetryAt);
@@ -241,7 +241,7 @@ final class MessageEnvelopeTest extends TestCase
             sender: 'sender@test.com',
             recipients: ['rcpt@test.com'],
             size: 1024,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: 'testuser',
             clientIp: '127.0.0.1',
             receivedAt: new \DateTimeImmutable(),

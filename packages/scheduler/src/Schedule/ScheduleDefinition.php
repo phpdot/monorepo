@@ -40,7 +40,7 @@ final readonly class ScheduleDefinition
         public DateTimeZone $timezone = new DateTimeZone('UTC'),
         public int $timeoutSeconds = 300,
         public int|null $idleTimeoutSeconds = null,
-        public OverlapPolicy $overlap = OverlapPolicy::Forbid,
+        public OverlapPolicy $overlap = OverlapPolicy::FORBID,
         public int $graceSeconds = 90,
         public bool $enabled = true,
         public string|null $description = null,

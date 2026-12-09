@@ -32,7 +32,7 @@ abstract class Otp implements OtpInterface
      */
     public function __construct(
         protected readonly Secret $secret,
-        protected readonly Algorithm $algorithm = Algorithm::Sha1,
+        protected readonly Algorithm $algorithm = Algorithm::SHA1,
         protected readonly int $digits = 6,
     ) {
         self::assertDigits($digits);

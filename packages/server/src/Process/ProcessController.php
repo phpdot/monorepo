@@ -149,7 +149,7 @@ final class ProcessController
         if ($pid === null) {
             $this->removeStalePid();
 
-            return StopResult::NotRunning;
+            return StopResult::NOT_RUNNING;
         }
 
         SwooleProcess::kill($pid, SIGTERM);
@@ -157,14 +157,14 @@ final class ProcessController
         if ($this->waitForExit($pid, $this->patience())) {
             $this->removeStalePid();
 
-            return StopResult::Graceful;
+            return StopResult::GRACEFUL;
         }
 
         SwooleProcess::kill($pid, SIGKILL);
         $this->waitForExit($pid, 2);
         $this->removeStalePid();
 
-        return StopResult::Forced;
+        return StopResult::FORCED;
     }
 
     /**

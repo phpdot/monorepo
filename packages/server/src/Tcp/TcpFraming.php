@@ -20,15 +20,15 @@ enum TcpFraming: string
     /**
      * Stream mode (no framing). Only fires `receive` reliably on a plain Swoole\Server primary.
      */
-    case None = 'none';
+    case NONE = 'none';
 
     /**
      * Frame on a delimiter (`package_eof`).
      */
-    case Eof = 'eof';
+    case EOF = 'eof';
 
     /**
      * Frame on a length prefix (`package_length_type` + offsets).
      */
-    case Length = 'length';
+    case LENGTH = 'length';
 }

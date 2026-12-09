@@ -155,14 +155,14 @@ final class ServerProtocol
      */
     public function onData(string $bytes): array
     {
-        if ($this->tlsPending || $this->stateMachine->state() === SessionState::Closing) {
+        if ($this->tlsPending || $this->stateMachine->state() === SessionState::CLOSING) {
             return [];
         }
 
         $this->lineParser->append($bytes);
         $responses = [];
 
-        while (!$this->tlsPending && $this->stateMachine->state() !== SessionState::Closing) {
+        while (!$this->tlsPending && $this->stateMachine->state() !== SessionState::CLOSING) {
             $line = $this->lineParser->next($this->inData ? $this->maxDataLine() : self::MAX_AUTH_LINE);
 
             if ($line === null) {
@@ -267,16 +267,16 @@ final class ServerProtocol
         }
 
         return match ($command->verb) {
-            SmtpCommand::Ehlo => $this->handleEhlo($command),
-            SmtpCommand::Helo => $this->handleHelo($command),
-            SmtpCommand::StartTls => $this->handleStartTls(),
-            SmtpCommand::Auth => $this->handleAuth($command),
-            SmtpCommand::MailFrom => $this->handleMailFrom($command),
-            SmtpCommand::RcptTo => $this->handleRcptTo($command),
-            SmtpCommand::Data => $this->handleData(),
-            SmtpCommand::Rset => $this->handleRset(),
-            SmtpCommand::Noop => $this->replyBuilder->ok(),
-            SmtpCommand::Quit => $this->handleQuit(),
+            SmtpCommand::EHLO => $this->handleEhlo($command),
+            SmtpCommand::HELO => $this->handleHelo($command),
+            SmtpCommand::START_TLS => $this->handleStartTls(),
+            SmtpCommand::AUTH => $this->handleAuth($command),
+            SmtpCommand::MAIL_FROM => $this->handleMailFrom($command),
+            SmtpCommand::RCPT_TO => $this->handleRcptTo($command),
+            SmtpCommand::DATA => $this->handleData(),
+            SmtpCommand::RSET => $this->handleRset(),
+            SmtpCommand::NOOP => $this->replyBuilder->ok(),
+            SmtpCommand::QUIT => $this->handleQuit(),
         };
     }
 
@@ -301,25 +301,25 @@ final class ServerProtocol
 
     private function handleDisallowedCommand(ParsedCommand $command): string
     {
-        if ($command->verb === SmtpCommand::MailFrom && $this->stateMachine->state() === SessionState::Transaction) {
+        if ($command->verb === SmtpCommand::MAIL_FROM && $this->stateMachine->state() === SessionState::TRANSACTION) {
             return $this->replyBuilder->badSequence('Sender already specified');
         }
 
-        if ($command->verb === SmtpCommand::Auth && $this->isAuthenticated()) {
+        if ($command->verb === SmtpCommand::AUTH && $this->isAuthenticated()) {
             return $this->replyBuilder->badSequence('Already authenticated');
         }
 
-        if ($command->verb === SmtpCommand::StartTls && $this->tlsActive) {
+        if ($command->verb === SmtpCommand::START_TLS && $this->tlsActive) {
             return $this->replyBuilder->badSequence('TLS already active');
         }
 
-        if ($command->verb === SmtpCommand::MailFrom && !$this->isAuthenticated()) {
+        if ($command->verb === SmtpCommand::MAIL_FROM && !$this->isAuthenticated()) {
             return $this->replyBuilder->authRequired();
         }
 
-        if ($command->verb === SmtpCommand::Auth && !$this->tlsActive) {
+        if ($command->verb === SmtpCommand::AUTH && !$this->tlsActive) {
             return $this->replyBuilder->reply(
-                ReplyCode::AuthRequired,
+                ReplyCode::AUTH_REQUIRED,
                 'Must issue STARTTLS first',
             );
         }
@@ -393,32 +393,32 @@ final class ServerProtocol
         $mechanism = AuthMechanism::fromString($mechanismStr);
 
         if ($mechanism === null || !in_array($mechanism, $this->authMechanisms, true)) {
-            return $this->replyBuilder->reply(ReplyCode::ParamNotImplemented, 'Unsupported authentication mechanism');
+            return $this->replyBuilder->reply(ReplyCode::PARAM_NOT_IMPLEMENTED, 'Unsupported authentication mechanism');
         }
 
         return match ($mechanism) {
-            AuthMechanism::Plain => $this->handleAuthPlain($initialResponse),
-            AuthMechanism::Login => $this->handleAuthLogin($initialResponse),
-            AuthMechanism::XOAuth2 => $this->handleAuthXOAuth2($initialResponse),
+            AuthMechanism::PLAIN => $this->handleAuthPlain($initialResponse),
+            AuthMechanism::LOGIN => $this->handleAuthLogin($initialResponse),
+            AuthMechanism::XOAUTH2 => $this->handleAuthXOAuth2($initialResponse),
         };
     }
 
     private function handleAuthPlain(string|null $initialResponse): string
     {
         if ($initialResponse === null) {
-            $this->awaitingSasl = AuthMechanism::Plain;
+            $this->awaitingSasl = AuthMechanism::PLAIN;
             return $this->replyBuilder->authChallenge('');
         }
 
         if ($initialResponse === '*') {
-            return $this->replyBuilder->reply(ReplyCode::SyntaxParamError, 'Authentication cancelled');
+            return $this->replyBuilder->reply(ReplyCode::SYNTAX_PARAM_ERROR, 'Authentication cancelled');
         }
 
         try {
             $credentials = $this->saslDecoder->decodePlain($initialResponse);
             return $this->authenticateUser($credentials);
         } catch (InvalidSaslSyntaxException $e) {
-            return $this->replyBuilder->reply(ReplyCode::SyntaxParamError, $e->getMessage());
+            return $this->replyBuilder->reply(ReplyCode::SYNTAX_PARAM_ERROR, $e->getMessage());
         } catch (AuthenticationException $e) {
             return $this->replyBuilder->authFailed($e->getMessage());
         }
@@ -426,7 +426,7 @@ final class ServerProtocol
 
     private function handleAuthLogin(string|null $initialResponse): string
     {
-        $this->awaitingSasl = AuthMechanism::Login;
+        $this->awaitingSasl = AuthMechanism::LOGIN;
 
         if ($initialResponse !== null && $initialResponse !== '') {
             $this->loginUsername = $initialResponse;
@@ -447,10 +447,10 @@ final class ServerProtocol
 
         if ($response === '*') {
             $this->clearSasl();
-            return $this->replyBuilder->reply(ReplyCode::SyntaxParamError, 'Authentication cancelled');
+            return $this->replyBuilder->reply(ReplyCode::SYNTAX_PARAM_ERROR, 'Authentication cancelled');
         }
 
-        if ($mechanism === AuthMechanism::Login && !$this->awaitingLoginPassword) {
+        if ($mechanism === AuthMechanism::LOGIN && !$this->awaitingLoginPassword) {
             $this->loginUsername = $response;
             $this->awaitingLoginPassword = true;
             return $this->replyBuilder->authChallenge(base64_encode('Password:'));
@@ -459,8 +459,8 @@ final class ServerProtocol
         $this->awaitingSasl = null;
 
         return match ($mechanism) {
-            AuthMechanism::Plain => $this->handleAuthPlain($response),
-            AuthMechanism::XOAuth2 => $this->handleAuthXOAuth2($response),
+            AuthMechanism::PLAIN => $this->handleAuthPlain($response),
+            AuthMechanism::XOAUTH2 => $this->handleAuthXOAuth2($response),
             default => $this->processLoginPassword($response),
         };
     }
@@ -482,7 +482,7 @@ final class ServerProtocol
             return $this->authenticateUser($credentials);
         } catch (InvalidSaslSyntaxException $e) {
             $this->loginUsername = '';
-            return $this->replyBuilder->reply(ReplyCode::SyntaxParamError, $e->getMessage());
+            return $this->replyBuilder->reply(ReplyCode::SYNTAX_PARAM_ERROR, $e->getMessage());
         } catch (AuthenticationException $e) {
             $this->loginUsername = '';
             return $this->replyBuilder->authFailed($e->getMessage());
@@ -492,19 +492,19 @@ final class ServerProtocol
     private function handleAuthXOAuth2(string|null $initialResponse): string
     {
         if ($initialResponse === null) {
-            $this->awaitingSasl = AuthMechanism::XOAuth2;
+            $this->awaitingSasl = AuthMechanism::XOAUTH2;
             return $this->replyBuilder->authChallenge('');
         }
 
         if ($initialResponse === '*') {
-            return $this->replyBuilder->reply(ReplyCode::SyntaxParamError, 'Authentication cancelled');
+            return $this->replyBuilder->reply(ReplyCode::SYNTAX_PARAM_ERROR, 'Authentication cancelled');
         }
 
         try {
             $credentials = $this->saslDecoder->decodeXOAuth2($initialResponse);
             return $this->authenticateUser($credentials);
         } catch (InvalidSaslSyntaxException $e) {
-            return $this->replyBuilder->reply(ReplyCode::SyntaxParamError, $e->getMessage());
+            return $this->replyBuilder->reply(ReplyCode::SYNTAX_PARAM_ERROR, $e->getMessage());
         } catch (AuthenticationException $e) {
             return $this->replyBuilder->authFailed($e->getMessage());
         }
@@ -578,7 +578,7 @@ final class ServerProtocol
 
         if (count($this->recipients) >= $this->maxRecipients) {
             return $this->replyBuilder->reply(
-                ReplyCode::InsufficientStorage,
+                ReplyCode::INSUFFICIENT_STORAGE,
                 'Too many recipients (max ' . $this->maxRecipients . ')',
             );
         }

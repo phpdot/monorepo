@@ -12,7 +12,7 @@ declare(strict_types=1);
  *     public function __construct(private QrCodeFactory $qr) {}
  *
  *     $svg = $this->qr->svg('https://phpdot.com');
- *     $png = $this->qr->create($token)->errorCorrection(ErrorCorrection::High)->toPng();
+ *     $png = $this->qr->create($token)->errorCorrection(ErrorCorrection::HIGH)->toPng();
  *
  * Registered as a singleton; safe to share across coroutines.
  *
@@ -103,7 +103,7 @@ final readonly class QrCodeFactory
      *
      * @return string
      */
-    public function dataUri(string $data, ImageFormat $format = ImageFormat::Svg): string
+    public function dataUri(string $data, ImageFormat $format = ImageFormat::SVG): string
     {
         return $this->create($data)->toDataUri($format);
     }

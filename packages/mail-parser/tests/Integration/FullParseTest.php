@@ -166,7 +166,7 @@ final class FullParseTest extends TestCase
     public function testWithSourceStorage(): void
     {
         $memory = MailParser::parse($this->fixture('multipart-mixed.eml'));
-        $source = MailParser::parse($this->fixture('multipart-mixed.eml'), new ParserConfig(storage: ContentStorage::Source));
+        $source = MailParser::parse($this->fixture('multipart-mixed.eml'), new ParserConfig(storage: ContentStorage::SOURCE));
 
         $this->assertCount(1, $source->attachments);
         $this->assertTrue($source->attachments[0]->hasContent());
@@ -176,7 +176,7 @@ final class FullParseTest extends TestCase
 
     public function testWithNoAttachmentContent(): void
     {
-        $config = new ParserConfig(storage: ContentStorage::None);
+        $config = new ParserConfig(storage: ContentStorage::NONE);
         $email = MailParser::parse($this->fixture('multipart-mixed.eml'), $config);
 
         $this->assertCount(1, $email->attachments);
@@ -511,7 +511,7 @@ final class FullParseTest extends TestCase
 
     public function testAttachmentStreamNullWhenNoContent(): void
     {
-        $config = new ParserConfig(storage: ContentStorage::None);
+        $config = new ParserConfig(storage: ContentStorage::NONE);
         $email = MailParser::parse($this->fixture('multipart-mixed.eml'), $config);
 
         $att = $email->attachments[0];

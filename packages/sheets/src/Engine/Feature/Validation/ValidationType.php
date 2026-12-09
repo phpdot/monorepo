@@ -13,11 +13,11 @@ namespace PHPdot\Sheets\Engine\Feature\Validation;
 
 enum ValidationType: string
 {
-    case List = 'list';
-    case WholeNumber = 'whole';
-    case Decimal = 'decimal';
-    case Date = 'date';
-    case Time = 'time';
-    case TextLength = 'textLength';
-    case Custom = 'custom';
+    case LIST = 'list';
+    case WHOLE_NUMBER = 'whole';
+    case DECIMAL = 'decimal';
+    case DATE = 'date';
+    case TIME = 'time';
+    case TEXT_LENGTH = 'textLength';
+    case CUSTOM = 'custom';
 }

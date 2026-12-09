@@ -45,9 +45,9 @@ final class RoundTripTest extends TestCase
         $writer = Spreadsheet::writer($path);
         $writer->startSheet('Data');
         $writer->addRowObject(new Row([
-            new Cell('SUM(A1:A2)', CellType::Formula),
-            new Cell(44927, CellType::Date),
-            new Cell('x', CellType::String),
+            new Cell('SUM(A1:A2)', CellType::FORMULA),
+            new Cell(44927, CellType::DATE),
+            new Cell('x', CellType::STRING),
         ]));
         $writer->close();
 
@@ -64,9 +64,9 @@ final class RoundTripTest extends TestCase
         );
 
         self::assertSame([
-            [CellType::Formula, 'SUM(A1:A2)'], // our writer emits no cached value → formula text returned
-            [CellType::Number, 44927],         // Date with NO date numFmt carries no signal → plain number
-            [CellType::String, 'x'],
+            [CellType::FORMULA, 'SUM(A1:A2)'], // our writer emits no cached value → formula text returned
+            [CellType::NUMBER, 44927],         // Date with NO date numFmt carries no signal → plain number
+            [CellType::STRING, 'x'],
         ], $tuples);
     }
 
@@ -78,9 +78,9 @@ final class RoundTripTest extends TestCase
         $moneyStyle = $writer->registerStyle((new Style())->withNumberFormat(NumberFormats::CURRENCY_USD));
         $writer->startSheet('Data');
         $writer->addRowObject(new Row([
-            new Cell(45000.5, CellType::Date, $dateStyle),
-            new Cell(45000.5, CellType::Number, $moneyStyle), // currency code has no date tokens
-            new Cell(45000.5, CellType::Number),
+            new Cell(45000.5, CellType::DATE, $dateStyle),
+            new Cell(45000.5, CellType::NUMBER, $moneyStyle), // currency code has no date tokens
+            new Cell(45000.5, CellType::NUMBER),
         ]));
         $writer->close();
 
@@ -97,9 +97,9 @@ final class RoundTripTest extends TestCase
         );
 
         self::assertSame([
-            [CellType::Date, 45000.5],   // date numFmt → typed Date, value stays the serial
-            [CellType::Number, 45000.5],
-            [CellType::Number, 45000.5],
+            [CellType::DATE, 45000.5],   // date numFmt → typed Date, value stays the serial
+            [CellType::NUMBER, 45000.5],
+            [CellType::NUMBER, 45000.5],
         ], $tuples);
     }
 

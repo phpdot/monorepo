@@ -272,13 +272,13 @@ final class Chart implements FeatureBuilder
     private function toChartType(string $type): ChartType
     {
         return match (strtolower($type)) {
-            'bar', 'column' => ChartType::Bar,
-            'barh', 'barhorizontal' => ChartType::BarHorizontal,
-            'line' => ChartType::Line,
-            'pie' => ChartType::Pie,
-            'area' => ChartType::Area,
-            'doughnut', 'donut' => ChartType::Doughnut,
-            'scatter' => ChartType::Scatter,
+            'bar', 'column' => ChartType::BAR,
+            'barh', 'barhorizontal' => ChartType::BAR_HORIZONTAL,
+            'line' => ChartType::LINE,
+            'pie' => ChartType::PIE,
+            'area' => ChartType::AREA,
+            'doughnut', 'donut' => ChartType::DOUGHNUT,
+            'scatter' => ChartType::SCATTER,
             default => throw new InvalidArgumentException(sprintf(
                 'Unknown chart type "%s". Use bar, barh, line, pie, area, doughnut, or scatter.',
                 $type,
@@ -296,10 +296,10 @@ final class Chart implements FeatureBuilder
     private function toLegend(string $position): LegendPosition
     {
         return match (strtolower($position)) {
-            'right' => LegendPosition::Right,
-            'left' => LegendPosition::Left,
-            'top' => LegendPosition::Top,
-            'bottom' => LegendPosition::Bottom,
+            'right' => LegendPosition::RIGHT,
+            'left' => LegendPosition::LEFT,
+            'top' => LegendPosition::TOP,
+            'bottom' => LegendPosition::BOTTOM,
             default => throw new InvalidArgumentException(sprintf(
                 'Unknown legend position "%s". Use right, left, top, or bottom.',
                 $position,
@@ -317,11 +317,11 @@ final class Chart implements FeatureBuilder
     private function toLabelPosition(string $position): DataLabelPosition
     {
         return match (strtolower($position)) {
-            'center' => DataLabelPosition::Center,
-            'insideend' => DataLabelPosition::InsideEnd,
-            'insidebase' => DataLabelPosition::InsideBase,
-            'outsideend' => DataLabelPosition::OutsideEnd,
-            'bestfit' => DataLabelPosition::BestFit,
+            'center' => DataLabelPosition::CENTER,
+            'insideend' => DataLabelPosition::INSIDE_END,
+            'insidebase' => DataLabelPosition::INSIDE_BASE,
+            'outsideend' => DataLabelPosition::OUTSIDE_END,
+            'bestfit' => DataLabelPosition::BEST_FIT,
             default => throw new InvalidArgumentException(sprintf(
                 'Unknown data-label position "%s". Use center, insideEnd, insideBase, outsideEnd, or bestFit.',
                 $position,

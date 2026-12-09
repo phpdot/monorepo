@@ -885,7 +885,7 @@ final class Writer implements WriterInterface
      */
     private function typedDisplayLength(Cell $cell): int
     {
-        if ($cell->type === CellType::Date) {
+        if ($cell->type === CellType::DATE) {
             return 11;
         }
 
@@ -987,25 +987,25 @@ final class Writer implements WriterInterface
         $attributes = $reference . '"' . $this->styleAttr($styleId);
         $value = $cell->value;
 
-        if (($cell->type === CellType::Number || $cell->type === CellType::Date)
+        if (($cell->type === CellType::NUMBER || $cell->type === CellType::DATE)
             && (is_int($value) || is_float($value))
         ) {
             return '<c r="' . $attributes . '><v>' . $this->number($value) . '</v></c>';
         }
 
-        if ($cell->type === CellType::Bool) {
+        if ($cell->type === CellType::BOOL) {
             return '<c r="' . $attributes . ' t="b"><v>' . ((bool) $value ? '1' : '0') . '</v></c>';
         }
 
-        if ($cell->type === CellType::Formula && is_string($value)) {
+        if ($cell->type === CellType::FORMULA && is_string($value)) {
             return '<c r="' . $attributes . '><f>' . Xml::text($value) . '</f></c>';
         }
 
-        if ($cell->type === CellType::Error) {
+        if ($cell->type === CellType::ERROR) {
             return '<c r="' . $attributes . ' t="e"><v>' . Xml::text($this->stringify($value)) . '</v></c>';
         }
 
-        $forceInline = $cell->type === CellType::Inline;
+        $forceInline = $cell->type === CellType::INLINE;
 
         return $this->stringCell($attributes, $this->stringify($value), $forceInline);
     }

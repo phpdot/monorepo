@@ -24,7 +24,7 @@ final class ImageSerializer implements FeatureSerializer
 
     public function capability(): Capability
     {
-        return Capability::Images;
+        return Capability::IMAGES;
     }
 
     public function serialize(FeatureNode $node, FeatureContext $context): void

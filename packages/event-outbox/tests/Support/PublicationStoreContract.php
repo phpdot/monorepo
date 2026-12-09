@@ -45,7 +45,7 @@ abstract class PublicationStoreContract extends TestCase
         $kept = $this->find($publication->id);
 
         self::assertNotNull($kept);
-        self::assertSame(PublicationStatus::Pending, $kept->status);
+        self::assertSame(PublicationStatus::PENDING, $kept->status);
         self::assertSame(['e1', 'App\\OrderShipped', 'SendMail', '{"order":"o1"}', 0, 4], [$kept->eventId, $kept->eventType, $kept->listener, $kept->payload, $kept->attempts, $kept->priority]);
         self::assertNotNull($kept->createdAt);
         self::assertNull($kept->completedAt);
@@ -74,7 +74,7 @@ abstract class PublicationStoreContract extends TestCase
         $claimed = $this->store->claim(2);
 
         self::assertSame([$high->id, $middle->id], array_map(static fn(Publication $one): string => $one->id, $claimed));
-        self::assertSame([PublicationStatus::Queued, PublicationStatus::Queued], array_map(static fn(Publication $one): PublicationStatus => $one->status, $claimed));
+        self::assertSame([PublicationStatus::QUEUED, PublicationStatus::QUEUED], array_map(static fn(Publication $one): PublicationStatus => $one->status, $claimed));
         self::assertSame([9, 5], array_map(static fn(Publication $one): int => $one->priority, $claimed));
         self::assertSame([$low->id], array_map(static fn(Publication $one): string => $one->id, $this->store->claim(10)));
         self::assertSame([], $this->store->claim(10));
@@ -107,7 +107,7 @@ abstract class PublicationStoreContract extends TestCase
         $started = $this->store->start($publication->id);
 
         self::assertNotNull($started);
-        self::assertSame([PublicationStatus::Processing, 1, '{"order":"o1"}'], [$started->status, $started->attempts, $started->payload]);
+        self::assertSame([PublicationStatus::PROCESSING, 1, '{"order":"o1"}'], [$started->status, $started->attempts, $started->payload]);
         self::assertNull($this->store->start($publication->id), 'a second delivery of the same id starts nothing');
     }
 
@@ -120,7 +120,7 @@ abstract class PublicationStoreContract extends TestCase
         $done = $this->find($publication->id);
 
         self::assertNotNull($done);
-        self::assertSame([PublicationStatus::Completed, '', 1], [$done->status, $done->payload, $done->attempts]);
+        self::assertSame([PublicationStatus::COMPLETED, '', 1], [$done->status, $done->payload, $done->attempts]);
         self::assertNotNull($done->completedAt);
         self::assertNull($done->leaseUntil);
 
@@ -139,7 +139,7 @@ abstract class PublicationStoreContract extends TestCase
         $waiting = $this->find($publication->id);
 
         self::assertNotNull($waiting);
-        self::assertSame([PublicationStatus::Pending, 1], [$waiting->status, $waiting->attempts]);
+        self::assertSame([PublicationStatus::PENDING, 1], [$waiting->status, $waiting->attempts]);
         self::assertSame('RuntimeException: smtp down', $waiting->lastError);
         self::assertNotSame('', $waiting->payload, 'the payload is kept for the next attempt');
 
@@ -177,7 +177,7 @@ abstract class PublicationStoreContract extends TestCase
         $retried = $this->find($publication->id);
 
         self::assertNotNull($retried);
-        self::assertSame([PublicationStatus::Pending, 0], [$retried->status, $retried->attempts]);
+        self::assertSame([PublicationStatus::PENDING, 0], [$retried->status, $retried->attempts]);
         self::assertNull($retried->lastError);
         self::assertSame([], $this->store->failed());
         self::assertCount(1, $this->store->claim(10));
@@ -224,7 +224,7 @@ abstract class PublicationStoreContract extends TestCase
         $this->store->fail($pending->id, new RuntimeException('late'), permanent: true);
         $this->store->complete('no-such-id');
 
-        self::assertSame([PublicationStatus::Pending, 'kept'], [$this->find($pending->id)?->status, $this->find($pending->id)?->payload]);
+        self::assertSame([PublicationStatus::PENDING, 'kept'], [$this->find($pending->id)?->status, $this->find($pending->id)?->payload]);
     }
 
     #[Test]

@@ -57,7 +57,7 @@ $parser = new MailParser();
 $email = $parser->parseStream(fopen('huge-email.eml', 'r'));
 ```
 
-`parseStream()` copies the stream, up to `maxMessageSize`, into `php://temp` (memory to 2 MiB, disk past it) and parses it with the same code as `parse()`, so both give the same result for the same bytes. With `ContentStorage::Source` the message's size in memory no longer depends on its attachments: a 97 MB message with a 70 MB attachment parses in about 3 MB.
+`parseStream()` copies the stream, up to `maxMessageSize`, into `php://temp` (memory to 2 MiB, disk past it) and parses it with the same code as `parse()`, so both give the same result for the same bytes. With `ContentStorage::SOURCE` the message's size in memory no longer depends on its attachments: a 97 MB message with a 70 MB attachment parses in about 3 MB.
 
 ### From S3
 
@@ -154,14 +154,14 @@ foreach ($email->htmlBody as $part) {
 
 | Storage | Content | Memory |
 |---|---|---|
-| `ContentStorage::Memory` (default) | decoded while parsing, held as a string | grows with the attachments |
-| `ContentStorage::Source` | left in the message, decoded when `content()` or `stream()` is called | headers and text bodies only |
-| `ContentStorage::None` | not kept; `size` and the rest still are | headers and text bodies only |
+| `ContentStorage::MEMORY` (default) | decoded while parsing, held as a string | grows with the attachments |
+| `ContentStorage::SOURCE` | left in the message, decoded when `content()` or `stream()` is called | headers and text bodies only |
+| `ContentStorage::NONE` | not kept; `size` and the rest still are | headers and text bodies only |
 
 `stream()` gives the decoded bytes as a rewound stream to copy anywhere without holding them:
 
 ```php
-$email = (new MailParser(new ParserConfig(storage: ContentStorage::Source)))->parseStream($stream);
+$email = (new MailParser(new ParserConfig(storage: ContentStorage::SOURCE)))->parseStream($stream);
 
 $s3Client->putObject([
     'Bucket' => 'attachments',
@@ -253,7 +253,7 @@ $config = new ParserConfig(
     maxHeaderSize: 2_097_152,        // header block size limit in bytes (default: 2 MiB)
     maxAttachmentSize: 52_428_800,   // per-attachment limit in bytes (default: 50 MiB)
     maxMessageSize: 104_857_600,     // total message limit in bytes (default: 100 MiB)
-    storage: ContentStorage::Memory, // Memory, Source or None (see Attachment Content)
+    storage: ContentStorage::MEMORY, // Memory, Source or None (see Attachment Content)
     decodeFlowed: true,              // process format=flowed text (default: true)
 );
 

@@ -243,7 +243,7 @@ final class SeedRepositoriesTest extends TestCase
         self::assertNotNull($first);
         self::assertSame('hr.employee.edit', $first->key, 'ids are minted key-sorted, so a re-scan cannot renumber');
         self::assertFalse($first->is_root);
-        self::assertSame(PermissionStatus::Active, $first->status);
+        self::assertSame(PermissionStatus::ACTIVE, $first->status);
 
         $rootOnly = $repository->search(new PermissionsFilterDTO(is_root: true));
 

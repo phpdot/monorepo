@@ -24,7 +24,7 @@ final class ChartNode implements FeatureNode
      * Chart kinds that can share a category/value axis pair — the only valid
      * participants in a combo (per-series type overrides).
      */
-    private const COMBO_TYPES = [ChartType::Bar, ChartType::BarHorizontal, ChartType::Line, ChartType::Area];
+    private const COMBO_TYPES = [ChartType::BAR, ChartType::BAR_HORIZONTAL, ChartType::LINE, ChartType::AREA];
 
     /**
      * Builds an immutable chart node from its type, series, sheet anchor, size and optional polish.
@@ -85,6 +85,6 @@ final class ChartNode implements FeatureNode
 
     public function capability(): Capability
     {
-        return Capability::Charts;
+        return Capability::CHARTS;
     }
 }

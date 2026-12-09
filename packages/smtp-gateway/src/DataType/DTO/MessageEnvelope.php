@@ -112,8 +112,8 @@ readonly class MessageEnvelope
             attempts: $this->attempts,
             lastError: $this->lastError,
             nextRetryAt: $this->nextRetryAt,
-            sentAt: $state === QueueState::Sent && $this->sentAt === null ? new \DateTimeImmutable() : $this->sentAt,
-            sendingStartedAt: $state === QueueState::Sending ? new \DateTimeImmutable() : $this->sendingStartedAt,
+            sentAt: $state === QueueState::SENT && $this->sentAt === null ? new \DateTimeImmutable() : $this->sentAt,
+            sendingStartedAt: $state === QueueState::SENDING ? new \DateTimeImmutable() : $this->sendingStartedAt,
         );
     }
 
@@ -124,7 +124,7 @@ readonly class MessageEnvelope
             sender: $this->sender,
             recipients: $this->recipients,
             size: $this->size,
-            state: QueueState::Pending,
+            state: QueueState::PENDING,
             authUser: $this->authUser,
             clientIp: $this->clientIp,
             receivedAt: $this->receivedAt,

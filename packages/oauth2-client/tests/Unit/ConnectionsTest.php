@@ -141,7 +141,7 @@ final class ConnectionsTest extends TestCase
 
         self::assertSame($id, $this->connect(access: 'access-2', refresh: null, scopes: ''));
         self::assertSame('access-2', $this->connections->accessToken($id, self::NOW)->reveal());
-        self::assertSame(ConnectionStatus::Active, $this->store->find($id)?->status);
+        self::assertSame(ConnectionStatus::ACTIVE, $this->store->find($id)?->status);
         self::assertNotSame($id, $this->connect(owner: 'owner-2'), 'another owner connecting the same account is another connection');
         self::assertCount(1, $this->connections->ownedBy('owner-1'));
     }
@@ -209,7 +209,7 @@ final class ConnectionsTest extends TestCase
         self::assertSame(0, $refresher->pass(self::NOW + 3500));
         self::assertSame(0, $refresher->pass(self::NOW + 9000));
         self::assertCount(1, $this->provider->posted, 'never asked again');
-        self::assertSame([ConnectionStatus::Broken, 'invalid_grant'], [$this->store->find($id)?->status, $this->store->find($id)?->lastError]);
+        self::assertSame([ConnectionStatus::BROKEN, 'invalid_grant'], [$this->store->find($id)?->status, $this->store->find($id)?->lastError]);
         self::assertCount(1, $this->events->events);
 
         $event = $this->events->events[0];
@@ -220,7 +220,7 @@ final class ConnectionsTest extends TestCase
         $silent = $this->connect(account: 'acct-2', refresh: null);
         new Refresher($this->store, $this->cipher, new FixedProviders($this->provider->definition('storage')), $this->provider, new OAuth2ClientConfig(), null)->pass(self::NOW + 3500);
 
-        self::assertSame([ConnectionStatus::Broken, 'there is no refresh token'], [$this->store->find($silent)?->status, $this->store->find($silent)?->lastError], 'without a dispatcher it is still marked');
+        self::assertSame([ConnectionStatus::BROKEN, 'there is no refresh token'], [$this->store->find($silent)?->status, $this->store->find($silent)?->lastError], 'without a dispatcher it is still marked');
     }
 
     #[Test]
@@ -244,7 +244,7 @@ final class ConnectionsTest extends TestCase
         }
 
         self::assertSame(['the provider did not answer', 'status 503 temporarily_unavailable', 'status 400', 'status 200'], $errors);
-        self::assertSame(ConnectionStatus::Active, $this->store->find($id)?->status);
+        self::assertSame(ConnectionStatus::ACTIVE, $this->store->find($id)?->status);
         self::assertSame([], $this->events->events);
         self::assertSame(1, $refresher->pass(self::NOW + 3500 + 1204));
         self::assertNull($this->store->find($id)?->lastError);
@@ -258,7 +258,7 @@ final class ConnectionsTest extends TestCase
         $refresher = new Refresher($this->store, $this->cipher, new FixedProviders(), $this->provider, new OAuth2ClientConfig(), null);
 
         self::assertSame(0, $refresher->pass(self::NOW + 3500));
-        self::assertSame([ConnectionStatus::Active, 'the provider is not offered'], [$this->store->find($id)?->status, $this->store->find($id)?->lastError]);
+        self::assertSame([ConnectionStatus::ACTIVE, 'the provider is not offered'], [$this->store->find($id)?->status, $this->store->find($id)?->lastError]);
         self::assertSame([], $this->provider->posted);
     }
 
@@ -285,7 +285,7 @@ final class ConnectionsTest extends TestCase
         self::assertTrue($this->connections->disconnect($id, self::NOW));
         self::assertSame(['https://provider.test/revoke'], $this->provider->urls);
         self::assertSame(['token' => 'refresh-1', 'client_id' => 'the-client', 'client_secret' => 'the-client-secret'], $this->provider->posted[0]);
-        self::assertSame([ConnectionStatus::Revoked, '', null], [$this->store->find($id)?->status, $this->store->find($id)?->accessToken, $this->store->find($id)?->refreshToken]);
+        self::assertSame([ConnectionStatus::REVOKED, '', null], [$this->store->find($id)?->status, $this->store->find($id)?->accessToken, $this->store->find($id)?->refreshToken]);
         self::assertFalse($this->connections->disconnect($id, self::NOW));
         self::assertFalse($this->connections->disconnect('no-such-connection', self::NOW));
 
@@ -294,7 +294,7 @@ final class ConnectionsTest extends TestCase
 
         self::assertTrue($this->connections->disconnect($away, self::NOW));
         self::assertSame('access-1', $this->provider->posted[1]['token'], 'without a refresh token the access token is the one revoked');
-        self::assertSame(ConnectionStatus::Revoked, $this->store->find($away)?->status);
+        self::assertSame(ConnectionStatus::REVOKED, $this->store->find($away)?->status);
     }
 
     #[Test]

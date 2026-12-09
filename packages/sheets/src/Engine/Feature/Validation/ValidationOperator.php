@@ -14,12 +14,12 @@ namespace PHPdot\Sheets\Engine\Feature\Validation;
 
 enum ValidationOperator: string
 {
-    case Between = 'between';
-    case NotBetween = 'notBetween';
-    case Equal = 'equal';
-    case NotEqual = 'notEqual';
-    case GreaterThan = 'greaterThan';
-    case LessThan = 'lessThan';
-    case GreaterThanOrEqual = 'greaterThanOrEqual';
-    case LessThanOrEqual = 'lessThanOrEqual';
+    case BETWEEN = 'between';
+    case NOT_BETWEEN = 'notBetween';
+    case EQUAL = 'equal';
+    case NOT_EQUAL = 'notEqual';
+    case GREATER_THAN = 'greaterThan';
+    case LESS_THAN = 'lessThan';
+    case GREATER_THAN_OR_EQUAL = 'greaterThanOrEqual';
+    case LESS_THAN_OR_EQUAL = 'lessThanOrEqual';
 }

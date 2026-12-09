@@ -13,11 +13,11 @@ namespace PHPdot\Sheets\Engine\Model;
 
 enum CellType: string
 {
-    case String  = 'string';
-    case Number  = 'number';
-    case Date    = 'date';
-    case Bool    = 'bool';
-    case Formula = 'formula';
-    case Inline  = 'inline';
-    case Error   = 'error';
+    case STRING  = 'string';
+    case NUMBER  = 'number';
+    case DATE    = 'date';
+    case BOOL    = 'bool';
+    case FORMULA = 'formula';
+    case INLINE  = 'inline';
+    case ERROR   = 'error';
 }

@@ -66,6 +66,6 @@ final class ImageNode implements FeatureNode
 
     public function capability(): Capability
     {
-        return Capability::Images;
+        return Capability::IMAGES;
     }
 }

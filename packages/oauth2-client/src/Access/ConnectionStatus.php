@@ -13,7 +13,7 @@ namespace PHPdot\OAuth2\Client\Access;
 
 enum ConnectionStatus: string
 {
-    case Active = 'active';
-    case Broken = 'broken';
-    case Revoked = 'revoked';
+    case ACTIVE = 'active';
+    case BROKEN = 'broken';
+    case REVOKED = 'revoked';
 }

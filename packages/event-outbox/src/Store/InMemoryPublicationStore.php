@@ -81,7 +81,7 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
             }
 
             $this->rows[$publication->id] = [
-                'publication' => $this->with($publication, PublicationStatus::Pending, 0, $publication->payload, null),
+                'publication' => $this->with($publication, PublicationStatus::PENDING, 0, $publication->payload, null),
                 'available' => $this->now + max(0, $publication->delay),
                 'lease' => null,
                 'created' => $this->now,
@@ -93,8 +93,8 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
     public function claim(int $limit): array
     {
         $due = array_filter($this->rows, fn(array $row): bool => match ($row['publication']->status) {
-            PublicationStatus::Pending => $row['available'] <= $this->now,
-            PublicationStatus::Queued, PublicationStatus::Processing => $row['lease'] !== null && $row['lease'] <= $this->now,
+            PublicationStatus::PENDING => $row['available'] <= $this->now,
+            PublicationStatus::QUEUED, PublicationStatus::PROCESSING => $row['lease'] !== null && $row['lease'] <= $this->now,
             default => false,
         });
 
@@ -104,7 +104,7 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
 
         foreach (array_slice(array_keys($due), 0, max(0, $limit)) as $id) {
             $row = $this->rows[$id];
-            $row['publication'] = $this->with($row['publication'], PublicationStatus::Queued, $row['publication']->attempts, $row['publication']->payload, $row['publication']->lastError);
+            $row['publication'] = $this->with($row['publication'], PublicationStatus::QUEUED, $row['publication']->attempts, $row['publication']->payload, $row['publication']->lastError);
             $row['lease'] = $this->now + $this->config->queuedLeaseSeconds;
             $this->rows[$id] = $row;
             $claimed[] = $this->read($id);
@@ -117,11 +117,11 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
     {
         $row = $this->rows[$id] ?? null;
 
-        if ($row === null || $row['publication']->status !== PublicationStatus::Queued) {
+        if ($row === null || $row['publication']->status !== PublicationStatus::QUEUED) {
             return null;
         }
 
-        $row['publication'] = $this->with($row['publication'], PublicationStatus::Processing, $row['publication']->attempts + 1, $row['publication']->payload, $row['publication']->lastError);
+        $row['publication'] = $this->with($row['publication'], PublicationStatus::PROCESSING, $row['publication']->attempts + 1, $row['publication']->payload, $row['publication']->lastError);
         $row['lease'] = $this->now + $this->config->processingLeaseSeconds;
         $this->rows[$id] = $row;
 
@@ -136,7 +136,7 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
             return;
         }
 
-        $row['publication'] = $this->with($row['publication'], PublicationStatus::Completed, $row['publication']->attempts, '', null);
+        $row['publication'] = $this->with($row['publication'], PublicationStatus::COMPLETED, $row['publication']->attempts, '', null);
         $row['lease'] = null;
         $row['completed'] = $this->now;
         $this->rows[$id] = $row;
@@ -153,7 +153,7 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
         $error = mb_strcut($reason::class . ': ' . mb_scrub($reason->getMessage()), 0, self::ERROR_LENGTH);
         $attempts = $row['publication']->attempts;
 
-        $row['publication'] = $this->with($row['publication'], $permanent ? PublicationStatus::Failed : PublicationStatus::Pending, $attempts, $row['publication']->payload, $error);
+        $row['publication'] = $this->with($row['publication'], $permanent ? PublicationStatus::FAILED : PublicationStatus::PENDING, $attempts, $row['publication']->payload, $error);
         $row['lease'] = null;
 
         if (!$permanent) {
@@ -165,7 +165,7 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
 
     public function failed(int $limit = 100): array
     {
-        $failed = array_filter($this->all(), static fn(Publication $one): bool => $one->status === PublicationStatus::Failed);
+        $failed = array_filter($this->all(), static fn(Publication $one): bool => $one->status === PublicationStatus::FAILED);
 
         return array_slice(array_reverse($failed), 0, max(1, $limit));
     }
@@ -174,11 +174,11 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
     {
         $row = $this->rows[$id] ?? null;
 
-        if ($row === null || $row['publication']->status !== PublicationStatus::Failed) {
+        if ($row === null || $row['publication']->status !== PublicationStatus::FAILED) {
             return false;
         }
 
-        $row['publication'] = $this->with($row['publication'], PublicationStatus::Pending, 0, $row['publication']->payload, null);
+        $row['publication'] = $this->with($row['publication'], PublicationStatus::PENDING, 0, $row['publication']->payload, null);
         $row['available'] = $this->now;
         $row['lease'] = null;
         $this->rows[$id] = $row;
@@ -193,7 +193,7 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
 
         $this->rows = array_filter(
             $this->rows,
-            static fn(array $row): bool => !($row['publication']->status === PublicationStatus::Completed && $row['completed'] !== null && $row['completed'] <= $cutoff),
+            static fn(array $row): bool => !($row['publication']->status === PublicationStatus::COMPLETED && $row['completed'] !== null && $row['completed'] <= $cutoff),
         );
 
         return $before - count($this->rows);
@@ -204,7 +204,7 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
         $stuck = [];
 
         foreach ($this->rows as $id => $row) {
-            if (in_array($row['publication']->status, [PublicationStatus::Queued, PublicationStatus::Processing], true) && $row['lease'] !== null && $row['lease'] <= $this->now) {
+            if (in_array($row['publication']->status, [PublicationStatus::QUEUED, PublicationStatus::PROCESSING], true) && $row['lease'] !== null && $row['lease'] <= $this->now) {
                 $stuck[] = $this->read($id);
             }
         }
@@ -231,7 +231,7 @@ final class InMemoryPublicationStore implements PublicationStoreInterface
     {
         $row = $this->rows[$id] ?? null;
 
-        return $row !== null && $row['publication']->status === PublicationStatus::Processing ? $row : null;
+        return $row !== null && $row['publication']->status === PublicationStatus::PROCESSING ? $row : null;
     }
 
     private function with(Publication $publication, PublicationStatus $status, int $attempts, string $payload, string|null $lastError): Publication

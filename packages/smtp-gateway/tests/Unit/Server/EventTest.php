@@ -54,16 +54,16 @@ final class EventTest extends TestCase
         self::assertTrue($event->isHandled());
         self::assertFalse($event->isAccepted());
         self::assertSame('Not allowed', $event->getRejectText());
-        self::assertSame(ReplyCode::TransactionFailed, $event->getRejectCode());
+        self::assertSame(ReplyCode::TRANSACTION_FAILED, $event->getRejectCode());
     }
 
     #[Test]
     public function rejectWithCustomCode(): void
     {
         $event = new ConnectEvent('127.0.0.1');
-        $event->reject('Mailbox full', ReplyCode::InsufficientStorage);
+        $event->reject('Mailbox full', ReplyCode::INSUFFICIENT_STORAGE);
 
-        self::assertSame(ReplyCode::InsufficientStorage, $event->getRejectCode());
+        self::assertSame(ReplyCode::INSUFFICIENT_STORAGE, $event->getRejectCode());
     }
 
     #[Test]
@@ -107,7 +107,7 @@ final class EventTest extends TestCase
     #[Test]
     public function authEventExposesCredentials(): void
     {
-        $creds = new AuthCredentials(AuthMechanism::Plain, 'user', 'pass');
+        $creds = new AuthCredentials(AuthMechanism::PLAIN, 'user', 'pass');
         $event = new AuthEvent($creds);
 
         self::assertSame('user', $event->username());

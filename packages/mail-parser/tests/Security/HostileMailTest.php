@@ -420,7 +420,7 @@ final class HostileMailTest extends TestCase
         $before = memory_get_usage();
         memory_reset_peak_usage();
 
-        $attachment = MailParser::parse($raw, new ParserConfig(storage: ContentStorage::Source))->attachments->all()[0];
+        $attachment = MailParser::parse($raw, new ParserConfig(storage: ContentStorage::SOURCE))->attachments->all()[0];
 
         self::assertSame(1_000_000, $attachment->size);
         self::assertLessThan(3 * strlen($raw), memory_get_peak_usage() - $before);

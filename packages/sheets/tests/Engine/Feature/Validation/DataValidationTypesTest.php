@@ -29,7 +29,7 @@ final class DataValidationTypesTest extends TestCase
     public function testWholeNumberBetween(): void
     {
         $sheet = $this->sheetWith(static fn($w) => $w->add(
-            DataValidationNode::wholeNumber('A1:A10', ValidationOperator::Between, '1', '100'),
+            DataValidationNode::wholeNumber('A1:A10', ValidationOperator::BETWEEN, '1', '100'),
         ));
         self::assertStringContainsString('type="whole" operator="between"', $sheet);
         self::assertStringContainsString('<formula1>1</formula1><formula2>100</formula2>', $sheet);
@@ -38,7 +38,7 @@ final class DataValidationTypesTest extends TestCase
     public function testDecimalGreaterThan(): void
     {
         $sheet = $this->sheetWith(static fn($w) => $w->add(
-            DataValidationNode::decimal('A1:A10', ValidationOperator::GreaterThan, '0.5'),
+            DataValidationNode::decimal('A1:A10', ValidationOperator::GREATER_THAN, '0.5'),
         ));
         self::assertStringContainsString('type="decimal" operator="greaterThan"', $sheet);
         self::assertStringContainsString('<formula1>0.5</formula1>', $sheet);
@@ -47,7 +47,7 @@ final class DataValidationTypesTest extends TestCase
     public function testTextLength(): void
     {
         $sheet = $this->sheetWith(static fn($w) => $w->add(
-            DataValidationNode::textLength('A1:A10', ValidationOperator::LessThanOrEqual, '10'),
+            DataValidationNode::textLength('A1:A10', ValidationOperator::LESS_THAN_OR_EQUAL, '10'),
         ));
         self::assertStringContainsString('type="textLength" operator="lessThanOrEqual"', $sheet);
     }

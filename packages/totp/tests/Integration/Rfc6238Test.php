@@ -44,9 +44,9 @@ final class Rfc6238Test extends TestCase
         ];
 
         foreach ($table as $timestamp => [$sha1, $sha256, $sha512]) {
-            yield "sha1@{$timestamp}" => [$timestamp, Algorithm::Sha1, self::SEED_SHA1, $sha1];
-            yield "sha256@{$timestamp}" => [$timestamp, Algorithm::Sha256, self::SEED_SHA256, $sha256];
-            yield "sha512@{$timestamp}" => [$timestamp, Algorithm::Sha512, self::SEED_SHA512, $sha512];
+            yield "sha1@{$timestamp}" => [$timestamp, Algorithm::SHA1, self::SEED_SHA1, $sha1];
+            yield "sha256@{$timestamp}" => [$timestamp, Algorithm::SHA256, self::SEED_SHA256, $sha256];
+            yield "sha512@{$timestamp}" => [$timestamp, Algorithm::SHA512, self::SEED_SHA512, $sha512];
         }
     }
 }

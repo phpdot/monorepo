@@ -127,7 +127,7 @@ final class DefineCommand extends Command
                 timeoutSeconds: $numbers['timeout'] ?? ($existing !== null ? $existing->timeoutSeconds : 300),
                 idleTimeoutSeconds: $numbers['idle-timeout'] ?? ($existing === null ? null : $existing->idleTimeoutSeconds),
                 graceSeconds: $numbers['grace'] ?? ($existing !== null ? $existing->graceSeconds : 90),
-                overlap: $this->overlap($input, $existing !== null ? $existing->overlap : OverlapPolicy::Forbid),
+                overlap: $this->overlap($input, $existing !== null ? $existing->overlap : OverlapPolicy::FORBID),
                 enabled: $this->flagOption($input, 'disabled') ? false : ($existing === null || $existing->enabled),
                 description: $this->textOption($input, 'description') ?? ($existing === null ? null : $existing->description),
             );

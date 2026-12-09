@@ -16,16 +16,16 @@ namespace PHPdot\Mail\Gateway\DataType\Enum;
  */
 enum SmtpCommand: string
 {
-    case Ehlo = 'EHLO';
-    case Helo = 'HELO';
-    case MailFrom = 'MAIL';
-    case RcptTo = 'RCPT';
-    case Data = 'DATA';
-    case Rset = 'RSET';
-    case Noop = 'NOOP';
-    case Quit = 'QUIT';
-    case StartTls = 'STARTTLS';
-    case Auth = 'AUTH';
+    case EHLO = 'EHLO';
+    case HELO = 'HELO';
+    case MAIL_FROM = 'MAIL';
+    case RCPT_TO = 'RCPT';
+    case DATA = 'DATA';
+    case RSET = 'RSET';
+    case NOOP = 'NOOP';
+    case QUIT = 'QUIT';
+    case START_TLS = 'STARTTLS';
+    case AUTH = 'AUTH';
 
     /**
      * Parse a command verb from a raw line.

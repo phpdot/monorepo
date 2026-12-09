@@ -24,7 +24,7 @@ final class RenderPipelineTest extends TestCase
         $qr = $this->factory->make('https://phpdot.com');
 
         self::assertGreaterThanOrEqual(21, $qr->matrix->size);
-        self::assertSame(ErrorCorrection::Medium, $qr->errorCorrection);
+        self::assertSame(ErrorCorrection::MEDIUM, $qr->errorCorrection);
     }
 
     public function test_svg_helper_produces_well_formed_svg(): void
@@ -46,18 +46,18 @@ final class RenderPipelineTest extends TestCase
     {
         self::assertStringStartsWith(
             'data:image/svg+xml;base64,',
-            $this->factory->dataUri('x', ImageFormat::Svg),
+            $this->factory->dataUri('x', ImageFormat::SVG),
         );
         self::assertStringStartsWith(
             'data:image/png;base64,',
-            $this->factory->dataUri('x', ImageFormat::Png),
+            $this->factory->dataUri('x', ImageFormat::PNG),
         );
     }
 
     public function test_fluent_chain_applies_options(): void
     {
         $svg = $this->factory->create('https://phpdot.com')
-            ->errorCorrection(ErrorCorrection::High)
+            ->errorCorrection(ErrorCorrection::HIGH)
             ->size(400)
             ->margin(2)
             ->foreground(Color::fromHex('#0b5'))

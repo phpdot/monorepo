@@ -45,7 +45,7 @@ final class TickCommand extends Command
         $rows = [];
 
         foreach ($report->outcomes as $outcome) {
-            if ($outcome->result !== TickResult::NotDue || $output->isVerbose()) {
+            if ($outcome->result !== TickResult::NOT_DUE || $output->isVerbose()) {
                 $rows[] = [
                     'schedule' => $outcome->scheduleId,
                     'tick' => $outcome->tick ?? '—',

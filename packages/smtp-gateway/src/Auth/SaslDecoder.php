@@ -52,7 +52,7 @@ final class SaslDecoder
             throw new AuthenticationException('Authorization identity must match the username');
         }
 
-        return new AuthCredentials(AuthMechanism::Plain, $username, $password);
+        return new AuthCredentials(AuthMechanism::PLAIN, $username, $password);
     }
 
     /**
@@ -71,7 +71,7 @@ final class SaslDecoder
             throw new AuthenticationException('Empty username or password in AUTH LOGIN');
         }
 
-        return new AuthCredentials(AuthMechanism::Login, $username, $password);
+        return new AuthCredentials(AuthMechanism::LOGIN, $username, $password);
     }
 
     /**
@@ -90,6 +90,6 @@ final class SaslDecoder
             throw new AuthenticationException('Invalid XOAUTH2 token format');
         }
 
-        return new AuthCredentials(AuthMechanism::XOAuth2, $m[1], $m[2]);
+        return new AuthCredentials(AuthMechanism::XOAUTH2, $m[1], $m[2]);
     }
 }

@@ -41,7 +41,7 @@ abstract class ConnectionStoreContract extends TestCase
 
         self::assertNotNull($found);
         self::assertSame(['owner-1', 'storage', 'acct-1', ['files.read', 'files.write'], 'sealed-access', 'sealed-refresh', self::NOW + 3600], [$found->owner, $found->provider, $found->accountId, $found->scopes, $found->accessToken, $found->refreshToken, $found->expiresAt]);
-        self::assertSame([ConnectionStatus::Active, 0, null, self::NOW], [$found->status, $found->leaseUntil, $found->lastError, $found->refreshedAt]);
+        self::assertSame([ConnectionStatus::ACTIVE, 0, null, self::NOW], [$found->status, $found->leaseUntil, $found->lastError, $found->refreshedAt]);
         self::assertSame('c1', $store->identify('owner-1', 'storage', 'acct-1'));
         self::assertNull($store->identify('owner-1', 'storage', 'acct-9'));
         self::assertNull($store->find('c9'));
@@ -152,7 +152,7 @@ abstract class ConnectionStoreContract extends TestCase
 
         self::assertFalse($store->refreshed('c1', $old, 'sealed-stale', 'sealed-stale-refresh', self::NOW + 3600, self::NOW + 201));
         self::assertFalse($store->failed('c1', $old, 'late', true, 0));
-        self::assertSame(['sealed-access', 'sealed-refresh', ConnectionStatus::Active, $new], [$store->find('c1')?->accessToken, $store->find('c1')?->refreshToken, $store->find('c1')?->status, $store->find('c1')?->leaseUntil]);
+        self::assertSame(['sealed-access', 'sealed-refresh', ConnectionStatus::ACTIVE, $new], [$store->find('c1')?->accessToken, $store->find('c1')?->refreshToken, $store->find('c1')?->status, $store->find('c1')?->leaseUntil]);
     }
 
     #[Test]
@@ -168,8 +168,8 @@ abstract class ConnectionStoreContract extends TestCase
         self::assertSame('broken', $store->claim(self::NOW + 600, $lease, self::NOW)?->id);
         self::assertTrue($store->failed('broken', $lease, str_repeat('é', 900), true, 0));
 
-        self::assertSame([ConnectionStatus::Active, 'status 503', self::NOW + 300], [$store->find('passing')?->status, $store->find('passing')?->lastError, $store->find('passing')?->leaseUntil]);
-        self::assertSame(ConnectionStatus::Broken, $store->find('broken')?->status);
+        self::assertSame([ConnectionStatus::ACTIVE, 'status 503', self::NOW + 300], [$store->find('passing')?->status, $store->find('passing')?->lastError, $store->find('passing')?->leaseUntil]);
+        self::assertSame(ConnectionStatus::BROKEN, $store->find('broken')?->status);
         self::assertNull($store->claim(self::NOW + 800, $lease + 1, self::NOW + 200));
         self::assertSame('passing', $store->claim(self::NOW + 900, $lease + 400, self::NOW + 301)?->id);
         self::assertSame('passing', $store->claim(self::NOW + 90000, $lease + 900, self::NOW + 600)?->id);
@@ -185,10 +185,10 @@ abstract class ConnectionStoreContract extends TestCase
         self::assertTrue($store->revoke('c1'));
         self::assertFalse($store->revoke('c1'));
         self::assertFalse($store->revoke('c9'));
-        self::assertSame([ConnectionStatus::Revoked, '', null, null], [$store->find('c1')?->status, $store->find('c1')?->accessToken, $store->find('c1')?->refreshToken, $store->find('c1')?->expiresAt]);
+        self::assertSame([ConnectionStatus::REVOKED, '', null, null], [$store->find('c1')?->status, $store->find('c1')?->accessToken, $store->find('c1')?->refreshToken, $store->find('c1')?->expiresAt]);
         self::assertNull($store->claim(self::NOW + 600, self::NOW + 120, self::NOW));
         self::assertTrue($store->save(self::connection('c1'), self::NOW + 10));
-        self::assertSame([ConnectionStatus::Active, 'sealed-access'], [$store->find('c1')?->status, $store->find('c1')?->accessToken]);
+        self::assertSame([ConnectionStatus::ACTIVE, 'sealed-access'], [$store->find('c1')?->status, $store->find('c1')?->accessToken]);
     }
 
     protected static function connection(string $id, string $owner = 'owner-1', string $account = 'acct-1', int|null $expiresAt = self::NOW + 3600): Connection

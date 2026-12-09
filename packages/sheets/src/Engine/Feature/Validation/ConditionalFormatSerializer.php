@@ -26,7 +26,7 @@ final class ConditionalFormatSerializer implements FeatureSerializer
 
     public function capability(): Capability
     {
-        return Capability::ConditionalFormatting;
+        return Capability::CONDITIONAL_FORMATTING;
     }
 
     public function serialize(FeatureNode $node, FeatureContext $context): void

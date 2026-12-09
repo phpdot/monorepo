@@ -46,6 +46,6 @@ final class MonitorCommand extends Command
 
         $this->table($output, $rows);
 
-        return ($counts[PublicationStatus::Failed->value] ?? 0) > 0 || $stuck > 0 ? self::FAILURE : self::SUCCESS;
+        return ($counts[PublicationStatus::FAILED->value] ?? 0) > 0 || $stuck > 0 ? self::FAILURE : self::SUCCESS;
     }
 }

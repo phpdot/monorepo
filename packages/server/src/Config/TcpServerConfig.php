@@ -42,7 +42,7 @@ final class TcpServerConfig
         public readonly string $host = '0.0.0.0',
         public readonly int $port = 9501,
         public readonly int $sockType = SWOOLE_SOCK_TCP,
-        public readonly TcpFraming $framing = TcpFraming::Eof,
+        public readonly TcpFraming $framing = TcpFraming::EOF,
         public readonly string $packageEof = "\n",
         public readonly string $packageLengthType = 'N',
         public readonly int $lengthOffset = 0,
@@ -58,14 +58,14 @@ final class TcpServerConfig
     public function toArray(): array
     {
         return match ($this->framing) {
-            TcpFraming::None => [],
-            TcpFraming::Eof => [
+            TcpFraming::NONE => [],
+            TcpFraming::EOF => [
                 'open_eof_check' => true,
                 'open_eof_split' => true,
                 'package_eof' => $this->packageEof,
                 'package_max_length' => $this->packageMaxLength,
             ],
-            TcpFraming::Length => [
+            TcpFraming::LENGTH => [
                 'open_length_check' => true,
                 'package_length_type' => $this->packageLengthType,
                 'package_length_offset' => $this->lengthOffset,

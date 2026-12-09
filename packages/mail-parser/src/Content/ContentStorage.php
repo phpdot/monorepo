@@ -14,7 +14,7 @@ namespace PHPdot\Mail\Parser\Content;
 
 enum ContentStorage
 {
-    case Memory;
-    case Source;
-    case None;
+    case MEMORY;
+    case SOURCE;
+    case NONE;
 }

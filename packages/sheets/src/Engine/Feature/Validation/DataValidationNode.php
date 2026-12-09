@@ -52,7 +52,7 @@ final class DataValidationNode implements FeatureNode
         public readonly null|string $errorTitle = null,
         public readonly null|string $error = null,
     ) {
-        if ($this->type === ValidationType::List) {
+        if ($this->type === ValidationType::LIST) {
             foreach ($this->values as $value) {
                 if (str_contains($value, ',')) {
                     throw new InvalidArgumentException(sprintf(
@@ -67,7 +67,7 @@ final class DataValidationNode implements FeatureNode
 
     public function capability(): Capability
     {
-        return Capability::DataValidation;
+        return Capability::DATA_VALIDATION;
     }
 
     /**
@@ -81,7 +81,7 @@ final class DataValidationNode implements FeatureNode
      */
     public static function list(string $sqref, array $values, bool $allowBlank = true): self
     {
-        return new self($sqref, ValidationType::List, values: $values, allowBlank: $allowBlank);
+        return new self($sqref, ValidationType::LIST, values: $values, allowBlank: $allowBlank);
     }
 
     /**
@@ -95,7 +95,7 @@ final class DataValidationNode implements FeatureNode
      */
     public static function listFromRange(string $sqref, string $range, bool $allowBlank = true): self
     {
-        return new self($sqref, ValidationType::List, formula1: $range, allowBlank: $allowBlank);
+        return new self($sqref, ValidationType::LIST, formula1: $range, allowBlank: $allowBlank);
     }
 
     /**
@@ -111,7 +111,7 @@ final class DataValidationNode implements FeatureNode
      */
     public static function wholeNumber(string $sqref, ValidationOperator $operator, string $formula1, null|string $formula2 = null, bool $allowBlank = true): self
     {
-        return new self($sqref, ValidationType::WholeNumber, $operator, $formula1, $formula2, allowBlank: $allowBlank);
+        return new self($sqref, ValidationType::WHOLE_NUMBER, $operator, $formula1, $formula2, allowBlank: $allowBlank);
     }
 
     /**
@@ -127,7 +127,7 @@ final class DataValidationNode implements FeatureNode
      */
     public static function decimal(string $sqref, ValidationOperator $operator, string $formula1, null|string $formula2 = null, bool $allowBlank = true): self
     {
-        return new self($sqref, ValidationType::Decimal, $operator, $formula1, $formula2, allowBlank: $allowBlank);
+        return new self($sqref, ValidationType::DECIMAL, $operator, $formula1, $formula2, allowBlank: $allowBlank);
     }
 
     /**
@@ -143,7 +143,7 @@ final class DataValidationNode implements FeatureNode
      */
     public static function date(string $sqref, ValidationOperator $operator, string $formula1, null|string $formula2 = null, bool $allowBlank = true): self
     {
-        return new self($sqref, ValidationType::Date, $operator, $formula1, $formula2, allowBlank: $allowBlank);
+        return new self($sqref, ValidationType::DATE, $operator, $formula1, $formula2, allowBlank: $allowBlank);
     }
 
     /**
@@ -159,7 +159,7 @@ final class DataValidationNode implements FeatureNode
      */
     public static function textLength(string $sqref, ValidationOperator $operator, string $formula1, null|string $formula2 = null, bool $allowBlank = true): self
     {
-        return new self($sqref, ValidationType::TextLength, $operator, $formula1, $formula2, allowBlank: $allowBlank);
+        return new self($sqref, ValidationType::TEXT_LENGTH, $operator, $formula1, $formula2, allowBlank: $allowBlank);
     }
 
     /**
@@ -173,7 +173,7 @@ final class DataValidationNode implements FeatureNode
      */
     public static function custom(string $sqref, string $formula, bool $allowBlank = true): self
     {
-        return new self($sqref, ValidationType::Custom, formula1: $formula, allowBlank: $allowBlank);
+        return new self($sqref, ValidationType::CUSTOM, formula1: $formula, allowBlank: $allowBlank);
     }
 
     /**

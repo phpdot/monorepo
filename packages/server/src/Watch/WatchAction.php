@@ -17,7 +17,7 @@ namespace PHPdot\Server\Watch;
 
 enum WatchAction: string
 {
-    case Reload = 'reload';
-    case Restart = 'restart';
-    case Ignore = 'ignore';
+    case RELOAD = 'reload';
+    case RESTART = 'restart';
+    case IGNORE = 'ignore';
 }

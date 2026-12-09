@@ -54,7 +54,7 @@ final class PermissionListCommand extends Command
             $result = $this->permissions->search(new PermissionsFilterDTO(
                 q: $this->textOption($input, 'q'),
                 is_root: $rootOnly ? true : null,
-                status: $orphaned ? PermissionStatus::Orphaned : null,
+                status: $orphaned ? PermissionStatus::ORPHANED : null,
                 page: $page,
                 perPage: $this->limitOption($input),
             ));

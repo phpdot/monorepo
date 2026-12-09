@@ -247,7 +247,7 @@ final readonly class SecondStep
         if ($removed !== true) {
             $this->refused($identityId, $removed === null ? 'last_way_in' : 'no_such_passkey');
 
-            return $removed === null ? PasskeyRemoval::LastWayIn : PasskeyRemoval::NoSuchPasskey;
+            return $removed === null ? PasskeyRemoval::LAST_WAY_IN : PasskeyRemoval::NO_SUCH_PASSKEY;
         }
 
         $this->tracer()?->channel('security')->info('second_step.passkey_removed', ['identity_id' => $identityId]);
@@ -255,14 +255,14 @@ final readonly class SecondStep
         if ($this->on($identityId, $identityType)) {
             $this->announce($identityId, $identityType, SecondStepChanged::PASSKEY_REMOVED);
 
-            return PasskeyRemoval::Removed;
+            return PasskeyRemoval::REMOVED;
         }
 
         $this->store->revokeCodes($identityId, $identityType, $now);
         $this->alone($identityId, $identityType, 'second_step_off');
         $this->announce($identityId, $identityType, SecondStepChanged::OFF);
 
-        return PasskeyRemoval::TurnedOff;
+        return PasskeyRemoval::TURNED_OFF;
     }
 
     /**

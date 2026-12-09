@@ -75,10 +75,10 @@ $driver->stream(
     $tools,                                             // list<ToolDefinition>, or []
     function (LlmEvent $event) use ($emit): bool {
         return match ($event->type) {
-            LlmEventType::Delta    => $emit('delta', ['text' => $event->text]),
-            LlmEventType::ToolCall => $emit('tool_call', ['call' => $event->toolCall]),
-            LlmEventType::Done     => $emit('done', ['usage' => $event->usage]),
-            LlmEventType::Error    => $emit('failed', ['message' => $event->message]),
+            LlmEventType::DELTA    => $emit('delta', ['text' => $event->text]),
+            LlmEventType::TOOL_CALL => $emit('tool_call', ['call' => $event->toolCall]),
+            LlmEventType::DONE     => $emit('done', ['usage' => $event->usage]),
+            LlmEventType::ERROR    => $emit('failed', ['message' => $event->message]),
         };
     },
 );

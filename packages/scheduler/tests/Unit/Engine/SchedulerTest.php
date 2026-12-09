@@ -39,7 +39,7 @@ final class SchedulerTest extends TestCase
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:00:00+00:00'));
 
-        self::assertSame(TickResult::NotDue, $report->outcomes[0]->result);
+        self::assertSame(TickResult::NOT_DUE, $report->outcomes[0]->result);
         self::assertSame([], $store->runs);
         self::assertSame([], $runner->tasks);
     }
@@ -59,11 +59,11 @@ final class SchedulerTest extends TestCase
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
-        self::assertSame(TickResult::Succeeded, $report->outcomes[0]->result);
+        self::assertSame(TickResult::SUCCEEDED, $report->outcomes[0]->result);
         self::assertSame('2026-09-05T12:34:00+00:00', $report->outcomes[0]->tick);
         self::assertSame('dot reports:generate', $runner->tasks[0]->command);
         self::assertSame(45, $runner->tasks[0]->timeoutSeconds);
-        self::assertSame(RunState::Succeeded, $store->runs['every-minute|2026-09-05T12:34:00+00:00']->state);
+        self::assertSame(RunState::SUCCEEDED, $store->runs['every-minute|2026-09-05T12:34:00+00:00']->state);
     }
 
     #[Test]
@@ -81,7 +81,7 @@ final class SchedulerTest extends TestCase
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
-        self::assertSame(TickResult::OverlapSkipped, $report->outcomes[0]->result);
+        self::assertSame(TickResult::OVERLAP_SKIPPED, $report->outcomes[0]->result);
     }
 
     #[Test]
@@ -98,7 +98,7 @@ final class SchedulerTest extends TestCase
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
-        self::assertSame(TickResult::HostBusy, $report->outcomes[0]->result);
+        self::assertSame(TickResult::HOST_BUSY, $report->outcomes[0]->result);
     }
 
     #[Test]
@@ -124,8 +124,8 @@ final class SchedulerTest extends TestCase
             $bySchedule[$outcome->scheduleId] = $outcome->result;
         }
 
-        self::assertSame(TickResult::PatternError, $bySchedule['impossible']);
-        self::assertSame(TickResult::Succeeded, $bySchedule['healthy']);
+        self::assertSame(TickResult::PATTERN_ERROR, $bySchedule['impossible']);
+        self::assertSame(TickResult::SUCCEEDED, $bySchedule['healthy']);
     }
 
     #[Test]
@@ -138,14 +138,14 @@ final class SchedulerTest extends TestCase
             pattern: Pattern::every('60s'),
         ));
         $runner = new FakeRunner();
-        $runner->nextReturns(new RunnerResult(RunnerOutcome::Failed, 7, 120, 'partial output', 'Exited with code 7.'));
+        $runner->nextReturns(new RunnerResult(RunnerOutcome::FAILED, 7, 120, 'partial output', 'Exited with code 7.'));
         $engine = new Scheduler($store, new RecordingTracer(), $runner, new SchedulerConfig());
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
-        self::assertSame(TickResult::Failed, $report->outcomes[0]->result);
+        self::assertSame(TickResult::FAILED, $report->outcomes[0]->result);
         $run = $store->runs['flaky|2026-09-05T12:34:00+00:00'];
-        self::assertSame(RunState::Failed, $run->state);
+        self::assertSame(RunState::FAILED, $run->state);
         self::assertSame(7, $run->exitCode);
         self::assertSame('Exited with code 7.', $run->error);
     }
@@ -164,7 +164,7 @@ final class SchedulerTest extends TestCase
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
-        self::assertSame(TickResult::Fenced, $report->outcomes[0]->result);
+        self::assertSame(TickResult::FENCED, $report->outcomes[0]->result);
         self::assertSame('a newer attempt owns the run', $report->outcomes[0]->detail);
     }
 
@@ -199,7 +199,7 @@ final class SchedulerTest extends TestCase
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
-        self::assertSame(TickResult::Succeeded, $report->outcomes[0]->result);
+        self::assertSame(TickResult::SUCCEEDED, $report->outcomes[0]->result);
         self::assertSame(1, $store->heartbeats);
     }
 
@@ -218,9 +218,9 @@ final class SchedulerTest extends TestCase
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
-        self::assertSame(TickResult::Interrupted, $report->outcomes[0]->result);
+        self::assertSame(TickResult::INTERRUPTED, $report->outcomes[0]->result);
         self::assertStringContainsString('Lease lost', (string) $report->outcomes[0]->detail);
-        self::assertSame(RunState::Failed, $store->runs['every-minute|2026-09-05T12:34:00+00:00']->state);
+        self::assertSame(RunState::FAILED, $store->runs['every-minute|2026-09-05T12:34:00+00:00']->state);
     }
 
     #[Test]
@@ -238,7 +238,7 @@ final class SchedulerTest extends TestCase
             {
                 for ($poll = 0; $poll < 5; $poll++) {
                     if ($onPoll !== null && ($onPoll)() === false) {
-                        return new RunnerResult(RunnerOutcome::Interrupted, null, 0, '', 'stopped by the engine');
+                        return new RunnerResult(RunnerOutcome::INTERRUPTED, null, 0, '', 'stopped by the engine');
                     }
 
                     if ($poll < 4) {
@@ -246,7 +246,7 @@ final class SchedulerTest extends TestCase
                     }
                 }
 
-                return new RunnerResult(RunnerOutcome::Completed, 0, 5, 'done', null);
+                return new RunnerResult(RunnerOutcome::COMPLETED, 0, 5, 'done', null);
             }
 
             public function stopAll(): void {}
@@ -255,7 +255,7 @@ final class SchedulerTest extends TestCase
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
-        self::assertSame(TickResult::Interrupted, $report->outcomes[0]->result);
+        self::assertSame(TickResult::INTERRUPTED, $report->outcomes[0]->result);
         self::assertStringContainsString('Lease lost', (string) $report->outcomes[0]->detail);
     }
 
@@ -273,10 +273,10 @@ final class SchedulerTest extends TestCase
 
         $report = $engine->tick(new DateTimeImmutable('2026-09-05T12:34:10+00:00'));
 
-        self::assertSame(TickResult::Fenced, $report->outcomes[0]->result);
+        self::assertSame(TickResult::FENCED, $report->outcomes[0]->result);
         self::assertSame('the outcome could not be recorded; the run will be adopted and run again', $report->outcomes[0]->detail);
         self::assertSame([['queue', 'warning', 'run.finish_failed'], ['queue', 'error', 'run.outcome_unrecorded']], array_map(static fn(array $log): array => [$log['channel'], $log['level'], $log['message']], $tracer->logs));
-        self::assertSame(RunState::Running, $store->runs['every-minute|2026-09-05T12:34:00+00:00']->state);
+        self::assertSame(RunState::RUNNING, $store->runs['every-minute|2026-09-05T12:34:00+00:00']->state);
     }
 
     #[Test]
@@ -300,7 +300,7 @@ final class SchedulerTest extends TestCase
 
         self::assertSame([['queue', 'error', 'schedule.store_failed', 'm-middle']], array_map(static fn(array $log): array => [$log['channel'], $log['level'], $log['message'], $log['context']['schedule'] ?? null], $tracer->logs));
         self::assertSame(
-            [TickResult::Succeeded, TickResult::StoreError, TickResult::Succeeded],
+            [TickResult::SUCCEEDED, TickResult::STORE_ERROR, TickResult::SUCCEEDED],
             array_map(static fn(TickOutcome $outcome): TickResult => $outcome->result, $report->outcomes),
         );
         self::assertSame('Lock wait timeout exceeded', $report->outcomes[1]->detail);
@@ -368,7 +368,7 @@ final class SchedulerTest extends TestCase
         $outcome = $engine->trigger('nightly', new DateTimeImmutable('2026-09-05T12:00:00+00:00'));
 
         self::assertNotNull($outcome);
-        self::assertSame(TickResult::Succeeded, $outcome->result);
+        self::assertSame(TickResult::SUCCEEDED, $outcome->result);
         self::assertSame('2026-09-05T12:00:00+00:00', $outcome->tick);
     }
 }

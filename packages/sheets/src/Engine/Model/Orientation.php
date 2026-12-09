@@ -13,6 +13,6 @@ namespace PHPdot\Sheets\Engine\Model;
 
 enum Orientation: string
 {
-    case Portrait = 'portrait';
-    case Landscape = 'landscape';
+    case PORTRAIT = 'portrait';
+    case LANDSCAPE = 'landscape';
 }

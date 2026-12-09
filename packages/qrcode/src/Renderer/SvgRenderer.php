@@ -60,7 +60,7 @@ final class SvgRenderer implements RendererInterface
 
     public function format(): ImageFormat
     {
-        return ImageFormat::Svg;
+        return ImageFormat::SVG;
     }
 
     /**

@@ -26,7 +26,7 @@ final class SaslDecoderTest extends TestCase
         $token = base64_encode("\0omar\0secret");
         $creds = $this->decoder->decodePlain($token);
 
-        self::assertSame(AuthMechanism::Plain, $creds->mechanism);
+        self::assertSame(AuthMechanism::PLAIN, $creds->mechanism);
         self::assertSame('omar', $creds->username);
         self::assertSame('secret', $creds->password);
     }
@@ -78,7 +78,7 @@ final class SaslDecoderTest extends TestCase
         $pass = base64_encode('secret');
         $creds = $this->decoder->decodeLogin($user, $pass);
 
-        self::assertSame(AuthMechanism::Login, $creds->mechanism);
+        self::assertSame(AuthMechanism::LOGIN, $creds->mechanism);
         self::assertSame('omar', $creds->username);
         self::assertSame('secret', $creds->password);
     }
@@ -96,7 +96,7 @@ final class SaslDecoderTest extends TestCase
         $token = base64_encode("user=omar@gmail.com\x01auth=Bearer ya29.token123\x01\x01");
         $creds = $this->decoder->decodeXOAuth2($token);
 
-        self::assertSame(AuthMechanism::XOAuth2, $creds->mechanism);
+        self::assertSame(AuthMechanism::XOAUTH2, $creds->mechanism);
         self::assertSame('omar@gmail.com', $creds->username);
         self::assertSame('ya29.token123', $creds->password);
     }

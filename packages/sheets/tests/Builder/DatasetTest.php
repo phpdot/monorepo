@@ -114,7 +114,7 @@ final class DatasetTest extends TestCase
         }
         $reader->close();
 
-        self::assertSame(CellType::Date, $type);
+        self::assertSame(CellType::DATE, $type);
     }
 
     /**

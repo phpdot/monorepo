@@ -23,7 +23,7 @@ final class Factory implements DriverFactoryInterface
 {
     public function shape(): LlmShape
     {
-        return LlmShape::OpenAi;
+        return LlmShape::OPEN_AI;
     }
 
     /**

@@ -18,23 +18,23 @@ namespace PHPdot\Sheets\Engine\Feature\Validation;
 
 enum IconSet: string
 {
-    case ThreeArrows = '3Arrows';
-    case ThreeArrowsGray = '3ArrowsGray';
-    case ThreeFlags = '3Flags';
-    case ThreeTrafficLights = '3TrafficLights1';
-    case ThreeTrafficLightsRimmed = '3TrafficLights2';
-    case ThreeSigns = '3Signs';
-    case ThreeSymbols = '3Symbols';
-    case ThreeSymbolsUncircled = '3Symbols2';
+    case THREE_ARROWS = '3Arrows';
+    case THREE_ARROWS_GRAY = '3ArrowsGray';
+    case THREE_FLAGS = '3Flags';
+    case THREE_TRAFFIC_LIGHTS = '3TrafficLights1';
+    case THREE_TRAFFIC_LIGHTS_RIMMED = '3TrafficLights2';
+    case THREE_SIGNS = '3Signs';
+    case THREE_SYMBOLS = '3Symbols';
+    case THREE_SYMBOLS_UNCIRCLED = '3Symbols2';
 
-    case FourArrows = '4Arrows';
-    case FourArrowsGray = '4ArrowsGray';
-    case FourRedToBlack = '4RedToBlack';
-    case FourRating = '4Rating';
-    case FourTrafficLights = '4TrafficLights';
+    case FOUR_ARROWS = '4Arrows';
+    case FOUR_ARROWS_GRAY = '4ArrowsGray';
+    case FOUR_RED_TO_BLACK = '4RedToBlack';
+    case FOUR_RATING = '4Rating';
+    case FOUR_TRAFFIC_LIGHTS = '4TrafficLights';
 
-    case FiveArrows = '5Arrows';
-    case FiveArrowsGray = '5ArrowsGray';
-    case FiveQuarters = '5Quarters';
-    case FiveRating = '5Rating';
+    case FIVE_ARROWS = '5Arrows';
+    case FIVE_ARROWS_GRAY = '5ArrowsGray';
+    case FIVE_QUARTERS = '5Quarters';
+    case FIVE_RATING = '5Rating';
 }

@@ -23,7 +23,7 @@ final class CommandParserTest extends TestCase
     public function parsesEhlo(): void
     {
         $cmd = $this->parser->parse('EHLO example.com');
-        self::assertSame(SmtpCommand::Ehlo, $cmd->verb);
+        self::assertSame(SmtpCommand::EHLO, $cmd->verb);
         self::assertSame('example.com', $cmd->argument);
     }
 
@@ -31,7 +31,7 @@ final class CommandParserTest extends TestCase
     public function parsesMailFrom(): void
     {
         $cmd = $this->parser->parse('MAIL FROM:<user@example.com> SIZE=1024');
-        self::assertSame(SmtpCommand::MailFrom, $cmd->verb);
+        self::assertSame(SmtpCommand::MAIL_FROM, $cmd->verb);
         self::assertStringContainsString('FROM:<user@example.com>', $cmd->argument);
     }
 
@@ -39,7 +39,7 @@ final class CommandParserTest extends TestCase
     public function parsesQuitNoArgument(): void
     {
         $cmd = $this->parser->parse('QUIT');
-        self::assertSame(SmtpCommand::Quit, $cmd->verb);
+        self::assertSame(SmtpCommand::QUIT, $cmd->verb);
         self::assertSame('', $cmd->argument);
     }
 
@@ -47,7 +47,7 @@ final class CommandParserTest extends TestCase
     public function caseInsensitive(): void
     {
         $cmd = $this->parser->parse('ehlo EXAMPLE.COM');
-        self::assertSame(SmtpCommand::Ehlo, $cmd->verb);
+        self::assertSame(SmtpCommand::EHLO, $cmd->verb);
     }
 
     #[Test]

@@ -30,7 +30,7 @@ final class ChartPolishTest extends TestCase
 
     public function testLegend(): void
     {
-        $xml = $this->chartXml($this->bar(legend: LegendPosition::Right));
+        $xml = $this->chartXml($this->bar(legend: LegendPosition::RIGHT));
         self::assertStringContainsString('<c:legend><c:legendPos val="r"/><c:overlay val="0"/></c:legend>', $xml);
     }
 
@@ -58,7 +58,7 @@ final class ChartPolishTest extends TestCase
 
     public function testAreaChart(): void
     {
-        $node = new ChartNode(ChartType::Area, [new ChartSeries('S!$B$2:$B$5', 'Sales')], 4, 0, categories: 'S!$A$2:$A$5');
+        $node = new ChartNode(ChartType::AREA, [new ChartSeries('S!$B$2:$B$5', 'Sales')], 4, 0, categories: 'S!$A$2:$A$5');
         $xml = $this->chartXml($node);
         self::assertStringContainsString('<c:areaChart>', $xml);
         self::assertStringContainsString('<c:catAx>', $xml);
@@ -66,7 +66,7 @@ final class ChartPolishTest extends TestCase
 
     public function testDoughnutChart(): void
     {
-        $node = new ChartNode(ChartType::Doughnut, [new ChartSeries('S!$B$2:$B$5')], 4, 0);
+        $node = new ChartNode(ChartType::DOUGHNUT, [new ChartSeries('S!$B$2:$B$5')], 4, 0);
         $xml = $this->chartXml($node);
         self::assertStringContainsString('<c:doughnutChart>', $xml);
         self::assertStringContainsString('<c:holeSize val="50"/>', $xml);
@@ -75,13 +75,13 @@ final class ChartPolishTest extends TestCase
     public function testFullyPolishedChartIsWellFormed(): void
     {
         $node = new ChartNode(
-            ChartType::Bar,
+            ChartType::BAR,
             [new ChartSeries('S!$B$2:$B$5', 'Q1'), new ChartSeries('S!$C$2:$C$5', 'Q2')],
             4,
             0,
             categories: 'S!$A$2:$A$5',
             title: 'Revenue',
-            legend: LegendPosition::Bottom,
+            legend: LegendPosition::BOTTOM,
             xAxisTitle: 'Region',
             yAxisTitle: 'USD',
             dataLabels: new DataLabels(),
@@ -98,7 +98,7 @@ final class ChartPolishTest extends TestCase
         bool $stacked = false,
     ): ChartNode {
         return new ChartNode(
-            ChartType::Bar,
+            ChartType::BAR,
             [new ChartSeries('S!$B$2:$B$5', 'Sales')],
             4,
             0,

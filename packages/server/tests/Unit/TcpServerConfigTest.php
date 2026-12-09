@@ -20,7 +20,7 @@ final class TcpServerConfigTest extends TestCase
     #[Test]
     public function eofFramingEmitsEofKeys(): void
     {
-        $config = new TcpServerConfig(framing: TcpFraming::Eof, packageEof: "\r\n");
+        $config = new TcpServerConfig(framing: TcpFraming::EOF, packageEof: "\r\n");
 
         self::assertSame(
             [
@@ -37,7 +37,7 @@ final class TcpServerConfigTest extends TestCase
     public function lengthFramingEmitsLengthKeys(): void
     {
         $config = new TcpServerConfig(
-            framing: TcpFraming::Length,
+            framing: TcpFraming::LENGTH,
             packageLengthType: 'N',
             lengthOffset: 0,
             bodyOffset: 4,
@@ -58,7 +58,7 @@ final class TcpServerConfigTest extends TestCase
     #[Test]
     public function noneFramingEmitsNothing(): void
     {
-        self::assertSame([], (new TcpServerConfig(framing: TcpFraming::None))->toArray());
+        self::assertSame([], (new TcpServerConfig(framing: TcpFraming::NONE))->toArray());
     }
 
     #[Test]
@@ -68,7 +68,7 @@ final class TcpServerConfigTest extends TestCase
 
         self::assertSame('0.0.0.0', $config->host);
         self::assertSame(9501, $config->port);
-        self::assertSame(TcpFraming::Eof, $config->framing);
+        self::assertSame(TcpFraming::EOF, $config->framing);
         self::assertSame("\n", $config->packageEof);
     }
 }

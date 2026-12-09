@@ -85,7 +85,7 @@ final class HardeningTest extends TestCase
         $writer->startSheet('Data');
 
         $this->expectException(WriteException::class);
-        $writer->addRowObject(new Row([new Cell(INF, CellType::Number)]));
+        $writer->addRowObject(new Row([new Cell(INF, CellType::NUMBER)]));
     }
 
     public function testDuplicateSheetNamesAreComparedCaseInsensitively(): void
@@ -105,8 +105,8 @@ final class HardeningTest extends TestCase
         $writer = Spreadsheet::writer($path, new WriteOptions(useSharedStrings: true));
         $writer->startSheet('Data');
         $writer->addRowObject(new Row([
-            new Cell('keep-me-inline', CellType::Inline),
-            new Cell('share-me', CellType::String),
+            new Cell('keep-me-inline', CellType::INLINE),
+            new Cell('share-me', CellType::STRING),
         ]));
         $writer->close();
 
@@ -133,8 +133,8 @@ final class HardeningTest extends TestCase
         $writer = Spreadsheet::writer($path);
         $writer->startSheet('Data');
         $writer->addRowObject(new Row([
-            new Cell('#DIV/0!', CellType::Error),
-            new Cell('#DIV/0!', CellType::String), // same text as literal content
+            new Cell('#DIV/0!', CellType::ERROR),
+            new Cell('#DIV/0!', CellType::STRING), // same text as literal content
         ]));
         $writer->close();
 
@@ -146,9 +146,9 @@ final class HardeningTest extends TestCase
             $cells = $row;
         }
         self::assertNotNull($cells);
-        self::assertSame(CellType::Error, $cells[0]->type);
+        self::assertSame(CellType::ERROR, $cells[0]->type);
         self::assertSame('#DIV/0!', $cells[0]->value);
-        self::assertSame(CellType::String, $cells[1]->type);
+        self::assertSame(CellType::STRING, $cells[1]->type);
         $reader->close();
     }
 

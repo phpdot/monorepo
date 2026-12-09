@@ -13,8 +13,8 @@ namespace PHPdot\Sheets\Engine\Feature\Chart;
 
 enum LegendPosition: string
 {
-    case Right = 'r';
-    case Left = 'l';
-    case Top = 't';
-    case Bottom = 'b';
+    case RIGHT = 'r';
+    case LEFT = 'l';
+    case TOP = 't';
+    case BOTTOM = 'b';
 }

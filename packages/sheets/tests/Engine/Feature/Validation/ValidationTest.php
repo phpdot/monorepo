@@ -69,7 +69,7 @@ final class ValidationTest extends TestCase
         $writer = Spreadsheet::writer($path)->use(new ValidationPlugin());
         $writer->startSheet('Data');
         $writer->addRow(['Score']);
-        $writer->add(new ConditionalFormatNode('A2:A10', CfOperator::GreaterThan, '100', $style));
+        $writer->add(new ConditionalFormatNode('A2:A10', CfOperator::GREATER_THAN, '100', $style));
         $writer->close();
 
         // The differential format is registered in styles.xml (dxf uses bgColor).
@@ -95,7 +95,7 @@ final class ValidationTest extends TestCase
         // Scrambled add order: drawing, then data validation, then conditional formatting.
         $writer->add(new ImageNode("\x89PNGfake", 'png', 0, 5, 16, 16));
         $writer->add(DataValidationNode::list('A2:A10', ['Yes', 'No']));
-        $writer->add(new ConditionalFormatNode('B2:B10', CfOperator::GreaterThan, '100', $style));
+        $writer->add(new ConditionalFormatNode('B2:B10', CfOperator::GREATER_THAN, '100', $style));
         $writer->close();
 
         $sheet = $this->member($path, 'xl/worksheets/sheet1.xml');

@@ -13,7 +13,7 @@ namespace PHPdot\Sheets\Engine\Model;
 
 enum VerticalAlign: string
 {
-    case Top = 'top';
-    case Center = 'center';
-    case Bottom = 'bottom';
+    case TOP = 'top';
+    case CENTER = 'center';
+    case BOTTOM = 'bottom';
 }

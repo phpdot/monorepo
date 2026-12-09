@@ -49,7 +49,7 @@ final class CellsTest extends TestCase
         [$types, $values] = $this->readFirstRow();
 
         self::assertSame(
-            [CellType::String, CellType::Formula, CellType::Date, CellType::Number, CellType::Bool, CellType::String],
+            [CellType::STRING, CellType::FORMULA, CellType::DATE, CellType::NUMBER, CellType::BOOL, CellType::STRING],
             $types,
         );
         self::assertSame(
@@ -76,7 +76,7 @@ final class CellsTest extends TestCase
         [$types] = $this->readFirstRow();
 
         self::assertSame(
-            [CellType::String, CellType::Number, CellType::Number, CellType::Bool, CellType::Date],
+            [CellType::STRING, CellType::NUMBER, CellType::NUMBER, CellType::BOOL, CellType::DATE],
             $types,
         );
     }

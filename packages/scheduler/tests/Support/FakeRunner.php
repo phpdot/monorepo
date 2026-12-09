@@ -26,7 +26,7 @@ final class FakeRunner implements TaskRunnerInterface
 
     public function __construct()
     {
-        $this->results = [new RunnerResult(RunnerOutcome::Completed, 0, 12, 'done', null)];
+        $this->results = [new RunnerResult(RunnerOutcome::COMPLETED, 0, 12, 'done', null)];
     }
 
     /**
@@ -45,7 +45,7 @@ final class FakeRunner implements TaskRunnerInterface
             ($onPoll)();
         }
 
-        return array_shift($this->results) ?? new RunnerResult(RunnerOutcome::Completed, 0, 0, '', null);
+        return array_shift($this->results) ?? new RunnerResult(RunnerOutcome::COMPLETED, 0, 0, '', null);
     }
 
     public function stopAll(): void

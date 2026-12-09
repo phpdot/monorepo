@@ -44,7 +44,7 @@ final class CorpusTest extends TestCase
         self::assertFileExists($recorded);
         self::assertSame((string) file_get_contents($recorded), $json);
         self::assertSame($view, self::view(MailParser::parse(str_replace("\r\n", "\n", $raw))));
-        self::assertSame($view, self::view(MailParser::parse($raw, new ParserConfig(storage: ContentStorage::Source))));
+        self::assertSame($view, self::view(MailParser::parse($raw, new ParserConfig(storage: ContentStorage::SOURCE))));
 
         $stream = fopen('php://memory', 'w+b');
         self::assertNotFalse($stream);

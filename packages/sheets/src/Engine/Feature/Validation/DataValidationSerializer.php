@@ -25,7 +25,7 @@ final class DataValidationSerializer implements FeatureSerializer
 {
     public function capability(): Capability
     {
-        return Capability::DataValidation;
+        return Capability::DATA_VALIDATION;
     }
 
     public function serialize(FeatureNode $node, FeatureContext $context): void
@@ -36,8 +36,8 @@ final class DataValidationSerializer implements FeatureSerializer
 
         $xml = '<dataValidation type="' . $node->type->value . '"';
         if ($node->operator !== null
-            && $node->type !== ValidationType::List
-            && $node->type !== ValidationType::Custom
+            && $node->type !== ValidationType::LIST
+            && $node->type !== ValidationType::CUSTOM
         ) {
             $xml .= ' operator="' . $node->operator->value . '"';
         }
@@ -84,7 +84,7 @@ final class DataValidationSerializer implements FeatureSerializer
      */
     private function formula1(DataValidationNode $node): null|string
     {
-        if ($node->type === ValidationType::List && $node->values !== []) {
+        if ($node->type === ValidationType::LIST && $node->values !== []) {
             return '"' . str_replace('"', '""', implode(',', $node->values)) . '"';
         }
 

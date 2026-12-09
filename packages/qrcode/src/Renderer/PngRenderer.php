@@ -58,7 +58,7 @@ final class PngRenderer implements RendererInterface
 
     public function format(): ImageFormat
     {
-        return ImageFormat::Png;
+        return ImageFormat::PNG;
     }
 
     /**

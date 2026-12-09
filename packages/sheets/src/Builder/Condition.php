@@ -42,7 +42,7 @@ final class Condition implements FeatureBuilder
      */
     public function greaterThan(int|float|string $value): self
     {
-        return $this->compare(CfOperator::GreaterThan, $value);
+        return $this->compare(CfOperator::GREATER_THAN, $value);
     }
 
     /**
@@ -54,7 +54,7 @@ final class Condition implements FeatureBuilder
      */
     public function lessThan(int|float|string $value): self
     {
-        return $this->compare(CfOperator::LessThan, $value);
+        return $this->compare(CfOperator::LESS_THAN, $value);
     }
 
     /**
@@ -66,7 +66,7 @@ final class Condition implements FeatureBuilder
      */
     public function greaterThanOrEqual(int|float|string $value): self
     {
-        return $this->compare(CfOperator::GreaterThanOrEqual, $value);
+        return $this->compare(CfOperator::GREATER_THAN_OR_EQUAL, $value);
     }
 
     /**
@@ -78,7 +78,7 @@ final class Condition implements FeatureBuilder
      */
     public function lessThanOrEqual(int|float|string $value): self
     {
-        return $this->compare(CfOperator::LessThanOrEqual, $value);
+        return $this->compare(CfOperator::LESS_THAN_OR_EQUAL, $value);
     }
 
     /**
@@ -90,7 +90,7 @@ final class Condition implements FeatureBuilder
      */
     public function equal(int|float|string $value): self
     {
-        return $this->compare(CfOperator::Equal, $value);
+        return $this->compare(CfOperator::EQUAL, $value);
     }
 
     /**
@@ -102,7 +102,7 @@ final class Condition implements FeatureBuilder
      */
     public function notEqual(int|float|string $value): self
     {
-        return $this->compare(CfOperator::NotEqual, $value);
+        return $this->compare(CfOperator::NOT_EQUAL, $value);
     }
 
     /**
@@ -115,7 +115,7 @@ final class Condition implements FeatureBuilder
      */
     public function between(int|float|string $low, int|float|string $high): self
     {
-        return $this->span(CfOperator::Between, $low, $high);
+        return $this->span(CfOperator::BETWEEN, $low, $high);
     }
 
     /**
@@ -128,7 +128,7 @@ final class Condition implements FeatureBuilder
      */
     public function notBetween(int|float|string $low, int|float|string $high): self
     {
-        return $this->span(CfOperator::NotBetween, $low, $high);
+        return $this->span(CfOperator::NOT_BETWEEN, $low, $high);
     }
 
     /**

@@ -31,7 +31,7 @@ final class ChartAdvancedTest extends TestCase
     public function testPerSeriesColorOnBarUsesSolidFill(): void
     {
         $node = new ChartNode(
-            ChartType::Bar,
+            ChartType::BAR,
             [new ChartSeries('S!$B$2:$B$5', 'X', color: Color::hex('#FF0000'))],
             4,
             0,
@@ -46,7 +46,7 @@ final class ChartAdvancedTest extends TestCase
     public function testPerSeriesColorOnLineUsesLineFill(): void
     {
         $node = new ChartNode(
-            ChartType::Line,
+            ChartType::LINE,
             [new ChartSeries('S!$B$2:$B$5', 'X', color: Color::hex('#00FF00'))],
             4,
             0,
@@ -61,7 +61,7 @@ final class ChartAdvancedTest extends TestCase
     public function testScatterUsesXyValuesAndTwoValueAxes(): void
     {
         $node = new ChartNode(
-            ChartType::Scatter,
+            ChartType::SCATTER,
             [new ChartSeries('S!$B$2:$B$5', 'Points')],
             4,
             0,
@@ -78,10 +78,10 @@ final class ChartAdvancedTest extends TestCase
     public function testComboBarPlusLineSharesAxes(): void
     {
         $node = new ChartNode(
-            ChartType::Bar,
+            ChartType::BAR,
             [
                 new ChartSeries('S!$B$2:$B$5', 'Revenue'),
-                new ChartSeries('S!$C$2:$C$5', 'Margin', type: ChartType::Line),
+                new ChartSeries('S!$C$2:$C$5', 'Margin', type: ChartType::LINE),
             ],
             4,
             0,
@@ -101,7 +101,7 @@ final class ChartAdvancedTest extends TestCase
         // CT_SerTx is a choice: refs go in strRef, literals in c:v — a literal
         // pushed through strRef gets evaluated as a (broken) name reference.
         $node = new ChartNode(
-            ChartType::Bar,
+            ChartType::BAR,
             [
                 new ChartSeries('S!$B$2:$B$5', 'Revenue'),
                 new ChartSeries('S!$C$2:$C$5', '\'My Sheet\'!$C$1'),
@@ -122,8 +122,8 @@ final class ChartAdvancedTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('cannot share');
         new ChartNode(
-            ChartType::Bar,
-            [new ChartSeries('S!$B$2:$B$5', type: ChartType::Pie)],
+            ChartType::BAR,
+            [new ChartSeries('S!$B$2:$B$5', type: ChartType::PIE)],
             4,
             0,
         );
@@ -134,8 +134,8 @@ final class ChartAdvancedTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('cannot host');
         new ChartNode(
-            ChartType::Pie,
-            [new ChartSeries('S!$B$2:$B$5', type: ChartType::Line)],
+            ChartType::PIE,
+            [new ChartSeries('S!$B$2:$B$5', type: ChartType::LINE)],
             4,
             0,
         );

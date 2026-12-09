@@ -59,7 +59,7 @@ final class Encoder
      */
     public function encode(
         string $data,
-        ErrorCorrection $level = ErrorCorrection::Medium,
+        ErrorCorrection $level = ErrorCorrection::MEDIUM,
         string $encoding = self::DEFAULT_ENCODING,
         int|null $forceVersion = null,
         bool $eci = true,
@@ -97,10 +97,10 @@ final class Encoder
     private function level(ErrorCorrection $level): ErrorCorrectionLevel
     {
         return match ($level) {
-            ErrorCorrection::Low => ErrorCorrectionLevel::L(),
-            ErrorCorrection::Medium => ErrorCorrectionLevel::M(),
-            ErrorCorrection::Quartile => ErrorCorrectionLevel::Q(),
-            ErrorCorrection::High => ErrorCorrectionLevel::H(),
+            ErrorCorrection::LOW => ErrorCorrectionLevel::L(),
+            ErrorCorrection::MEDIUM => ErrorCorrectionLevel::M(),
+            ErrorCorrection::QUARTILE => ErrorCorrectionLevel::Q(),
+            ErrorCorrection::HIGH => ErrorCorrectionLevel::H(),
         };
     }
 

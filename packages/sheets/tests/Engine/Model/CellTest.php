@@ -12,16 +12,16 @@ final class CellTest extends TestCase
 {
     public function testHoldsValueTypeAndStyle(): void
     {
-        $cell = new Cell(42, CellType::Number, 3);
+        $cell = new Cell(42, CellType::NUMBER, 3);
 
         self::assertSame(42, $cell->value);
-        self::assertSame(CellType::Number, $cell->type);
+        self::assertSame(CellType::NUMBER, $cell->type);
         self::assertSame(3, $cell->styleId);
     }
 
     public function testWithStyleIdDoesNotMutateOriginal(): void
     {
-        $original = new Cell('x', CellType::String);
+        $original = new Cell('x', CellType::STRING);
         $styled = $original->withStyleId(7);
 
         self::assertNull($original->styleId);
@@ -32,12 +32,12 @@ final class CellTest extends TestCase
 
     public function testWithValuePreservesStyleAndDoesNotMutate(): void
     {
-        $original = new Cell('a', CellType::String, 2);
-        $changed = $original->withValue(9.5, CellType::Number);
+        $original = new Cell('a', CellType::STRING, 2);
+        $changed = $original->withValue(9.5, CellType::NUMBER);
 
         self::assertSame('a', $original->value);
         self::assertSame(9.5, $changed->value);
-        self::assertSame(CellType::Number, $changed->type);
+        self::assertSame(CellType::NUMBER, $changed->type);
         self::assertSame(2, $changed->styleId);
     }
 }

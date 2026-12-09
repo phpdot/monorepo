@@ -62,7 +62,7 @@ final class HotpTest extends TestCase
     {
         $this->expectException(InvalidParameterException::class);
 
-        new Hotp(new Secret('12345678901234567890'), Algorithm::Sha1, 9);
+        new Hotp(new Secret('12345678901234567890'), Algorithm::SHA1, 9);
     }
 
     #[Test]

@@ -13,8 +13,8 @@ namespace PHPdot\EventOutbox;
 
 enum WorkOutcome: string
 {
-    case Completed = 'completed';
-    case Retrying = 'retrying';
-    case Failed = 'failed';
-    case Skipped = 'skipped';
+    case COMPLETED = 'completed';
+    case RETRYING = 'retrying';
+    case FAILED = 'failed';
+    case SKIPPED = 'skipped';
 }

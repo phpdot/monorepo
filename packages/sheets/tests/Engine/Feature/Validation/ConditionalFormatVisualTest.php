@@ -65,7 +65,7 @@ final class ConditionalFormatVisualTest extends TestCase
 
     public function testThreeIconSet(): void
     {
-        $sheet = $this->sheetWith(static fn($w) => $w->add(new IconSetNode('B2:B10', IconSet::ThreeTrafficLights)));
+        $sheet = $this->sheetWith(static fn($w) => $w->add(new IconSetNode('B2:B10', IconSet::THREE_TRAFFIC_LIGHTS)));
         self::assertStringContainsString(
             '<iconSet iconSet="3TrafficLights1"><cfvo type="percent" val="0"/>'
             . '<cfvo type="percent" val="33"/><cfvo type="percent" val="67"/></iconSet>',
@@ -75,7 +75,7 @@ final class ConditionalFormatVisualTest extends TestCase
 
     public function testFiveIconSet(): void
     {
-        $sheet = $this->sheetWith(static fn($w) => $w->add(new IconSetNode('B2:B10', IconSet::FiveRating)));
+        $sheet = $this->sheetWith(static fn($w) => $w->add(new IconSetNode('B2:B10', IconSet::FIVE_RATING)));
         self::assertStringContainsString(
             '<iconSet iconSet="5Rating"><cfvo type="percent" val="0"/><cfvo type="percent" val="20"/>'
             . '<cfvo type="percent" val="40"/><cfvo type="percent" val="60"/><cfvo type="percent" val="80"/></iconSet>',
@@ -85,7 +85,7 @@ final class ConditionalFormatVisualTest extends TestCase
 
     public function testFourIconSet(): void
     {
-        $sheet = $this->sheetWith(static fn($w) => $w->add(new IconSetNode('B2:B10', IconSet::FourRating)));
+        $sheet = $this->sheetWith(static fn($w) => $w->add(new IconSetNode('B2:B10', IconSet::FOUR_RATING)));
         self::assertStringContainsString(
             '<iconSet iconSet="4Rating"><cfvo type="percent" val="0"/><cfvo type="percent" val="25"/>'
             . '<cfvo type="percent" val="50"/><cfvo type="percent" val="75"/></iconSet>',
@@ -106,7 +106,7 @@ final class ConditionalFormatVisualTest extends TestCase
     {
         $sheet = $this->sheetWith(static function ($w): void {
             $w->add(new DataBarNode('A1:A5', Color::hex('#638EC6')));
-            $w->add(new IconSetNode('B1:B5', IconSet::ThreeArrows));
+            $w->add(new IconSetNode('B1:B5', IconSet::THREE_ARROWS));
         });
         self::assertStringContainsString('type="dataBar" priority="1"', $sheet);
         self::assertStringContainsString('type="iconSet" priority="2"', $sheet);
@@ -117,7 +117,7 @@ final class ConditionalFormatVisualTest extends TestCase
     {
         $style = (new Style())->withBackgroundColor(Color::hex('#FFFF00'));
         $sheet = $this->sheetWith(static fn($w) => $w->add(
-            new ConditionalFormatNode('A1:A10', CfOperator::Between, '10', $style, '20'),
+            new ConditionalFormatNode('A1:A10', CfOperator::BETWEEN, '10', $style, '20'),
         ));
         self::assertStringContainsString(
             'operator="between"><formula>10</formula><formula>20</formula></cfRule>',

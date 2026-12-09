@@ -19,23 +19,23 @@ namespace PHPdot\Mail\Gateway\DataType\Enum;
 enum SessionState: string
 {
     /** Connection established, awaiting EHLO/HELO. */
-    case Connected = 'CONNECTED';
+    case CONNECTED = 'CONNECTED';
 
     /** EHLO/HELO received, pre-auth. */
-    case Greeted = 'GREETED';
+    case GREETED = 'GREETED';
 
     /** TLS negotiated, ready for AUTH or mail. */
-    case Secured = 'SECURED';
+    case SECURED = 'SECURED';
 
     /** Authenticated via AUTH command. */
-    case Authenticated = 'AUTHENTICATED';
+    case AUTHENTICATED = 'AUTHENTICATED';
 
     /** MAIL FROM accepted, in mail transaction. */
-    case Transaction = 'TRANSACTION';
+    case TRANSACTION = 'TRANSACTION';
 
     /** DATA command accepted, receiving message body. */
-    case Data = 'DATA';
+    case DATA = 'DATA';
 
     /** QUIT received, connection closing. */
-    case Closing = 'CLOSING';
+    case CLOSING = 'CLOSING';
 }

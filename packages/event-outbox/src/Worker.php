@@ -65,7 +65,7 @@ final readonly class Worker
         $publication = $this->store->start($id);
 
         if ($publication === null) {
-            return WorkOutcome::Skipped;
+            return WorkOutcome::SKIPPED;
         }
 
         try {
@@ -123,7 +123,7 @@ final readonly class Worker
 
         $this->store->complete($publication->id);
 
-        return WorkOutcome::Completed;
+        return WorkOutcome::COMPLETED;
     }
 
     /**
@@ -169,6 +169,6 @@ final readonly class Worker
             'exception' => $reason::class,
         ]);
 
-        return $permanent ? WorkOutcome::Failed : WorkOutcome::Retrying;
+        return $permanent ? WorkOutcome::FAILED : WorkOutcome::RETRYING;
     }
 }
