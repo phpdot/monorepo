@@ -44,7 +44,7 @@ final readonly class RequireSignedIn implements MiddlewareInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        if ($this->context->current() !== null) {
+        if ($this->context->authenticated()) {
             return $handler->handle($request);
         }
 

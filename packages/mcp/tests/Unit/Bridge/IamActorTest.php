@@ -34,7 +34,7 @@ final class IamActorTest extends TestCase
     }
 
     #[Test]
-    public function anAnonymousAuthorizerResolvesToNobody(): void
+    public function aGuestResolvesToNobody(): void
     {
         $resolver = new IamActorResolver(new FakeAuthorizer([], identified: false));
 

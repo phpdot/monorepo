@@ -15,7 +15,10 @@ namespace PHPdot\Iam\Cli;
 
 use PHPdot\Iam\Authentication\DefaultIdentityReconstructor;
 use PHPdot\Iam\Exception\InvalidCliArgumentException;
+use PHPdot\Iam\Exception\InvalidSystemNameException;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
+use PHPdot\Iam\Identities\Types\ClientIdentity;
+use PHPdot\Iam\Identities\Types\SystemIdentity;
 use Symfony\Component\Console\Input\InputInterface;
 
 trait IdentityArgument
@@ -39,20 +42,33 @@ trait IdentityArgument
 
         if ($id === '') {
             throw new InvalidCliArgumentException(sprintf(
-                "Identity [%s] carries an empty id — expected 'user:<id>', 'guest', or 'cli:cli'.",
+                "Identity [%s] carries an empty id — expected 'user:<id>', 'client:<id>', 'system:<name>', 'guest', or 'cli:cli'.",
                 $raw,
             ));
         }
 
-        $identity = new DefaultIdentityReconstructor()->reconstruct($id, $type);
+        $identity = match (true) {
+            $type === SystemIdentity::TYPE && $id !== null => $this->systemIdentity($id, $raw),
+            $type === ClientIdentity::TYPE && $id !== null => new ClientIdentity($id),
+            default => new DefaultIdentityReconstructor()->reconstruct($id, $type),
+        };
 
         if ($identity === null) {
             throw new InvalidCliArgumentException(sprintf(
-                "Unknown identity [%s] — expected 'user:<id>', 'guest', or 'cli:cli'.",
+                "Unknown identity [%s] — expected 'user:<id>', 'client:<id>', 'system:<name>', 'guest', or 'cli:cli'.",
                 $raw,
             ));
         }
 
         return $identity;
+    }
+
+    private function systemIdentity(string $name, string $raw): SystemIdentity
+    {
+        try {
+            return new SystemIdentity($name);
+        } catch (InvalidSystemNameException $invalid) {
+            throw new InvalidCliArgumentException(sprintf('Identity [%s]: %s', $raw, $invalid->getMessage()), previous: $invalid);
+        }
     }
 }

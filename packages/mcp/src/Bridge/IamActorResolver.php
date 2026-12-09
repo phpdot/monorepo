@@ -20,6 +20,7 @@ namespace PHPdot\Mcp\Bridge;
 
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Iam\Authorization\Contract\AuthorizerInterface;
+use PHPdot\Iam\Identities\Types\GuestIdentity;
 use PHPdot\Mcp\Contract\ActorResolverInterface;
 use PHPdot\Mcp\Contract\ToolActorInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -36,7 +37,7 @@ final readonly class IamActorResolver implements ActorResolverInterface
      */
     public function resolve(ServerRequestInterface $request): ToolActorInterface|null
     {
-        if ($this->authorizer->identity() === null) {
+        if ($this->authorizer->identity() instanceof GuestIdentity) {
             return null;
         }
 

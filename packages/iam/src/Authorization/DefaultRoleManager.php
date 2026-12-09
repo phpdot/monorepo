@@ -59,7 +59,7 @@ final readonly class DefaultRoleManager implements RoleManagerInterface
     {
         Role::assertName($role->name);
 
-        if (in_array($role->name, ['root', 'guest'], true)) {
+        if (in_array($role->name, Role::RESERVED, true)) {
             throw SystemRoleException::reserved($role->name);
         }
 
@@ -188,7 +188,7 @@ final readonly class DefaultRoleManager implements RoleManagerInterface
 
     /**
      * The role must exist and be attachable to an identity — root is implied
-     * by the catalog, guest by the absence of authentication.
+     * by the catalog, guest by the absence of authentication, system by running as a named process.
      *
      * @param int $id Role id
      *

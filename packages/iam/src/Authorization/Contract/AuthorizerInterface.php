@@ -18,6 +18,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Authorization\Contract;
 
 use PHPdot\Iam\Authorization\IamResource;
+use PHPdot\Iam\Exception\NoIdentityException;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 
 interface AuthorizerInterface
@@ -64,9 +65,9 @@ interface AuthorizerInterface
     public function can(string $policy, IdentityInterface $identity, IamResource $resource): bool;
 
     /**
-     * The current actor, null when the context is empty.
+     * Who is running this code.
      *
-     * @return IdentityInterface|null
+     * @throws NoIdentityException When the entry point set nobody
      */
-    public function identity(): null|IdentityInterface;
+    public function identity(): IdentityInterface;
 }

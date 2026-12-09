@@ -6,8 +6,9 @@ declare(strict_types=1);
  * Seed-backed identity ↔ role assignments, immutable after construction.
  * Wiring speaks names — what a person writes in configuration — and this
  * repository resolves them against the role seed's minted ids, because an
- * edge is ids all the way down. Guests always hold the reserved guest role —
- * public capability is data on that role's grants, never code. Mutations
+ * edge is ids all the way down. Guests always hold the reserved guest role, the
+ * person at the console root, and every named process the reserved system role —
+ * what each may do is data on that role's grants, never code. Mutations
  * throw until the SQL repositories arrive.
  *
  * @author Omar Hamdan <omar@phpdot.com>
@@ -26,7 +27,9 @@ use PHPdot\Iam\Authorization\DTO\RolesFilterDTO;
 use PHPdot\Iam\Exception\MemoryStorageException;
 use PHPdot\Iam\Exception\UnknownRoleException;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
+use PHPdot\Iam\Identities\Types\CliIdentity;
 use PHPdot\Iam\Identities\Types\GuestIdentity;
+use PHPdot\Iam\Identities\Types\SystemIdentity;
 
 final readonly class SeedAssignmentRepository implements AssignmentRepositoryInterface
 {
@@ -81,6 +84,18 @@ final readonly class SeedAssignmentRepository implements AssignmentRepositoryInt
             $guestId = $this->roles->idOf('guest');
 
             return $guestId === null ? [] : [$guestId];
+        }
+
+        if ($identity instanceof CliIdentity) {
+            $rootId = $this->roles->idOf('root');
+
+            return $rootId === null ? [] : [$rootId];
+        }
+
+        if ($identity instanceof SystemIdentity) {
+            $systemId = $this->roles->idOf('system');
+
+            return $systemId === null ? [] : [$systemId];
         }
 
         return $this->assignments[$identity->type() . ':' . (string) ($identity->id() ?? '')] ?? [];
