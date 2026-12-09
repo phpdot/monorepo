@@ -22,6 +22,7 @@ namespace PHPdot\Cdc;
 
 use DateTimeImmutable;
 use PHPdot\Cdc\Config\CdcConfig;
+use PHPdot\Contracts\Logs\TraceKernelInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use Psr\Container\ContainerInterface;
 use Throwable;
@@ -41,6 +42,42 @@ final class Drain
         private readonly TracerInterface $tracer,
         private readonly CdcConfig $config,
     ) {}
+
+    /**
+     * Tells every listener, each failing alone, and returns the first failure.
+     *
+     * @param list<class-string> $listeners
+     */
+    private function tell(array $listeners, RowChanged|RowLate $change, string $committed, bool $traced): Throwable|null
+    {
+        $failed = null;
+
+        foreach ($listeners as $listener) {
+            try {
+                $handler = $this->container->get($listener);
+
+                if (is_callable($handler)) {
+                    $handler($change);
+                }
+            } catch (Throwable $failure) {
+                $failed ??= $failure;
+                $this->tracer->channel('queue')->error('cdc.change_lost', [
+                    'table' => $change->table,
+                    'action' => $change->action,
+                    'committed_at' => $committed,
+                    'listener' => $listener,
+                    'exception' => $failure::class,
+                    'message' => $failure->getMessage(),
+                ]);
+            }
+        }
+
+        if ($failed !== null && $traced) {
+            $this->tracer->current()->setStatus('error', $failed->getMessage());
+        }
+
+        return $failed;
+    }
 
     /**
      * Settles one message and says, in a line, what became of it.
@@ -105,27 +142,10 @@ final class Drain
                 committed_at: $committedAt,
             );
 
-        $failed = null;
-
-        foreach ($listeners as $listener) {
-            try {
-                $handler = $this->container->get($listener);
-
-                if (is_callable($handler)) {
-                    $handler($change);
-                }
-            } catch (Throwable $failure) {
-                $failed ??= $failure;
-                $this->tracer->channel('queue')->error('cdc.change_lost', [
-                    'table' => $table,
-                    'action' => $action,
-                    'committed_at' => $committed,
-                    'listener' => $listener,
-                    'exception' => $failure::class,
-                    'message' => $failure->getMessage(),
-                ]);
-            }
-        }
+        $traces = $this->container->has(TraceKernelInterface::class) ? $this->container->get(TraceKernelInterface::class) : null;
+        $traced = $traces instanceof TraceKernelInterface;
+        $tell = fn(): Throwable|null => $this->tell($listeners, $change, $committed, $traced);
+        $failed = $traced ? $traces->handle("cdc {$line}", $tell) : $tell();
 
         if ($failed !== null) {
             return "{$line} → failed: {$failed->getMessage()}";

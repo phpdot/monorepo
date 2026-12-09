@@ -25,8 +25,14 @@ use PHPdot\Cdc\Tests\Support\Listeners\CountsFolders;
 use PHPdot\Cdc\Tests\Support\Listeners\HearsOnlyLate;
 use PHPdot\Cdc\Tests\Support\Listeners\TellsPosts;
 use PHPdot\Cdc\Tests\Support\Services;
+use PHPdot\Cdc\Tests\Support\Written;
+use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Logs\PendingLogInterface;
+use PHPdot\Contracts\Logs\TraceKernelInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Logs\CoreTracer;
+use PHPdot\Logs\ScopeManager;
+use PHPdot\Logs\TraceKernel;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -44,8 +50,11 @@ final class DrainTest extends TestCase
 
     private DateTimeImmutable $now;
 
+    private Written $written;
+
     protected function setUp(): void
     {
+        $this->written = new Written();
         $this->heard = new Heard();
         $this->logged = [];
         $this->now = new DateTimeImmutable('2026-12-05T22:13:56Z');
@@ -277,6 +286,76 @@ final class DrainTest extends TestCase
         $told = new ReflectionProperty(Drain::class, 'told')->getValue($drain);
         self::assertIsArray($told);
         self::assertCount(1, $told);
+    }
+
+    #[Test]
+    public function eachChangeToldIsItsOwnUnitOfWorkWithItsOwnTrace(): void
+    {
+        $drain = $this->traced();
+
+        $drain->take($this->message(), $this->now);
+        $drain->take($this->message(), $this->now);
+
+        $spans = $this->records('span');
+
+        self::assertSame(['cdc public.posts update', 'cdc public.posts update'], array_column($spans, 'name'));
+        self::assertSame(['ok', 'ok'], array_column($spans, 'status'));
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $spans[0]['trace_id']);
+        self::assertNotSame($spans[0]['trace_id'], $spans[1]['trace_id']);
+    }
+
+    #[Test]
+    public function aMessageNobodyIsToldAboutOpensNoTrace(): void
+    {
+        $drain = $this->traced();
+
+        $drain->take('not json', $this->now);
+        $drain->take($this->message(['action' => 'read']), $this->now);
+        $drain->take($this->message(['table' => 'public.comments']), $this->now);
+
+        self::assertSame([], $this->records('span'));
+    }
+
+    #[Test]
+    public function aListenerThatFailsIsLoggedInsideTheChangesTraceWhichEndsInError(): void
+    {
+        $drain = $this->traced();
+
+        $line = $drain->take($this->message(['action' => 'delete']), $this->now);
+
+        $spans = $this->records('span');
+        $logs = $this->records('log');
+
+        self::assertSame('public.posts delete → failed: the listener broke', $line);
+        self::assertCount(1, $spans);
+        self::assertSame('error', $spans[0]['status']);
+        self::assertCount(1, $logs);
+        self::assertSame($spans[0]['trace_id'], $logs[0]['trace_id']);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function records(string $type): array
+    {
+        return array_values(array_filter($this->written->records, static fn(array $record): bool => $record['type'] === $type));
+    }
+
+    private function traced(): Drain
+    {
+        $scope = new ScopeManager(new ArrayContextProvider());
+
+        return new Drain(
+            new ChangeListeners([dirname(__DIR__) . '/Support/Listeners']),
+            new Services([
+                TellsPosts::class => new TellsPosts($this->heard),
+                CountsFolders::class => new CountsFolders($this->heard),
+                BreaksOnDelete::class => new BreaksOnDelete(),
+                TraceKernelInterface::class => new TraceKernel($scope, $this->written),
+            ]),
+            new CoreTracer($scope, $this->written),
+            new CdcConfig(),
+        );
     }
 
     /**
