@@ -67,25 +67,10 @@ null for anything else.
 
 ### Late changes
 
-A change that reaches the drain more than `staleAfterSeconds` after its commit is not told as
-it was: whatever it said may have been overtaken. It becomes a `RowLate`, and only listeners
-whose `__invoke` accepts one hear it:
-
-```php
-#[OnChange('mail.folders')]
-final readonly class TellWhoseFolderCountsChanged
-{
-    public function __invoke(RowChanged|RowLate $change): void
-    {
-        // read the row as it stands now and send that
-    }
-}
-```
-
-Accept `RowLate` when the listener keeps somebody's view of a current state — a total, a
-count — and can re-read it. A row told late is not told again for `coalesceSeconds`: when a
-flood changes the same counter fifty thousand times, its readers are told a handful of times
-instead, and the drain catches up.
+A change is told however long after its commit it arrives; there is no separate "late" event.
+A listener takes the id from the change and reads the row again through its repository (not
+found: a tombstone), so what it sends is always the row as it stands, stamped with the row's
+own `modified_at`. A page that already holds a newer copy drops the older one.
 
 ### The message
 
@@ -109,8 +94,7 @@ shape is reported and dropped.
 ### What the drain prints
 
 One line per message: `dispatched`, `backfill, skipped`, `no listener, skipped`,
-`stale, committed … (Ns ago), told as late`, `stale (Ns), told moments ago as it stands`,
-`stale (Ns), skipped`, `failed: …`, or `malformed: …`.
+`failed: …`, or `malformed: …`.
 
 A listener that throws costs only itself: the other listeners of the change still hear it, the
 failure is logged as `cdc.change_lost` on the `queue` channel, and the next message is taken.
@@ -127,17 +111,8 @@ ChangeListeners::class => singleton(fn () => new ChangeListeners([$path . '/prot
 ```
 
 `ChangeListeners` is given the directories to scan; a listener that names a bare table, an
-unknown action, or whose `__invoke` does not accept `RowChanged` or `RowLate` is refused
+unknown action, or whose `__invoke` does not take one `RowChanged` is refused
 there, before any message is taken. Listeners are resolved from the container.
-
-### Configuration
-
-`config/cdc.php`, all optional:
-
-| Key | Default | Meaning |
-|---|---|---|
-| `staleAfterSeconds` | `60` | How long after its commit a change is still told as it was |
-| `coalesceSeconds` | `15` | How long a row told late stays told |
 
 ## Architecture
 
@@ -146,7 +121,7 @@ graph LR
     DB["Database"] --> FOLLOW["Change follower<br/>(infrastructure)"]
     FOLLOW --> QUEUE["Queue"]
     QUEUE --> SOURCE["ChangeSourceInterface"]
-    SOURCE --> DRAIN["cdc:drain<br/><br/>validate · late? · coalesce"]
+    SOURCE --> DRAIN["cdc:drain<br/><br/>validate · dispatch"]
     DRAIN --> L1["#[OnChange] listeners<br/>of that table"]
 ```
 

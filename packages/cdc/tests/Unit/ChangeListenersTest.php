@@ -16,7 +16,6 @@ use PHPdot\Cdc\ChangeListeners;
 use PHPdot\Cdc\Exception\InvalidListenerException;
 use PHPdot\Cdc\Tests\Support\Listeners\BreaksOnDelete;
 use PHPdot\Cdc\Tests\Support\Listeners\CountsFolders;
-use PHPdot\Cdc\Tests\Support\Listeners\HearsOnlyLate;
 use PHPdot\Cdc\Tests\Support\Listeners\TellsPosts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -29,9 +28,9 @@ final class ChangeListenersTest extends TestCase
     {
         $listeners = $this->listeners();
 
-        self::assertSame([TellsPosts::class], $listeners->of('public.posts', 'insert', late: false));
-        self::assertSame([CountsFolders::class], $listeners->of('mail.messages', 'insert', late: false));
-        self::assertSame([], $listeners->of('public.comments', 'insert', late: false));
+        self::assertSame([TellsPosts::class], $listeners->of('public.posts', 'insert'));
+        self::assertSame([CountsFolders::class], $listeners->of('mail.messages', 'insert'));
+        self::assertSame([], $listeners->of('public.comments', 'insert'));
     }
 
     #[Test]
@@ -39,20 +38,9 @@ final class ChangeListenersTest extends TestCase
     {
         $listeners = $this->listeners();
 
-        self::assertSame([CountsFolders::class], $listeners->of('mail.folders', 'update', late: false));
-        self::assertSame([], $listeners->of('mail.folders', 'insert', late: false));
-        self::assertEqualsCanonicalizing([TellsPosts::class, BreaksOnDelete::class], $listeners->of('public.posts', 'delete', late: false));
-    }
-
-    #[Test]
-    public function whatItsInvokeAcceptsDecidesWhetherItHearsLateChanges(): void
-    {
-        $listeners = $this->listeners();
-
-        self::assertSame([HearsOnlyLate::class], $listeners->of('public.posts', 'update', late: true));
-        self::assertSame([TellsPosts::class], $listeners->of('public.posts', 'update', late: false));
-        self::assertSame([CountsFolders::class], $listeners->of('mail.messages', 'update', late: true));
-        self::assertSame([CountsFolders::class], $listeners->of('mail.messages', 'update', late: false));
+        self::assertSame([CountsFolders::class], $listeners->of('mail.folders', 'update'));
+        self::assertSame([], $listeners->of('mail.folders', 'insert'));
+        self::assertEqualsCanonicalizing([TellsPosts::class, BreaksOnDelete::class], $listeners->of('public.posts', 'delete'));
     }
 
     #[Test]
@@ -82,8 +70,8 @@ final class ChangeListenersTest extends TestCase
             'a table without its schema' => ['NoSchema', "names the table 'posts'; a table is written schema.table"],
             'an action that is not a row change' => ['Action', 'must name at least one of insert, update, delete, and nothing else'],
             'no action' => ['NoAction', 'must name at least one of insert, update, delete'],
-            'an untyped parameter' => ['Untyped', 'one parameter typed RowChanged, RowLate, or both'],
-            'a parameter that accepts something else' => ['Other', 'one parameter typed RowChanged, RowLate, or both'],
+            'an untyped parameter' => ['Untyped', 'one parameter typed RowChanged'],
+            'a parameter that accepts something else' => ['Other', 'one parameter typed RowChanged'],
             'nothing to call' => ['NotCallable', 'needs an __invoke'],
         ];
     }

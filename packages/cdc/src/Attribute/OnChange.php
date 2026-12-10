@@ -6,8 +6,8 @@ declare(strict_types=1);
  * Marks a class as a listener of one table's changes. The drain hands it only that table's
  * changes, and only the named actions.
  *
- * What the listener hears is decided by what its __invoke accepts: RowChanged for changes told
- * in time, RowLate for changes that came too late to be told as they were, or both.
+ * Its __invoke takes one RowChanged. A change is told however late it arrives: the listener
+ * takes the id from it and reads the row again, so what it sends is the row as it stands.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
