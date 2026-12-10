@@ -49,7 +49,8 @@ final class AccessLogMiddlewareTest extends TestCase
         $log = $this->singleLog($writer);
         self::assertSame($level, $log['level']);
         self::assertSame('http', $log['channel']);
-        self::assertSame("GET /orders {$status}", $log['message']);
+        self::assertSame('request.handled', $log['message']);
+        self::assertSame(['GET', '/orders'], [$log['context']['http.method'], $log['context']['url.path']]);
         self::assertSame($status, $log['context']['http.status_code']);
     }
 
@@ -240,7 +241,7 @@ final class AccessLogMiddlewareTest extends TestCase
 
         $log = $this->singleLog($writer);
         self::assertSame('error', $log['level']);
-        self::assertSame('GET /boom 500', $log['message'], 'every request that entered gets exactly one line');
+        self::assertSame(['request.handled', 'GET', '/boom', 500], [$log['message'], $log['context']['http.method'], $log['context']['url.path'], $log['context']['http.status_code']], 'every request that entered gets exactly one line');
         self::assertSame(500, $log['context']['http.status_code']);
     }
 
