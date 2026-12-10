@@ -9,14 +9,13 @@ declare(strict_types=1);
  * stored yet, and neither is `<X>Search` or a value composed from several
  * records.
  *
- * It also owns `fromArray()`, and is the only contract that does. An entity is
- * hydrated from a row THIS APPLICATION selected, so narrowing `mixed` off the
- * driver is all that happens — there is no value to judge, because the query
- * decided the shape. Nothing outside a repository should call it.
+ * It declares no method, and has no `fromArray()`: a DTO carries data only.
+ * The repository that selected the row maps it to the entity (`entity()`),
+ * narrowing `mixed` off the driver as it goes — there is no value to judge,
+ * because the query decided the shape. Nothing else builds one.
  *
  * A DTO built from something a caller sent is a FilterDTO or a SaveDTO, and
- * neither has this method, precisely because coercing untrusted input silently
- * is the defect that separation exists to prevent.
+ * the service builds those.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
