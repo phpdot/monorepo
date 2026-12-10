@@ -740,6 +740,133 @@ final class Blueprint
     }
 
     /**
+     * Add a named CHECK constraint: a text bound that equals the PHP constant, a closed set of
+     * words. The name is what a refusal carries, so a repository maps it to a field.
+     *
+     * @param string $name The constraint name
+     * @param string $expression The SQL condition every row must hold, written as it is
+     *
+     * @return void
+     */
+    public function check(string $name, string $expression): void
+    {
+        $this->commands[] = ['type' => 'check', 'data' => ['name' => $name, 'expression' => $expression]];
+    }
+
+    /**
+     * Drop a named CHECK constraint.
+     *
+     * @param string $name The constraint name
+     *
+     * @return void
+     */
+    public function dropCheck(string $name): void
+    {
+        $this->commands[] = ['type' => 'dropCheck', 'data' => ['name' => $name]];
+    }
+
+    /**
+     * Add a trigger to the table. Say when it fires and which function it runs.
+     *
+     * @param string $name The trigger name
+     *
+     * @return TriggerDefinition
+     */
+    public function trigger(string $name): TriggerDefinition
+    {
+        $trigger = new TriggerDefinition($name);
+        $this->commands[] = ['type' => 'trigger', 'data' => ['trigger' => $trigger]];
+
+        return $trigger;
+    }
+
+    /**
+     * Drop a trigger from the table.
+     *
+     * @param string $name The trigger name
+     *
+     * @return void
+     */
+    public function dropTrigger(string $name): void
+    {
+        $this->commands[] = ['type' => 'dropTrigger', 'data' => ['name' => $name]];
+    }
+
+    /**
+     * Make the table a partitioned one, split by ranges of the given column(s). The table itself
+     * then holds no rows: each range is its own partition (SchemaBuilder::createPartition), and
+     * the primary key must include the column(s). Only when a table is created.
+     *
+     * @param string|list<string> $columns The column(s) the ranges are over
+     *
+     * @return void
+     */
+    public function partitionByRange(string|array $columns): void
+    {
+        $this->commands[] = ['type' => 'partitionByRange', 'data' => ['columns' => is_string($columns) ? [$columns] : $columns]];
+    }
+
+    /**
+     * Turn row-level security on: from now on a role sees and writes only the rows a policy
+     * lets it. The table's owner is still exempt unless forceRowSecurity() says otherwise.
+     *
+     * @return void
+     */
+    public function enableRowSecurity(): void
+    {
+        $this->commands[] = ['type' => 'rowSecurity', 'data' => ['action' => 'ENABLE']];
+    }
+
+    /**
+     * Turn row-level security off.
+     *
+     * @return void
+     */
+    public function disableRowSecurity(): void
+    {
+        $this->commands[] = ['type' => 'rowSecurity', 'data' => ['action' => 'DISABLE']];
+    }
+
+    /**
+     * Hold the table's owner to the policies too.
+     *
+     * @param bool $force False to exempt the owner again
+     *
+     * @return void
+     */
+    public function forceRowSecurity(bool $force = true): void
+    {
+        $this->commands[] = ['type' => 'rowSecurity', 'data' => ['action' => $force ? 'FORCE' : 'NO FORCE']];
+    }
+
+    /**
+     * Add a row-security policy to the table.
+     *
+     * @param string $name The policy name
+     *
+     * @return PolicyDefinition
+     */
+    public function policy(string $name): PolicyDefinition
+    {
+        $policy = new PolicyDefinition($name);
+        $this->commands[] = ['type' => 'policy', 'data' => ['policy' => $policy]];
+
+        return $policy;
+    }
+
+    /**
+     * Drop a row-security policy from the table.
+     *
+     * @param string $name The policy name
+     *
+     * @return void
+     */
+    public function dropPolicy(string $name): void
+    {
+        $this->commands[] = ['type' => 'dropPolicy', 'data' => ['name' => $name]];
+    }
+
+    /**
      * Drop one or more columns from the table.
      *
      * @param string|list<string> $columns The column(s) to drop

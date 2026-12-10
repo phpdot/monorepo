@@ -14,12 +14,17 @@ declare(strict_types=1);
 
 namespace PHPdot\Database\Schema\Grammar;
 
+use PHPdot\Database\Exception\SchemaException;
 use PHPdot\Database\Schema\Blueprint;
 use PHPdot\Database\Schema\ColumnDefinition;
 use PHPdot\Database\Schema\IndexDefinition;
+use PHPdot\Database\Schema\PolicyDefinition;
+use PHPdot\Database\Schema\TriggerDefinition;
 
 final class PostgresSchemaGrammar extends SchemaGrammar
 {
+    protected const string DRIVER = 'pgsql';
+
     /**
      * Wrap a column name in double quotes (PostgreSQL quoting).
      *
@@ -34,6 +39,163 @@ final class PostgresSchemaGrammar extends SchemaGrammar
         }
 
         return '"' . str_replace('"', '""', $column) . '"';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function compileCreateSchema(string $schema): string
+    {
+        return 'CREATE SCHEMA ' . $this->wrapColumn($schema);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function compileDropSchema(string $schema, bool $ifExists, bool $cascade): string
+    {
+        return 'DROP SCHEMA ' . ($ifExists ? 'IF EXISTS ' : '') . $this->wrapColumn($schema) . ($cascade ? ' CASCADE' : ' RESTRICT');
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function compileAfterCreate(Blueprint $blueprint): array
+    {
+        $statements = [];
+
+        foreach ($blueprint->getCommands() as $command) {
+            array_push($statements, ...$this->compileCommand($command, $blueprint->getTable()));
+        }
+
+        return $statements;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function compileCreateFunction(string $name, string $body, string $returns, string $language, string $arguments): string
+    {
+        $tag = '$fn$';
+
+        if (str_contains($body, $tag)) {
+            throw SchemaException::incomplete('Function ' . $name, 'its body may not contain ' . $tag);
+        }
+
+        return 'CREATE OR REPLACE FUNCTION ' . $this->wrapQualified($name) . '(' . $arguments . ') RETURNS ' . $returns
+            . ' LANGUAGE ' . $language . ' AS ' . $tag . "\n" . $body . "\n" . $tag;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function compileDropFunction(string $name, string $arguments, bool $ifExists): string
+    {
+        return 'DROP FUNCTION ' . ($ifExists ? 'IF EXISTS ' : '') . $this->wrapQualified($name) . '(' . $arguments . ')';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function compileCreatePartition(string $partition, string $of, string|int $from, string|int $to): string
+    {
+        return 'CREATE TABLE ' . $this->wrapTable($partition) . ' PARTITION OF ' . $this->wrapTable($of)
+            . ' FOR VALUES FROM (' . $this->getDefaultValue($from) . ') TO (' . $this->getDefaultValue($to) . ')';
+    }
+
+    /**
+     * The columns a blueprint asked to partition by, or none.
+     *
+     * @return list<string>
+     */
+    private function partitionColumns(Blueprint $blueprint): array
+    {
+        foreach ($blueprint->getCommands() as $command) {
+            if ($command['type'] === 'partitionByRange') {
+                return array_values(array_filter(is_array($command['data']['columns'] ?? null) ? $command['data']['columns'] : [], is_string(...)));
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function compileGrant(array $privileges, string $table, string $role, bool $revoke): string
+    {
+        $privileges = array_map(strtoupper(...), $privileges);
+
+        if ($privileges === [] || array_diff($privileges, ['ALL', 'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) !== []) {
+            throw SchemaException::incomplete('A grant on ' . $table, 'its privileges are select, insert, update, delete, truncate, references, trigger or all');
+        }
+
+        return ($revoke ? 'REVOKE ' : 'GRANT ') . implode(', ', $privileges) . ' ON TABLE ' . $this->wrapTable($table)
+            . ($revoke ? ' FROM ' : ' TO ') . $this->wrapColumn($role);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function compileGrantSchema(string $schema, string $role, bool $revoke): string
+    {
+        return ($revoke ? 'REVOKE' : 'GRANT') . ' USAGE ON SCHEMA ' . $this->wrapColumn($schema) . ($revoke ? ' FROM ' : ' TO ') . $this->wrapColumn($role);
+    }
+
+    /**
+     * @throws SchemaException When the policy names an unknown statement kind or says nothing about rows.
+     */
+    private function compilePolicy(mixed $policy, string $wrappedTable): string
+    {
+        if (!$policy instanceof PolicyDefinition) {
+            throw SchemaException::incomplete('A policy', 'it has no definition');
+        }
+
+        if (!in_array($policy->getVerb(), ['ALL', 'SELECT', 'INSERT', 'UPDATE', 'DELETE'], true)) {
+            throw SchemaException::incomplete('Policy ' . $policy->getName(), 'it is for select, insert, update, delete or all');
+        }
+
+        if ($policy->getUsing() === '' && $policy->getCheck() === '') {
+            throw SchemaException::incomplete('Policy ' . $policy->getName(), 'say using() or withCheck()');
+        }
+
+        return 'CREATE POLICY ' . $this->wrapColumn($policy->getName()) . ' ON ' . $wrappedTable . ' FOR ' . $policy->getVerb()
+            . ($policy->getRoles() === [] ? '' : ' TO ' . implode(', ', array_map(fn(string $role): string => $this->wrapColumn($role), $policy->getRoles())))
+            . ($policy->getUsing() === '' ? '' : ' USING (' . $policy->getUsing() . ')')
+            . ($policy->getCheck() === '' ? '' : ' WITH CHECK (' . $policy->getCheck() . ')');
+    }
+
+    /**
+     * @throws SchemaException When the trigger was left without its timing, its events or its function.
+     */
+    private function compileTrigger(mixed $trigger, string $wrappedTable): string
+    {
+        if (!$trigger instanceof TriggerDefinition) {
+            throw SchemaException::incomplete('A trigger', 'it has no definition');
+        }
+
+        $events = array_map(strtoupper(...), $trigger->getEvents());
+
+        if ($trigger->getTiming() === '' || $events === [] || array_diff($events, ['INSERT', 'UPDATE', 'DELETE']) !== []) {
+            throw SchemaException::incomplete('Trigger ' . $trigger->getName(), 'say before() or after() with insert, update or delete');
+        }
+
+        if ($trigger->getFunction() === '') {
+            throw SchemaException::incomplete('Trigger ' . $trigger->getName(), 'say which function it executes');
+        }
+
+        return 'CREATE TRIGGER ' . $this->wrapColumn($trigger->getName()) . ' ' . $trigger->getTiming() . ' ' . implode(' OR ', $events)
+            . ' ON ' . $wrappedTable . ' FOR EACH ' . ($trigger->isForEachRow() ? 'ROW' : 'STATEMENT')
+            . ($trigger->getCondition() === '' ? '' : ' WHEN (' . $trigger->getCondition() . ')')
+            . ' EXECUTE FUNCTION ' . $this->wrapQualified($trigger->getFunction()) . '()';
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private static function text(array $data, string $key): string
+    {
+        return is_string($data[$key] ?? null) ? $data[$key] : '';
     }
 
     /**
@@ -79,6 +241,12 @@ final class PostgresSchemaGrammar extends SchemaGrammar
             . implode(",\n    ", $columns)
             . "\n)";
 
+        $ranges = $this->partitionColumns($blueprint);
+
+        if ($ranges !== []) {
+            $sql .= ' PARTITION BY RANGE (' . implode(', ', array_map(fn(string $c): string => $this->wrapColumn($c), $ranges)) . ')';
+        }
+
         return $sql;
     }
 
@@ -110,6 +278,7 @@ final class PostgresSchemaGrammar extends SchemaGrammar
     {
         $indexName = $name ?? $this->generateIndexName($table, $columns, $type);
         $wrappedTable = $this->wrapTable($table);
+        $where = $index !== null && $index->getPredicate() !== '' ? ' WHERE (' . $index->getPredicate() . ')' : '';
 
         if ($type === 'fulltext') {
             $language = $index !== null && $index->getLanguage() !== '' ? $index->getLanguage() : 'english';
@@ -119,14 +288,14 @@ final class PostgresSchemaGrammar extends SchemaGrammar
             );
 
             return 'CREATE INDEX ' . $this->wrapColumn($indexName) . ' ON ' . $wrappedTable
-                . ' USING GIN (to_tsvector(' . $this->quoteString($language) . ', ' . $expression . '))';
+                . ' USING GIN (to_tsvector(' . $this->quoteString($language) . ', ' . $expression . '))' . $where;
         }
 
         if ($type === 'spatial') {
             $wrappedColumns = implode(', ', array_map(fn(string $c): string => $this->wrapColumn($c), $columns));
 
             return 'CREATE INDEX ' . $this->wrapColumn($indexName) . ' ON ' . $wrappedTable
-                . ' USING GIST (' . $wrappedColumns . ')';
+                . ' USING GIST (' . $wrappedColumns . ')' . $where;
         }
 
         $wrappedColumns = implode(', ', array_map(fn(string $c): string => $this->wrapColumn($c), $columns));
@@ -134,7 +303,28 @@ final class PostgresSchemaGrammar extends SchemaGrammar
         $using = $index !== null && $index->getAlgorithm() !== '' ? ' USING ' . $index->getAlgorithm() : '';
 
         return 'CREATE ' . $unique . 'INDEX ' . $this->wrapColumn($indexName)
-            . ' ON ' . $wrappedTable . $using . ' (' . $wrappedColumns . ')';
+            . ' ON ' . $wrappedTable . $using . ' (' . $wrappedColumns . ')' . $where;
+    }
+
+    /**
+     * The COMMENT ON INDEX that follows a commented index. An index lives in its table's schema.
+     *
+     * @param IndexDefinition $index The index
+     * @param string $table The unprefixed table name
+     * @param list<string> $columns The indexed columns
+     *
+     * @return list<string>
+     */
+    protected function compileIndexComment(IndexDefinition $index, string $table, array $columns): array
+    {
+        if ($index->getComment() === '') {
+            return [];
+        }
+
+        $schema = $this->schemaOf($table);
+        $name = $index->getName() ?? $this->generateIndexName($table, $columns, $index->getType());
+
+        return ['COMMENT ON INDEX ' . ($schema === null ? '' : $this->wrapColumn($schema) . '.') . $this->wrapColumn($name) . ' IS ' . $this->quoteString($index->getComment())];
     }
 
     /**
@@ -146,6 +336,10 @@ final class PostgresSchemaGrammar extends SchemaGrammar
      */
     public function compileAlter(Blueprint $blueprint): array
     {
+        if ($this->partitionColumns($blueprint) !== []) {
+            throw SchemaException::incomplete('Partitioning ' . $blueprint->getTable(), 'a table is partitioned when it is created, not afterwards');
+        }
+
         $statements = [];
         $table = $this->wrapTable($blueprint->getTable());
 
@@ -190,14 +384,12 @@ final class PostgresSchemaGrammar extends SchemaGrammar
             $indexColumns = $index->getColumns();
             $columnList = is_array($indexColumns) ? $indexColumns : [$indexColumns];
             $wrappedColumns = implode(', ', array_map(fn(string $c): string => $this->wrapColumn($c), $columnList));
-            $name = $index->getName() ?? $this->generateIndexName($blueprint->getTable(), $columnList, $index->getType());
 
-            if ($index->getType() === 'unique') {
-                $statements[] = 'CREATE UNIQUE INDEX ' . $this->wrapColumn($name) . ' ON ' . $table . ' (' . $wrappedColumns . ')';
-            } elseif ($index->getType() === 'primary') {
+            if ($index->getType() === 'primary') {
                 $statements[] = 'ALTER TABLE ' . $table . ' ADD PRIMARY KEY (' . $wrappedColumns . ')';
             } else {
-                $statements[] = 'CREATE INDEX ' . $this->wrapColumn($name) . ' ON ' . $table . ' (' . $wrappedColumns . ')';
+                $statements[] = $this->compileCreateIndexStatement($index->getType(), $index->getName(), $blueprint->getTable(), $columnList, $index);
+                array_push($statements, ...$this->compileIndexComment($index, $blueprint->getTable(), $columnList));
             }
         }
 
@@ -243,7 +435,7 @@ final class PostgresSchemaGrammar extends SchemaGrammar
      */
     public function compileRename(string $from, string $to): string
     {
-        return 'ALTER TABLE ' . $this->wrapTable($from) . ' RENAME TO ' . $this->wrapColumn($this->tablePrefix . $to);
+        return 'ALTER TABLE ' . $this->wrapTable($from) . ' RENAME TO ' . $this->wrapColumn($this->tablePrefix . $this->bare($to));
     }
 
     /**
@@ -409,9 +601,16 @@ final class PostgresSchemaGrammar extends SchemaGrammar
         return match ($command['type']) {
             'dropColumn' => $this->compileDropColumns($wrappedTable, $command['data']),
             'renameColumn' => $this->compileRenameColumn($wrappedTable, $command['data']),
-            'dropIndex', 'dropUnique' => $this->compileDropIndexPg($command['data']),
-            'dropPrimary' => ['ALTER TABLE ' . $wrappedTable . ' DROP CONSTRAINT ' . $this->wrapColumn($this->tablePrefix . $table . '_pkey')],
+            'dropIndex', 'dropUnique' => $this->compileDropIndexPg($command['data'], $table),
+            'dropPrimary' => ['ALTER TABLE ' . $wrappedTable . ' DROP CONSTRAINT ' . $this->wrapColumn($this->tablePrefix . $this->bare($table) . '_pkey')],
             'dropForeign' => $this->compileDropForeignPg($wrappedTable, $command['data']),
+            'check' => ['ALTER TABLE ' . $wrappedTable . ' ADD CONSTRAINT ' . $this->wrapColumn(self::text($command['data'], 'name')) . ' CHECK (' . self::text($command['data'], 'expression') . ')'],
+            'trigger' => [$this->compileTrigger($command['data']['trigger'] ?? null, $wrappedTable)],
+            'dropTrigger' => ['DROP TRIGGER ' . $this->wrapColumn(self::text($command['data'], 'name')) . ' ON ' . $wrappedTable],
+            'rowSecurity' => ['ALTER TABLE ' . $wrappedTable . ' ' . self::text($command['data'], 'action') . ' ROW LEVEL SECURITY'],
+            'policy' => [$this->compilePolicy($command['data']['policy'] ?? null, $wrappedTable)],
+            'dropPolicy' => ['DROP POLICY ' . $this->wrapColumn(self::text($command['data'], 'name')) . ' ON ' . $wrappedTable],
+            'dropCheck' => ['ALTER TABLE ' . $wrappedTable . ' DROP CONSTRAINT ' . $this->wrapColumn(self::text($command['data'], 'name'))],
             default => [],
         };
     }
@@ -465,17 +664,20 @@ final class PostgresSchemaGrammar extends SchemaGrammar
      * Compile a DROP INDEX statement for PostgreSQL.
      *
      * @param array<string, mixed> $data The command data
+     * @param string $table The table the index is on: an index lives in its table's schema
      *
      * @return list<string>
      */
-    private function compileDropIndexPg(array $data): array
+    private function compileDropIndexPg(array $data, string $table): array
     {
         /**
          * @var string $name
          */
         $name = $data['name'] ?? '';
 
-        return ['DROP INDEX ' . $this->wrapColumn($name)];
+        $schema = $this->schemaOf($table);
+
+        return ['DROP INDEX ' . ($schema === null ? '' : $this->wrapColumn($schema) . '.') . $this->wrapColumn($name)];
     }
 
     /**

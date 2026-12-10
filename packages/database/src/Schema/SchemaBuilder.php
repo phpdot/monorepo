@@ -16,6 +16,7 @@ namespace PHPdot\Database\Schema;
 
 use Closure;
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Database\Exception\SchemaException;
 use PHPdot\Database\Schema\Grammar\SchemaGrammar;
 
 final class SchemaBuilder
@@ -30,6 +31,173 @@ final class SchemaBuilder
         private readonly DatabaseConnection $connection,
         private readonly SchemaGrammar $grammar,
     ) {}
+
+    /**
+     * Create a schema: the namespace one application's tables live in.
+     *
+     * @param string $schema The schema name
+     *
+     * @throws SchemaException When the driver has no schemas.
+     */
+    public function createSchema(string $schema): void
+    {
+        $this->connection->statement($this->grammar->compileCreateSchema($schema));
+    }
+
+    /**
+     * Drop a schema. It must be empty unless $cascade says everything inside goes with it.
+     *
+     * @param string $schema The schema name
+     * @param bool $cascade Whether its tables and everything else in it are dropped too
+     *
+     * @throws SchemaException When the driver has no schemas.
+     */
+    public function dropSchema(string $schema, bool $cascade = false): void
+    {
+        $this->connection->statement($this->grammar->compileDropSchema($schema, false, $cascade));
+    }
+
+    /**
+     * Drop a schema when it exists.
+     *
+     * @param string $schema The schema name
+     * @param bool $cascade Whether its tables and everything else in it are dropped too
+     *
+     * @throws SchemaException When the driver has no schemas.
+     */
+    public function dropSchemaIfExists(string $schema, bool $cascade = false): void
+    {
+        $this->connection->statement($this->grammar->compileDropSchema($schema, true, $cascade));
+    }
+
+    /**
+     * Whether the schema exists.
+     *
+     * @param string $schema The schema name
+     *
+     * @throws SchemaException When the driver has no schemas.
+     */
+    public function hasSchema(string $schema): bool
+    {
+        if ($this->connection->getDriverName() !== 'pgsql') {
+            throw SchemaException::unsupportedOperation('a schema', $this->connection->getDriverName());
+        }
+
+        return $this->connection->selectOne('SELECT nspname FROM pg_namespace WHERE nspname = ?', [$schema]) !== null;
+    }
+
+    /**
+     * Create a function, or replace the one of that name: the one place a body in the database's
+     * own language (plpgsql) is written. A trigger function takes no arguments and returns trigger.
+     *
+     * @param string $name The function name, qualified or not ("control.touch")
+     * @param string $body The body, in the function's language
+     * @param string $returns The return type
+     * @param string $language The language the body is written in
+     * @param string $arguments The argument list, written as it is
+     *
+     * @throws SchemaException When the driver has no such functions.
+     */
+    public function createFunction(string $name, string $body, string $returns = 'trigger', string $language = 'plpgsql', string $arguments = ''): void
+    {
+        $this->connection->unprepared($this->grammar->compileCreateFunction($name, $body, $returns, $language, $arguments));
+    }
+
+    /**
+     * Drop a function.
+     *
+     * @param string $name The function name, qualified or not
+     * @param string $arguments The argument list it was created with
+     *
+     * @throws SchemaException When the driver has no such functions.
+     */
+    public function dropFunction(string $name, string $arguments = ''): void
+    {
+        $this->connection->unprepared($this->grammar->compileDropFunction($name, $arguments, false));
+    }
+
+    /**
+     * Drop a function when it exists.
+     *
+     * @param string $name The function name, qualified or not
+     * @param string $arguments The argument list it was created with
+     *
+     * @throws SchemaException When the driver has no such functions.
+     */
+    public function dropFunctionIfExists(string $name, string $arguments = ''): void
+    {
+        $this->connection->unprepared($this->grammar->compileDropFunction($name, $arguments, true));
+    }
+
+    /**
+     * Create one partition of a range-partitioned table: the rows whose partition column is at
+     * least $from and below $to. A partition is a table of its own; drop() removes it and its rows.
+     *
+     * @param string $partition The partition's own table name ("control.audit_2026_12")
+     * @param string $of The partitioned table
+     * @param string|int $from The first value the partition holds
+     * @param string|int $to The first value it no longer holds
+     *
+     * @throws SchemaException When the driver has no such partitions.
+     */
+    public function createPartition(string $partition, string $of, string|int $from, string|int $to): void
+    {
+        $this->connection->statement($this->grammar->compileCreatePartition($partition, $of, $from, $to));
+    }
+
+    /**
+     * Let a role do the named things to a table.
+     *
+     * @param string|list<string> $privileges select, insert, update, delete, truncate, references, trigger, or all
+     * @param string $table The table
+     * @param string $role The role
+     *
+     * @throws SchemaException When the driver is not taught grants, or a privilege is unknown.
+     */
+    public function grant(string|array $privileges, string $table, string $role): void
+    {
+        $this->connection->statement($this->grammar->compileGrant(is_string($privileges) ? [$privileges] : $privileges, $table, $role, false));
+    }
+
+    /**
+     * Take the named privileges on a table away from a role.
+     *
+     * @param string|list<string> $privileges select, insert, update, delete, truncate, references, trigger, or all
+     * @param string $table The table
+     * @param string $role The role
+     *
+     * @throws SchemaException When the driver is not taught grants, or a privilege is unknown.
+     */
+    public function revoke(string|array $privileges, string $table, string $role): void
+    {
+        $this->connection->statement($this->grammar->compileGrant(is_string($privileges) ? [$privileges] : $privileges, $table, $role, true));
+    }
+
+    /**
+     * Let a role reach what is inside a schema; without it no grant on a table there counts.
+     *
+     * @param string $schema The schema
+     * @param string $role The role
+     *
+     * @throws SchemaException When the driver is not taught grants.
+     */
+    public function grantSchema(string $schema, string $role): void
+    {
+        $this->connection->statement($this->grammar->compileGrantSchema($schema, $role, false));
+    }
+
+    /**
+     * Take the use of a schema away from a role.
+     *
+     * @param string $schema The schema
+     * @param string $role The role
+     *
+     * @throws SchemaException When the driver is not taught grants.
+     */
+    public function revokeSchema(string $schema, string $role): void
+    {
+        $this->connection->statement($this->grammar->compileGrantSchema($schema, $role, true));
+    }
 
     /**
      * Create a new table with the given blueprint callback.
@@ -48,6 +216,10 @@ final class SchemaBuilder
 
         foreach ($this->grammar->compileCreateIndexes($blueprint) as $indexSql) {
             $this->connection->statement($indexSql);
+        }
+
+        foreach ($this->grammar->compileAfterCreate($blueprint) as $sql) {
+            $this->connection->statement($sql);
         }
     }
 
@@ -128,8 +300,8 @@ final class SchemaBuilder
                 [$prefixedTable],
             ) !== null,
             'pgsql' => $this->connection->selectOne(
-                'SELECT tablename FROM pg_tables WHERE schemaname = \'public\' AND tablename = ?',
-                [$prefixedTable],
+                'SELECT tablename FROM pg_tables WHERE schemaname = ? AND tablename = ?',
+                [$this->grammar->schemaOf($table) ?? 'public', $this->connection->getTablePrefix() . $this->grammar->bare($table)],
             ) !== null,
             default => $this->connection->selectOne(
                 'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
@@ -169,8 +341,8 @@ final class SchemaBuilder
                 'PRAGMA table_xinfo(' . $this->grammar->wrapColumn($prefixedTable) . ')',
             ),
             'pgsql' => $this->connection->select(
-                'SELECT column_name FROM information_schema.columns WHERE table_schema = \'public\' AND table_name = ?',
-                [$prefixedTable],
+                'SELECT column_name FROM information_schema.columns WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position',
+                [$this->grammar->schemaOf($table) ?? 'public', $this->connection->getTablePrefix() . $this->grammar->bare($table)],
             ),
             default => $this->connection->select(
                 'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
@@ -197,16 +369,19 @@ final class SchemaBuilder
     /**
      * Get a list of all tables in the database.
      *
+     * @param string $schema The schema to list (PostgreSQL only; other drivers ignore it)
+     *
      * @return list<string>
      */
-    public function getTables(): array
+    public function getTables(string $schema = 'public'): array
     {
         $results = match ($this->connection->getDriverName()) {
             'sqlite' => $this->connection->select(
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
             ),
             'pgsql' => $this->connection->select(
-                "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+                'SELECT tablename FROM pg_tables WHERE schemaname = ? ORDER BY tablename',
+                [$schema],
             ),
             default => $this->connection->select(
                 'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME',

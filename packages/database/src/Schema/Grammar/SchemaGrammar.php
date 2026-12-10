@@ -14,6 +14,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Database\Schema\Grammar;
 
+use PHPdot\Database\Exception\SchemaException;
+use PHPdot\Database\Query\Expression;
 use PHPdot\Database\Schema\Blueprint;
 use PHPdot\Database\Schema\ColumnDefinition;
 use PHPdot\Database\Schema\ForeignKeyDefinition;
@@ -21,6 +23,27 @@ use PHPdot\Database\Schema\IndexDefinition;
 
 abstract class SchemaGrammar
 {
+    /**
+     * The driver this grammar writes for, named in what it cannot do.
+     */
+    protected const string DRIVER = 'sql';
+
+    /**
+     * Blueprint commands only the PostgreSQL grammar compiles, with the name each is refused by.
+     *
+     * @var array<string, string>
+     */
+    protected const array POSTGRES_ONLY = [
+        'check' => 'a named check',
+        'dropCheck' => 'a named check',
+        'trigger' => 'a trigger',
+        'partitionByRange' => 'a partitioned table',
+        'rowSecurity' => 'row-level security',
+        'policy' => 'row-level security',
+        'dropPolicy' => 'row-level security',
+        'dropTrigger' => 'a trigger',
+    ];
+
     protected string $tablePrefix = '';
 
     /**
@@ -110,7 +133,176 @@ abstract class SchemaGrammar
      */
     public function wrapTable(string $table): string
     {
-        return $this->wrapColumn($this->tablePrefix . $table);
+        $schema = $this->schemaOf($table);
+        $name = $this->wrapColumn($this->tablePrefix . $this->bare($table));
+
+        return $schema === null ? $name : $this->wrapColumn($schema) . '.' . $name;
+    }
+
+    /**
+     * The statements that follow CREATE TABLE and its indexes: what a blueprint asks for beyond
+     * columns, indexes and foreign keys.
+     *
+     * @param Blueprint $blueprint The table blueprint
+     *
+     * @return list<string>
+     */
+    public function compileAfterCreate(Blueprint $blueprint): array
+    {
+        return [];
+    }
+
+    /**
+     * Refuse a blueprint that asks for what only PostgreSQL is taught: a driver that cannot do
+     * it says so before anything is created, never skips it.
+     *
+     * @param Blueprint $blueprint The table blueprint
+     *
+     * @throws SchemaException When the blueprint asks for it.
+     */
+    protected function refuseWhatOnlyPostgresDoes(Blueprint $blueprint): void
+    {
+        foreach ($blueprint->getCommands() as $command) {
+            if (isset(self::POSTGRES_ONLY[$command['type']])) {
+                throw SchemaException::unsupportedOperation(self::POSTGRES_ONLY[$command['type']], static::DRIVER);
+            }
+        }
+    }
+
+    /**
+     * Compile CREATE OR REPLACE FUNCTION.
+     *
+     * @param string $name The function name, qualified or not
+     * @param string $body The function body, in its own language
+     * @param string $returns The return type
+     * @param string $language The language the body is written in
+     * @param string $arguments The argument list, written as it is
+     *
+     * @throws SchemaException When the driver has no such functions.
+     */
+    public function compileCreateFunction(string $name, string $body, string $returns, string $language, string $arguments): string
+    {
+        throw SchemaException::unsupportedOperation('a function', static::DRIVER);
+    }
+
+    /**
+     * Compile DROP FUNCTION.
+     *
+     * @param string $name The function name, qualified or not
+     * @param string $arguments The argument list, written as it is
+     * @param bool $ifExists Whether a missing function is fine
+     *
+     * @throws SchemaException When the driver has no such functions.
+     */
+    public function compileDropFunction(string $name, string $arguments, bool $ifExists): string
+    {
+        throw SchemaException::unsupportedOperation('a function', static::DRIVER);
+    }
+
+    /**
+     * Compile the creation of one partition of a range-partitioned table.
+     *
+     * @param string $partition The partition's own table name
+     * @param string $of The partitioned table
+     * @param string|int $from The first value the partition holds
+     * @param string|int $to The first value it no longer holds
+     *
+     * @throws SchemaException When the driver has no such partitions.
+     */
+    public function compileCreatePartition(string $partition, string $of, string|int $from, string|int $to): string
+    {
+        throw SchemaException::unsupportedOperation('a partitioned table', static::DRIVER);
+    }
+
+    /**
+     * Compile GRANT or REVOKE of table privileges for a role.
+     *
+     * @param list<string> $privileges select, insert, update, delete, truncate, references, trigger, or all
+     * @param string $table The table
+     * @param string $role The role
+     * @param bool $revoke Whether the privileges are taken away instead of given
+     *
+     * @throws SchemaException When the driver is not taught grants, or a privilege is unknown.
+     */
+    public function compileGrant(array $privileges, string $table, string $role, bool $revoke): string
+    {
+        throw SchemaException::unsupportedOperation('a grant', static::DRIVER);
+    }
+
+    /**
+     * Compile GRANT or REVOKE of the use of a schema for a role.
+     *
+     * @param string $schema The schema
+     * @param string $role The role
+     * @param bool $revoke Whether the use is taken away instead of given
+     *
+     * @throws SchemaException When the driver is not taught grants.
+     */
+    public function compileGrantSchema(string $schema, string $role, bool $revoke): string
+    {
+        throw SchemaException::unsupportedOperation('a grant', static::DRIVER);
+    }
+
+    /**
+     * Quote a name that may carry its schema ("control.touch"); no table prefix is added.
+     *
+     * @param string $name The name, qualified or not
+     */
+    public function wrapQualified(string $name): string
+    {
+        $schema = $this->schemaOf($name);
+
+        return ($schema === null ? '' : $this->wrapColumn($schema) . '.') . $this->wrapColumn($this->bare($name));
+    }
+
+    /**
+     * The schema a qualified table name ("notes.folders") names, or null when it names none.
+     *
+     * @param string $table The table name, qualified or not
+     */
+    public function schemaOf(string $table): string|null
+    {
+        $dot = strrpos($table, '.');
+
+        return $dot === false ? null : substr($table, 0, $dot);
+    }
+
+    /**
+     * The table's own name, without the schema in front of it.
+     *
+     * @param string $table The table name, qualified or not
+     */
+    public function bare(string $table): string
+    {
+        $dot = strrpos($table, '.');
+
+        return $dot === false ? $table : substr($table, $dot + 1);
+    }
+
+    /**
+     * Compile CREATE SCHEMA.
+     *
+     * @param string $schema The schema name
+     *
+     * @throws SchemaException When the driver has no schemas.
+     */
+    public function compileCreateSchema(string $schema): string
+    {
+        throw SchemaException::unsupportedOperation('a schema', static::DRIVER);
+    }
+
+    /**
+     * Compile DROP SCHEMA.
+     *
+     * @param string $schema The schema name
+     * @param bool $ifExists Whether a missing schema is fine
+     * @param bool $cascade Whether everything inside goes with it
+     *
+     * @throws SchemaException When the driver has no schemas.
+     */
+    public function compileDropSchema(string $schema, bool $ifExists, bool $cascade): string
+    {
+        throw SchemaException::unsupportedOperation('a schema', static::DRIVER);
     }
 
     /**
@@ -162,6 +354,7 @@ abstract class SchemaGrammar
 
         $name = $index->getName() ?? $this->generateIndexName($table, $columnList, $index->getType());
         $using = $index->getAlgorithm() !== '' ? ' USING ' . $index->getAlgorithm() : '';
+        $this->compileIndexComment($index, $table, $columnList);
 
         return match ($index->getType()) {
             'primary' => 'PRIMARY KEY (' . $wrappedColumns . ')',
@@ -186,7 +379,7 @@ abstract class SchemaGrammar
         $referencedColumns = $foreignKey->getReferencedColumns();
         $refColumnList = is_array($referencedColumns) ? $referencedColumns : [$referencedColumns];
 
-        $constraintName = $this->tablePrefix . $table . '_' . $column . '_foreign';
+        $constraintName = $this->tablePrefix . $this->bare($table) . '_' . $column . '_foreign';
 
         $sql = 'CONSTRAINT ' . $this->wrapColumn($constraintName)
             . ' FOREIGN KEY (' . $this->wrapColumn($column) . ')'
@@ -215,7 +408,7 @@ abstract class SchemaGrammar
      */
     protected function generateIndexName(string $table, array $columns, string $type): string
     {
-        return strtolower($this->tablePrefix . $table . '_' . implode('_', $columns) . '_' . $type);
+        return strtolower($this->tablePrefix . $this->bare($table) . '_' . implode('_', $columns) . '_' . $type);
     }
 
     /**
@@ -255,6 +448,7 @@ abstract class SchemaGrammar
             $columns = $index->getColumns();
             $columnList = is_array($columns) ? $columns : [$columns];
             $statements[] = $this->compileCreateIndexStatement($index->getType(), $index->getName(), $table, $columnList, $index);
+            array_push($statements, ...$this->compileIndexComment($index, $table, $columnList));
         }
 
         foreach ($blueprint->getColumns() as $column) {
@@ -297,7 +491,33 @@ abstract class SchemaGrammar
     }
 
     /**
-     * Get a default value SQL representation.
+     * The statements that follow an index's creation: its comment. A driver that cannot make a
+     * partial or commented index refuses here, before anything is created.
+     *
+     * @param IndexDefinition $index The index
+     * @param string $table The unprefixed table name
+     * @param list<string> $columns The indexed columns
+     *
+     * @throws SchemaException When the index asks for what the driver cannot do.
+     *
+     * @return list<string>
+     */
+    protected function compileIndexComment(IndexDefinition $index, string $table, array $columns): array
+    {
+        if ($index->getPredicate() !== '') {
+            throw SchemaException::unsupportedOperation('a partial index', static::DRIVER);
+        }
+
+        if ($index->getComment() !== '') {
+            throw SchemaException::unsupportedOperation('an index comment', static::DRIVER);
+        }
+
+        return [];
+    }
+
+    /**
+     * Get a default value SQL representation. An Expression is a value the database computes
+     * for each row (`uuidv7()`, `clock_timestamp()`): written as it is, never quoted.
      *
      * @param mixed $value The default value
      *
@@ -305,6 +525,10 @@ abstract class SchemaGrammar
      */
     protected function getDefaultValue(mixed $value): string
     {
+        if ($value instanceof Expression) {
+            return '(' . $value->value . ')';
+        }
+
         if ($value === true) {
             return '1';
         }
