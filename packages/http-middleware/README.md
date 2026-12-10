@@ -221,14 +221,28 @@ new AccessLogMiddleware(
     $tracer,
     user: fn (): ?string => $currentUserId,                               // logged as user.id
     clientIp: fn (ServerRequestInterface $r): ?string => $resolvedIp,     // logged as client.address
+    route: fn (): ?string => $currentRoute->name(),                       // logged as route (+ app)
 );
+```
+
+The path alone cannot group requests once it carries ids, so the line also names the route. `route` is asked
+after the pipeline ran (the router has matched by then); a name written `app:module.action` also gives `app`,
+the part before the colon. No route matched: both are left out.
+
+A page that refuses still answers 200. The door marks its answer and the line carries the codes as `refused`;
+the middleware takes the mark off, so it never reaches the browser:
+
+```php
+use PHPdot\HttpMiddleware\Refused;
+
+return Refused::mark($response, $errors->codes());   // access line: refused: ["EE01001", ...]
 ```
 
 Without `clientIp` the connected peer (`REMOTE_ADDR`) is logged, which is the proxy when the site sits behind
 one; give it the same resolution the application uses, for example `new Request($r, $httpConfig)->ip()` from
 phpdot/http. A closure that fails or answers nothing never costs the request its line. Fields: `http.method`,
 `url.host`, `url.path`, `url.query`, `http.status_code`, `http.server.duration_ms`, `client.address`,
-`user.id`, `user.agent`, `http.referer`, `http.response.bytes`.
+`user.id`, `user.agent`, `http.referer`, `http.response.bytes`, `route`, `app`, `refused`.
 
 ### JsonRedirects
 

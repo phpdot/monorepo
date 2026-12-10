@@ -28,7 +28,9 @@ fully wired request pipeline.
 The package depends on PSR interfaces and the phpdot observability contracts — bring any
 PSR-7/PSR-17 implementation (for example [phpdot/http](https://github.com/phpdot/http))
 and a tracer. Handled exceptions are logged through `TracerInterface` at the
-status-mapped level and mark the active span `error`; there is no PSR-3 surface.
+status-mapped level under one stable key, `request.failed`; the exception's class, message,
+code, file and line are in the context (`exception`), never in the key. The active span is
+marked `error`; there is no PSR-3 surface.
 
 ## Installation
 

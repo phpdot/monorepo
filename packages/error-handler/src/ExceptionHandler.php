@@ -30,6 +30,8 @@ final class ExceptionHandler
      */
     private const ROUTINE_CLIENT_STATUSES = [404, 405, 410];
 
+    private const string LOG_KEY = 'request.failed';
+
     /**
      * @var list<ContextProviderInterface>
      */
@@ -396,9 +398,9 @@ final class ExceptionHandler
         ];
 
         match ($level) {
-            'error' => $this->tracer->error($exception->getMessage(), $record),
-            'warning' => $this->tracer->warning($exception->getMessage(), $record),
-            'notice' => $this->tracer->notice($exception->getMessage(), $record),
+            'error' => $this->tracer->error(self::LOG_KEY, $record),
+            'warning' => $this->tracer->warning(self::LOG_KEY, $record),
+            'notice' => $this->tracer->notice(self::LOG_KEY, $record),
         };
     }
 

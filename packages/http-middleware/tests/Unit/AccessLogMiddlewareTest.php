@@ -16,10 +16,12 @@ declare(strict_types=1);
 
 namespace PHPdot\HttpMiddleware\Tests\Unit;
 
+use Closure;
 use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Logs\WriterInterface;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\HttpMiddleware\AccessLogMiddleware;
+use PHPdot\HttpMiddleware\Refused;
 use PHPdot\Logs\CoreTracer;
 use PHPdot\Logs\ScopeManager;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -102,6 +104,94 @@ final class AccessLogMiddlewareTest extends TestCase
         self::assertSame('net5-test/1.0', $attributes['user.agent']);
         self::assertSame('https://example.net/start', $attributes['http.referer']);
         self::assertArrayHasKey('http.server.duration_ms', $attributes, 'the middleware window is namespaced; the span keeps its own duration_ms');
+    }
+
+    #[Test]
+    public function theLineCarriesTheRouteNameAndTheAppItBelongsTo(): void
+    {
+        [$tracer, $writer] = $this->tracer();
+        $span = $tracer->span('GET /orders/9f3a', 'server');
+
+        $this->runMiddleware($tracer, '/orders/9f3a', status: 200, route: static fn(): string => 'shop:orders.view');
+        $span->end();
+
+        $context = $this->singleLog($writer)['context'];
+        $attributes = $this->singleSpan($writer)['attributes'];
+
+        self::assertSame(['shop:orders.view', 'shop'], [$context['route'], $context['app']]);
+        self::assertSame(['shop:orders.view', 'shop'], [$attributes['route'], $attributes['app']]);
+    }
+
+    #[Test]
+    public function aRouteNameWithoutAnAppIsWrittenAlone(): void
+    {
+        [$tracer, $writer] = $this->tracer();
+        $span = $tracer->span('GET /health', 'server');
+
+        $this->runMiddleware($tracer, '/health', status: 200, route: static fn(): string => 'health');
+        $span->end();
+
+        $context = $this->singleLog($writer)['context'];
+
+        self::assertSame('health', $context['route']);
+        self::assertArrayNotHasKey('app', $context);
+    }
+
+    #[Test]
+    public function aRequestNoRouteMatchedOrARouteAskerThatFailsStillGetsItsLine(): void
+    {
+        foreach ([static fn(): null => null, static fn(): string => throw new RuntimeException('no route yet')] as $route) {
+            [$tracer, $writer] = $this->tracer();
+            $span = $tracer->span('GET /missing', 'server');
+
+            $this->runMiddleware($tracer, '/missing', status: 404, route: $route);
+            $span->end();
+
+            $context = $this->singleLog($writer)['context'];
+
+            self::assertArrayNotHasKey('route', $context);
+            self::assertArrayNotHasKey('app', $context);
+        }
+    }
+
+    #[Test]
+    public function aRefusalAnsweredWith200IsWrittenWithItsCodesAndTheMarkNeverLeaves(): void
+    {
+        [$tracer, $writer] = $this->tracer();
+        $span = $tracer->span('POST /orders', 'server');
+
+        $response = $this->runMiddleware($tracer, '/orders', status: 200, refused: ['EE01001', 'EE01002', 'EE01001']);
+        $span->end();
+
+        $log = $this->singleLog($writer);
+
+        self::assertSame(['EE01001', 'EE01002'], $log['context']['refused']);
+        self::assertSame('EE01001,EE01002', $this->singleSpan($writer)['attributes']['refused']);
+        self::assertSame('info', $log['level'], 'the level still follows the status');
+        self::assertFalse($response->hasHeader(Refused::HEADER));
+    }
+
+    #[Test]
+    public function aResponseNobodyMarkedHasNoRefusedField(): void
+    {
+        [$tracer, $writer] = $this->tracer();
+        $span = $tracer->span('GET /orders', 'server');
+
+        $this->runMiddleware($tracer, '/orders', status: 200);
+        $span->end();
+
+        self::assertArrayNotHasKey('refused', $this->singleLog($writer)['context']);
+        self::assertArrayNotHasKey('refused', $this->singleSpan($writer)['attributes']);
+    }
+
+    #[Test]
+    public function aMarkKeepsOnlyWhatLooksLikeACode(): void
+    {
+        $response = (new ResponseFactory())->createResponse(200);
+
+        self::assertSame($response, Refused::mark($response, []));
+        self::assertSame(['EE 01', 'S0001001'], Refused::codes(Refused::mark($response, ["EE 01\r\n", '', 'S0001001', '<b>'])));
+        self::assertSame([], Refused::codes($response));
     }
 
     #[Test]
@@ -188,11 +278,14 @@ final class AccessLogMiddlewareTest extends TestCase
         return [new CoreTracer(new ScopeManager(new ArrayContextProvider()), $writer), $writer];
     }
 
-    private function runMiddleware(CoreTracer $tracer, string $path, int $status): ResponseInterface
+    /**
+     * @param list<string> $refused
+     */
+    private function runMiddleware(CoreTracer $tracer, string $path, int $status, Closure|null $route = null, array $refused = []): ResponseInterface
     {
-        $response = (new ResponseFactory())->createResponse($status);
+        $response = Refused::mark((new ResponseFactory())->createResponse($status), $refused);
 
-        return (new AccessLogMiddleware($tracer))->process(
+        return (new AccessLogMiddleware($tracer, route: $route))->process(
             (new ResponseFactory())->createServerRequest('GET', $path),
             new class ($response) implements RequestHandlerInterface {
                 public function __construct(private readonly ResponseInterface $response) {}

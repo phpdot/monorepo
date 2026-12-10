@@ -546,7 +546,7 @@ final class ExceptionHandlerTest extends TestCase
 
         $log = $this->singleLog($writer);
         self::assertSame('error', $log['level']);
-        self::assertSame('Server error', $log['message']);
+        self::assertSame('request.failed', $log['message']);
         self::assertSame(500, $log['context']['status_code']);
         self::assertSame(\RuntimeException::class, $log['context']['exception']['class']);
         self::assertSame('Server error', $log['context']['exception']['message']);
@@ -565,7 +565,7 @@ final class ExceptionHandlerTest extends TestCase
 
         $log = $this->singleLog($writer);
         self::assertSame('warning', $log['level']);
-        self::assertSame('Bad input', $log['message']);
+        self::assertSame('request.failed', $log['message']);
         self::assertSame(400, $log['context']['status_code']);
     }
 
@@ -580,7 +580,7 @@ final class ExceptionHandlerTest extends TestCase
 
         $log = $this->singleLog($writer);
         self::assertSame('warning', $log['level']);
-        self::assertSame('Invalid domain', $log['message']);
+        self::assertSame('request.failed', $log['message']);
     }
 
     #[Test]
@@ -599,7 +599,7 @@ final class ExceptionHandlerTest extends TestCase
 
         $log = $this->singleLog($writer);
         self::assertSame('notice', $log['level']);
-        self::assertSame('Page not found', $log['message']);
+        self::assertSame('request.failed', $log['message']);
     }
 
     #[Test]
@@ -881,7 +881,7 @@ final class ExceptionHandlerTest extends TestCase
         $handler->handle(new \RuntimeException('Exact error message here'));
 
         $log = $this->singleLog($writer);
-        self::assertSame('Exact error message here', $log['message']);
+        self::assertSame('request.failed', $log['message']);
         self::assertSame('Exact error message here', $log['context']['exception']['message']);
     }
 
