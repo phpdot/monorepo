@@ -38,6 +38,8 @@ abstract class SchemaGrammar
         'dropCheck' => 'a named check',
         'trigger' => 'a trigger',
         'partitionByRange' => 'a partitioned table',
+        'partitionByHash' => 'a partitioned table',
+        'replicaIdentity' => 'a replica identity',
         'rowSecurity' => 'row-level security',
         'policy' => 'row-level security',
         'dropPolicy' => 'row-level security',
@@ -177,10 +179,13 @@ abstract class SchemaGrammar
      * @param string $returns The return type
      * @param string $language The language the body is written in
      * @param string $arguments The argument list, written as it is
+     * @param bool $securityDefiner Whether it runs with its owner's privileges instead of the caller's
+     * @param string $searchPath The search_path it runs with, written as it is; the caller's when empty
+     * @param string $volatility volatile, stable or immutable; the database's default when empty
      *
      * @throws SchemaException When the driver has no such functions.
      */
-    public function compileCreateFunction(string $name, string $body, string $returns, string $language, string $arguments): string
+    public function compileCreateFunction(string $name, string $body, string $returns, string $language, string $arguments, bool $securityDefiner = false, string $searchPath = '', string $volatility = ''): string
     {
         throw SchemaException::unsupportedOperation('a function', static::DRIVER);
     }
@@ -215,30 +220,51 @@ abstract class SchemaGrammar
     }
 
     /**
-     * Compile GRANT or REVOKE of table privileges for a role.
+     * Compile the creation of one partition of a hash-partitioned table.
      *
-     * @param list<string> $privileges select, insert, update, delete, truncate, references, trigger, or all
-     * @param string $table The table
-     * @param string $role The role
+     * @param string $partition The partition's own table name
+     * @param string $of The partitioned table
+     * @param int $modulus How many partitions the table has
+     * @param int $remainder Which of them this is, from 0
+     *
+     * @throws SchemaException When the driver has no such partitions.
+     */
+    public function compileCreateHashPartition(string $partition, string $of, int $modulus, int $remainder): string
+    {
+        throw SchemaException::unsupportedOperation('a partitioned table', static::DRIVER);
+    }
+
+    /**
+     * Compile GRANT or REVOKE of privileges on one thing for roles.
+     *
+     * @param string $kind table, sequence, function or schema
+     * @param string $name What the privileges are on, qualified or not
+     * @param list<string> $privileges The privileges, as the kind knows them
+     * @param list<string> $roles The roles; `public` is every role
      * @param bool $revoke Whether the privileges are taken away instead of given
+     * @param list<string> $columns For a table: the only columns the privileges reach
+     * @param string $arguments For a function: its argument list, written as it is
      *
      * @throws SchemaException When the driver is not taught grants, or a privilege is unknown.
      */
-    public function compileGrant(array $privileges, string $table, string $role, bool $revoke): string
+    public function compileGrant(string $kind, string $name, array $privileges, array $roles, bool $revoke, array $columns = [], string $arguments = ''): string
     {
         throw SchemaException::unsupportedOperation('a grant', static::DRIVER);
     }
 
     /**
-     * Compile GRANT or REVOKE of the use of a schema for a role.
+     * Compile ALTER DEFAULT PRIVILEGES: what roles get on things created in a schema later.
      *
+     * @param string $kind tables, sequences or functions
      * @param string $schema The schema
-     * @param string $role The role
-     * @param bool $revoke Whether the use is taken away instead of given
+     * @param list<string> $privileges The privileges, as the kind knows them
+     * @param list<string> $roles The roles; `public` is every role
+     * @param bool $revoke Whether the privileges are taken away instead of given
+     * @param string|null $creator The role whose future creations this is about; the current role when null
      *
-     * @throws SchemaException When the driver is not taught grants.
+     * @throws SchemaException When the driver is not taught grants, or a privilege is unknown.
      */
-    public function compileGrantSchema(string $schema, string $role, bool $revoke): string
+    public function compileDefaultPrivileges(string $kind, string $schema, array $privileges, array $roles, bool $revoke, string|null $creator): string
     {
         throw SchemaException::unsupportedOperation('a grant', static::DRIVER);
     }

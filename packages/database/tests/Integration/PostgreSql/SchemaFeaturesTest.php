@@ -32,8 +32,9 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
         parent::setUp();
 
         $this->db->unprepared('DROP SCHEMA IF EXISTS shelf CASCADE');
-        $this->db->unprepared('DROP ROLE IF EXISTS shelf_reader');
+        $this->dropRoles();
         $this->db->unprepared('CREATE ROLE shelf_reader');
+        $this->db->unprepared('CREATE ROLE shelf_writer');
         $this->db->schema()->createSchema('shelf');
     }
 
@@ -41,7 +42,7 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
     {
         if ($this->db->isConnected()) {
             $this->db->unprepared('DROP SCHEMA IF EXISTS shelf CASCADE');
-            $this->db->unprepared('DROP ROLE IF EXISTS shelf_reader');
+            $this->dropRoles();
         }
 
         parent::tearDown();
@@ -170,7 +171,6 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
         $schema->createFunction('shelf.touch', <<<'PLPGSQL'
             BEGIN
                 NEW.modified_at := clock_timestamp();
-                NEW.revision := OLD.revision + 1;
                 RETURN NEW;
             END;
             PLPGSQL);
@@ -179,7 +179,6 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
             $schema->create($name, static function (Blueprint $table): void {
                 $table->id();
                 $table->string('title');
-                $table->integer('revision')->default(1);
                 $table->timestamp('modified_at', 6)->default(new Expression('clock_timestamp()'));
                 $table->trigger('touch')->before('update')->execute('shelf.touch');
             });
@@ -187,17 +186,18 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
 
         $this->db->table('shelf.books')->insert(['title' => 'first']);
         $this->db->table('shelf.authors')->insert(['title' => 'ada']);
-        $before = $this->db->selectOne('SELECT modified_at FROM shelf.books')['modified_at'] ?? null;
+        $stamp = fn(string $table): mixed => $this->db->selectOne("SELECT modified_at FROM shelf.{$table}")['modified_at'] ?? null;
+        $born = ['books' => $stamp('books'), 'authors' => $stamp('authors')];
 
         $this->db->table('shelf.books')->where('id', 1)->update(['title' => 'second']);
+        $second = $stamp('books');
         $this->db->table('shelf.books')->where('id', 1)->update(['title' => 'third']);
+        $third = $stamp('books');
         $this->db->table('shelf.authors')->where('id', 1)->update(['title' => 'grace']);
 
-        $book = $this->db->selectOne('SELECT revision, modified_at FROM shelf.books') ?? [];
-
-        self::assertSame(3, $book['revision'] ?? null);
-        self::assertGreaterThan($before, $book['modified_at'] ?? null);
-        self::assertSame(2, $this->db->selectOne('SELECT revision FROM shelf.authors')['revision'] ?? null);
+        self::assertGreaterThan($born['books'], $second);
+        self::assertGreaterThan($second, $third, 'every update stamps the row again');
+        self::assertGreaterThan($born['authors'], $stamp('authors'), 'the same function serves the other table');
         self::assertSame(
             [['authors', 'touch'], ['books', 'touch']],
             array_map(static fn(array $row): array => [$row['event_object_table'], $row['trigger_name']], $this->db->select("SELECT event_object_table, trigger_name FROM information_schema.triggers WHERE trigger_schema = 'shelf' ORDER BY event_object_table")->all()),
@@ -208,7 +208,7 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
         });
         $this->db->table('shelf.books')->where('id', 1)->update(['title' => 'fourth']);
 
-        self::assertSame(3, $this->db->selectOne('SELECT revision FROM shelf.books')['revision'] ?? null, 'no trigger, no bump');
+        self::assertSame($third, $stamp('books'), 'no trigger, no stamp');
 
         $schema->table('shelf.authors', static function (Blueprint $table): void {
             $table->dropTrigger('touch');
@@ -217,6 +217,157 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
         $schema->dropFunctionIfExists('shelf.touch');
 
         self::assertNull($this->db->selectOne("SELECT proname FROM pg_proc WHERE proname = 'touch' AND pronamespace = 'shelf'::regnamespace"));
+    }
+
+    #[Test]
+    public function aFunctionCanRunAsItsOwnerWithItsOwnSearchPath(): void
+    {
+        $schema = $this->db->schema();
+        $schema->create('shelf.books', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('title');
+        });
+        $this->db->table('shelf.books')->insert(['title' => 'first']);
+        $schema->createFunction(
+            'shelf.titles',
+            'SELECT count(*)::integer FROM shelf.books',
+            returns: 'integer',
+            language: 'sql',
+            securityDefiner: true,
+            searchPath: 'pg_catalog, shelf',
+            volatility: 'stable',
+        );
+        $schema->createFunction('shelf.plain', 'SELECT 1', returns: 'integer', language: 'sql');
+
+        $described = [];
+
+        foreach ($this->db->select("SELECT proname, prosecdef, provolatile::text AS volatility, array_to_string(proconfig, ';') AS config FROM pg_proc WHERE pronamespace = 'shelf'::regnamespace ORDER BY proname")->all() as $row) {
+            $described[is_string($row['proname']) ? $row['proname'] : ''] = [$row['prosecdef'], $row['volatility'], $row['config']];
+        }
+
+        self::assertSame(['plain' => [false, 'v', null], 'titles' => [true, 's', 'search_path=pg_catalog, shelf']], $described);
+
+        $schema->grantSchema('shelf', 'shelf_reader');
+        $this->as('shelf_reader', function (): void {
+            self::assertSame(1, $this->db->selectOne('SELECT shelf.titles() AS n')['n'] ?? null, 'it reads a table its caller may not');
+
+            $this->expectException(InsufficientPrivilegeException::class);
+            $this->db->select('SELECT title FROM shelf.books')->all();
+        });
+    }
+
+    #[Test]
+    public function aFunctionOptionTheDatabaseDoesNotKnowIsRefused(): void
+    {
+        foreach (['volatile, stable or immutable' => ['volatility' => 'sometimes'], 'a list of schema names' => ['searchPath' => 'shelf; DROP']] as $says => $option) {
+            try {
+                $this->db->schema()->createFunction('shelf.bad', 'SELECT 1', 'integer', 'sql', '', false, $option['searchPath'] ?? '', $option['volatility'] ?? '');
+                self::fail('the option was accepted');
+            } catch (SchemaException $refused) {
+                self::assertStringContainsString($says, $refused->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    public function aStatementTriggerReadsTheRowsTheWholeStatementTouched(): void
+    {
+        $schema = $this->db->schema();
+        $schema->create('shelf.counts', static function (Blueprint $table): void {
+            $table->integer('arrived')->default(0);
+            $table->integer('gone')->default(0);
+        });
+        $this->db->unprepared('INSERT INTO shelf.counts DEFAULT VALUES');
+        $schema->createFunction('shelf.count_arrived', 'BEGIN UPDATE shelf.counts SET arrived = arrived + (SELECT count(*) FROM arrived); RETURN NULL; END;');
+        $schema->createFunction('shelf.count_changed', 'BEGIN UPDATE shelf.counts SET gone = gone + (SELECT count(*) FROM was), arrived = arrived + (SELECT count(*) FROM now_is); RETURN NULL; END;');
+        $schema->create('shelf.books', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('title');
+            $table->trigger('books_arrived')->after('insert')->referencing(newTable: 'arrived')->forEachStatement()->execute('shelf.count_arrived');
+        });
+        $schema->table('shelf.books', static function (Blueprint $table): void {
+            $table->trigger('books_changed')->after('update')->referencing(newTable: 'now_is', oldTable: 'was')->forEachStatement()->execute('shelf.count_changed');
+        });
+
+        $this->db->insert('INSERT INTO shelf.books (title) VALUES (?), (?), (?)', ['a', 'b', 'c']);
+        self::assertSame(['arrived' => 3, 'gone' => 0], $this->db->selectOne('SELECT arrived, gone FROM shelf.counts'));
+
+        $this->db->table('shelf.books')->where('id', '>', 1)->update(['title' => 'z']);
+        self::assertSame(['arrived' => 5, 'gone' => 2], $this->db->selectOne('SELECT arrived, gone FROM shelf.counts'));
+
+        self::assertSame(
+            [['books_arrived', null, 'arrived'], ['books_changed', 'was', 'now_is']],
+            array_map(static fn(array $row): array => [$row['tgname'], $row['tgoldtable'], $row['tgnewtable']], $this->db->select("SELECT tgname, tgoldtable, tgnewtable FROM pg_trigger WHERE tgrelid = 'shelf.books'::regclass AND NOT tgisinternal ORDER BY tgname")->all()),
+        );
+    }
+
+    #[Test]
+    public function aTableSpreadByHashHoldsEveryRowInOneOfItsPartitions(): void
+    {
+        $schema = $this->db->schema();
+        $schema->create('shelf.notes', static function (Blueprint $table): void {
+            $table->uuid('workspace_id');
+            $table->uuid('id')->default(new Expression('uuidv7()'));
+            $table->string('title');
+            $table->primary(['workspace_id', 'id']);
+            $table->partitionByHash('workspace_id');
+        });
+
+        $names = $schema->createHashPartitions('shelf.notes', 8);
+
+        self::assertSame(['shelf.notes_p000', 'shelf.notes_p007'], [$names[0], $names[7]]);
+        self::assertSame('h', $this->db->selectOne("SELECT partstrat::text AS how FROM pg_partitioned_table WHERE partrelid = 'shelf.notes'::regclass")['how'] ?? null);
+        self::assertSame(
+            ['notes_p000', 'notes_p001', 'notes_p002', 'notes_p003', 'notes_p004', 'notes_p005', 'notes_p006', 'notes_p007'],
+            array_column($this->db->select("SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid WHERE i.inhparent = 'shelf.notes'::regclass ORDER BY c.relname")->all(), 'relname'),
+        );
+
+        $this->db->unprepared("INSERT INTO shelf.notes (workspace_id, title) SELECT uuidv7(), 'note ' || n FROM generate_series(1, 200) AS n");
+
+        $spread = $this->db->select('SELECT tableoid::regclass::text AS partition, count(*) AS rows FROM shelf.notes GROUP BY 1')->all();
+
+        self::assertSame(200, array_sum(array_column($spread, 'rows')));
+        self::assertGreaterThan(1, count($spread), 'the rows are spread, not piled in one partition');
+
+        $schema->create('shelf.pairs', static function (Blueprint $table): void {
+            $table->integer('n');
+            $table->partitionByHash(['n']);
+        });
+        $schema->createHashPartition('shelf.pairs_even', 'shelf.pairs', 2, 0);
+        $schema->createHashPartition('shelf.pairs_odd', 'shelf.pairs', 2, 1);
+        $this->db->table('shelf.pairs')->insert(['n' => 7]);
+        self::assertSame(1, $this->db->table('shelf.pairs')->count());
+
+        $this->expectException(SchemaException::class);
+        $this->expectExceptionMessage('its remainder is from 0');
+        $schema->createHashPartition('shelf.pairs_third', 'shelf.pairs', 2, 2);
+    }
+
+    #[Test]
+    public function aStreamedTableGivesTheFeedTheWholeOldRow(): void
+    {
+        $schema = $this->db->schema();
+        $identity = fn(): mixed => $this->db->selectOne("SELECT relreplident::text AS identity FROM pg_class WHERE oid = 'shelf.books'::regclass")['identity'] ?? null;
+        $schema->create('shelf.books', static function (Blueprint $table): void {
+            $table->id();
+            $table->replicaIdentity();
+        });
+
+        self::assertSame('f', $identity());
+
+        foreach (['nothing' => 'n', 'default' => 'd', 'full' => 'f'] as $asked => $held) {
+            $schema->table('shelf.books', static function (Blueprint $table) use ($asked): void {
+                $table->replicaIdentity($asked);
+            });
+
+            self::assertSame($held, $identity());
+        }
+
+        $this->expectException(SchemaException::class);
+        $this->expectExceptionMessage('full, default or nothing');
+        $schema->table('shelf.books', static function (Blueprint $table): void {
+            $table->replicaIdentity('some');
+        });
     }
 
     #[Test]
@@ -325,7 +476,7 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
         });
         $schema->grantSchema('shelf', 'shelf_reader');
         $schema->grant(['select', 'insert'], 'shelf.books', 'shelf_reader');
-        $this->db->unprepared('GRANT USAGE ON SEQUENCE shelf.books_id_seq TO shelf_reader');
+        $schema->grantSequence('usage', 'shelf.books_id_seq', 'shelf_reader');
         $this->db->table('shelf.books')->insert(['owner' => 'someone_else', 'title' => 'theirs']);
         $this->db->table('shelf.books')->insert(['owner' => 'shelf_reader', 'title' => 'mine']);
 
@@ -416,6 +567,160 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
         $schema->grant('everything', 'shelf.books', 'shelf_reader');
     }
 
+    #[Test]
+    public function aGrantCanReachOnlySomeColumns(): void
+    {
+        $schema = $this->db->schema();
+        $schema->create('shelf.books', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('title');
+            $table->string('color')->default('none');
+            $table->string('secret')->default('kept');
+        });
+        $this->db->table('shelf.books')->insert(['title' => 'first']);
+        $schema->grantSchema('shelf', 'shelf_reader');
+        $schema->grant('select', 'shelf.books', 'shelf_reader', columns: ['id', 'title', 'color']);
+        $schema->grant('update', 'shelf.books', 'shelf_reader', columns: ['title', 'color']);
+        $schema->grant('insert', 'shelf.books', 'shelf_reader', columns: ['title']);
+        $schema->grantSequence('usage', 'shelf.books_id_seq', 'shelf_reader');
+
+        self::assertSame(
+            ['INSERT title', 'SELECT color', 'SELECT id', 'SELECT title', 'UPDATE color', 'UPDATE title'],
+            $this->columnPrivileges(),
+        );
+
+        $this->as('shelf_reader', function (): void {
+            $this->db->table('shelf.books')->where('id', 1)->update(['title' => 'second', 'color' => 'red']);
+            $this->db->table('shelf.books')->insert(['title' => 'third']);
+            self::assertSame(['second', 'third'], array_column($this->db->select('SELECT title FROM shelf.books ORDER BY id')->all(), 'title'));
+
+            foreach ([
+                fn(): mixed => $this->db->table('shelf.books')->where('id', 1)->update(['secret' => 'told']),
+                fn(): mixed => $this->db->select('SELECT secret FROM shelf.books')->all(),
+                fn(): mixed => $this->db->table('shelf.books')->insert(['title' => 'x', 'secret' => 'mine']),
+            ] as $beyond) {
+                try {
+                    $beyond();
+                    self::fail('a column nobody granted was reached');
+                } catch (InsufficientPrivilegeException $refused) {
+                    self::assertSame('books', $refused->getTable());
+                }
+            }
+        });
+
+        $schema->revoke('update', 'shelf.books', 'shelf_reader', columns: ['color']);
+        self::assertSame(['INSERT title', 'SELECT color', 'SELECT id', 'SELECT title', 'UPDATE title'], $this->columnPrivileges());
+
+        $this->expectException(SchemaException::class);
+        $this->expectExceptionMessage('only select, insert, update and references');
+        $schema->grant('delete', 'shelf.books', 'shelf_reader', columns: ['title']);
+    }
+
+    #[Test]
+    public function aSequenceIsUsedOnlyByWhoWasGrantedIt(): void
+    {
+        $schema = $this->db->schema();
+        $schema->create('shelf.books', static function (Blueprint $table): void {
+            $table->id();
+        });
+        $can = fn(): mixed => $this->db->selectOne("SELECT has_sequence_privilege('shelf_reader', 'shelf.books_id_seq', 'USAGE') AS can")['can'] ?? null;
+
+        self::assertFalse($can());
+        $schema->grantSequence('usage', 'shelf.books_id_seq', 'shelf_reader');
+        self::assertTrue($can());
+        $schema->revokeSequence('all', 'shelf.books_id_seq', 'shelf_reader');
+        self::assertFalse($can());
+    }
+
+    #[Test]
+    public function aFunctionIsExecutedOnlyByWhoWasGrantedIt(): void
+    {
+        $schema = $this->db->schema();
+        $schema->createFunction('shelf.twice', 'SELECT n * 2', returns: 'integer', language: 'sql', arguments: 'n integer');
+        $can = fn(): mixed => $this->db->selectOne("SELECT has_function_privilege('shelf_reader', 'shelf.twice(integer)', 'EXECUTE') AS can")['can'] ?? null;
+
+        self::assertTrue($can(), 'a new function is everybody\'s until that is taken from public');
+        $schema->revokeFunction('shelf.twice', 'integer', 'public');
+        self::assertFalse($can());
+        $schema->grantFunction('shelf.twice', 'integer', ['shelf_reader', 'shelf_writer']);
+        self::assertTrue($can());
+        self::assertTrue($this->db->selectOne("SELECT has_function_privilege('shelf_writer', 'shelf.twice(integer)', 'EXECUTE') AS can")['can'] ?? null);
+
+        $schema->grantSchema('shelf', 'shelf_reader');
+        $this->as('shelf_reader', function (): void {
+            self::assertSame(42, $this->db->selectOne('SELECT shelf.twice(21) AS n')['n'] ?? null);
+        });
+
+        $schema->revokeFunction('shelf.twice', 'integer', 'shelf_reader');
+        self::assertFalse($can());
+    }
+
+    #[Test]
+    public function defaultPrivilegesReachWhatIsCreatedLaterNeverWhatExists(): void
+    {
+        $schema = $this->db->schema();
+        $make = static function (Blueprint $table): void {
+            $table->id();
+        };
+        $schema->create('shelf.before', $make);
+        $schema->grantByDefault('select', 'tables', 'shelf', 'shelf_reader');
+        $schema->grantByDefault('usage', 'sequences', 'shelf', 'shelf_reader');
+        $schema->create('shelf.after', $make);
+
+        self::assertSame(['after SELECT'], $this->tablePrivileges());
+        self::assertTrue($this->db->selectOne("SELECT has_sequence_privilege('shelf_reader', 'shelf.after_id_seq', 'USAGE') AS can")['can'] ?? null);
+        self::assertSame(
+            ['r', 'S'],
+            array_column($this->db->select("SELECT defaclobjtype::text AS kind FROM pg_default_acl WHERE defaclnamespace = 'shelf'::regnamespace ORDER BY 1")->all(), 'kind'),
+        );
+
+        $schema->revokeByDefault('select', 'tables', 'shelf', 'shelf_reader');
+        $schema->revokeByDefault('usage', 'sequences', 'shelf', 'shelf_reader');
+        $schema->create('shelf.later', $make);
+
+        self::assertSame(['after SELECT'], $this->tablePrivileges());
+        self::assertSame([], $this->db->select("SELECT 1 FROM pg_default_acl WHERE defaclnamespace = 'shelf'::regnamespace")->all());
+
+        $this->expectException(SchemaException::class);
+        $this->expectExceptionMessage('tables, sequences or functions');
+        $schema->grantByDefault('select', 'views', 'shelf', 'shelf_reader');
+    }
+
+    #[Test]
+    public function aSchemaCanBeClosedToCreationAndGrantsNameSeveralRoles(): void
+    {
+        $schema = $this->db->schema();
+        $can = fn(string $role, string $what): mixed => $this->db->selectOne("SELECT has_schema_privilege('{$role}', 'shelf', '{$what}') AS can")['can'] ?? null;
+
+        $schema->grantSchema('shelf', ['shelf_reader', 'shelf_writer'], ['usage', 'create']);
+        self::assertSame([true, true, true], [$can('shelf_reader', 'USAGE'), $can('shelf_reader', 'CREATE'), $can('shelf_writer', 'CREATE')]);
+
+        $schema->revokeSchema('shelf', 'shelf_reader', 'create');
+        self::assertSame([true, false, true], [$can('shelf_reader', 'USAGE'), $can('shelf_reader', 'CREATE'), $can('shelf_writer', 'CREATE')]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function columnPrivileges(): array
+    {
+        return array_map(
+            static fn(array $row): string => (is_string($row['privilege_type'] ?? null) ? $row['privilege_type'] : '') . ' ' . (is_string($row['column_name'] ?? null) ? $row['column_name'] : ''),
+            $this->db->select("SELECT privilege_type, column_name FROM information_schema.column_privileges WHERE table_schema = 'shelf' AND grantee = 'shelf_reader' ORDER BY 1, 2")->all(),
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tablePrivileges(): array
+    {
+        return array_map(
+            static fn(array $row): string => (is_string($row['table_name'] ?? null) ? $row['table_name'] : '') . ' ' . (is_string($row['privilege_type'] ?? null) ? $row['privilege_type'] : ''),
+            $this->db->select("SELECT table_name, privilege_type FROM information_schema.role_table_grants WHERE table_schema = 'shelf' AND grantee = 'shelf_reader' ORDER BY 1, 2")->all(),
+        );
+    }
+
     /**
      * @return list<string>
      */
@@ -425,6 +730,16 @@ final class SchemaFeaturesTest extends PostgreSqlTestCase
             array_column($this->db->select("SELECT privilege_type FROM information_schema.role_table_grants WHERE table_schema = 'shelf' AND grantee = 'shelf_reader' ORDER BY privilege_type")->all(), 'privilege_type'),
             is_string(...),
         ));
+    }
+
+    private function dropRoles(): void
+    {
+        foreach (['shelf_reader', 'shelf_writer'] as $role) {
+            if ($this->db->selectOne('SELECT 1 FROM pg_roles WHERE rolname = ?', [$role]) !== null) {
+                $this->db->unprepared('DROP OWNED BY ' . $role);
+                $this->db->unprepared('DROP ROLE ' . $role);
+            }
+        }
     }
 
     private function as(string $role, callable $work): void
