@@ -43,7 +43,7 @@ final readonly class BunConfig
      * @throws InvalidBunConfigException When a directory key is empty or holds a relative path
      */
     public function __construct(
-        public string $pinnedVersion = '1.4.0',
+        public string $pinnedVersion = '1.4.5',
         public string $registryUrl = 'https://registry.npmjs.org',
         public string $resourcesDir = '',
         public string $outputDir = '',

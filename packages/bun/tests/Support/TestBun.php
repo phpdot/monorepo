@@ -41,7 +41,7 @@ final class TestBun
         mkdir($this->home . '/runtime', 0o755, true);
         mkdir($dir . '/public/build', 0o755, true);
 
-        $config = new BunConfig(resourcesDir: $dir . '/resources', outputDir: $dir . '/public/build');
+        $config = new BunConfig(pinnedVersion: '1.4.0', resourcesDir: $dir . '/resources', outputDir: $dir . '/public/build');
         $filename = (new PlatformDetector($this->runner))->detect()->binaryFilename();
         $this->binaryPath = $this->home . DIRECTORY_SEPARATOR . 'runtime' . DIRECTORY_SEPARATOR . $filename;
         file_put_contents($this->binaryPath, "#!/bin/sh\nexit 0\n");

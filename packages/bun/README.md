@@ -279,7 +279,7 @@ Every method returns bun's exit code, output streamed through.
 
 ```php
 return [
-    'pinnedVersion' => '1.4.0',                               // never "latest"
+    'pinnedVersion' => '1.4.5',                               // never "latest"
     'registryUrl'   => 'https://registry.npmjs.org',          // a mirror is this one setting
     'resourcesDir'  => dirname(__DIR__) . '/' . 'resources', // home is its derived .bun subdirectory
     'outputDir'     => dirname(__DIR__) . '/' . 'public/build',

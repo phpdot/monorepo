@@ -127,7 +127,7 @@ final class BinaryResolverTest extends TestCase
     private function resolver(FakeHttpClient $http, PlatformDetector $detector, FakeProcessRunner $runner): BinaryResolver
     {
         $factory = new Psr17Factory();
-        $config = new BunConfig(resourcesDir: $this->runtimeDir, outputDir: $this->runtimeDir);
+        $config = new BunConfig(pinnedVersion: self::VERSION, resourcesDir: $this->runtimeDir, outputDir: $this->runtimeDir);
         $downloader = new BinaryDownloader($http, $factory, new NpmRegistryClient($http, $factory, $config));
 
         return new BinaryResolver($config, $detector, $downloader, $runner, new RuntimeLock());

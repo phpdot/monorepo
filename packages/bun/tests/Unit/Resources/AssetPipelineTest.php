@@ -229,7 +229,7 @@ final class AssetPipelineTest extends TestCase
     {
         $root = sys_get_temp_dir() . '/phpdot-bun-fresh-' . bin2hex(random_bytes(4));
         $runner = new FakeProcessRunner(default: new ProcessResult(0, "1.4.0\n", ''));
-        $config = new BunConfig(resourcesDir: $root . '/resources', outputDir: $root . '/public/build');
+        $config = new BunConfig(pinnedVersion: '1.4.0', resourcesDir: $root . '/resources', outputDir: $root . '/public/build');
 
         $factory = new Psr17Factory();
         $http = new FakeHttpClient();
