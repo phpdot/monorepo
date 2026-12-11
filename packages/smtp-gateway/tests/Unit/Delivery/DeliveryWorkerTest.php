@@ -201,8 +201,8 @@ final class DeliveryWorkerTest extends TestCase
                 attempts: $attempt,
             );
 
-            $storage = $this->createStub(StorageInterface::class);
-            $transport = $this->createStub(TransportInterface::class);
+            $storage = self::createStub(StorageInterface::class);
+            $transport = self::createStub(TransportInterface::class);
 
             $storage->method('getEnvelope')->willReturn($envelope);
             $storage->method('retrieve')->willReturn('eml');

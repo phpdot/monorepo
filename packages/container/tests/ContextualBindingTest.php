@@ -64,7 +64,10 @@ final class ContextualBindingTest extends TestCase
             CacheInterface::class => new ScopedDefinition(Scope::SINGLETON, FileCache::class),
             RedisCache::class => new ScopedDefinition(Scope::SINGLETON, RedisCache::class),
             Translator::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
         ]);
 
@@ -74,6 +77,7 @@ final class ContextualBindingTest extends TestCase
 
         $container = $builder->build();
         $translator = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $translator);
 
         self::assertInstanceOf(RedisCache::class, $translator->cache);
     }
@@ -86,7 +90,10 @@ final class ContextualBindingTest extends TestCase
         $builder->addDefinitions([
             CacheInterface::class => new ScopedDefinition(Scope::SINGLETON, FileCache::class),
             Translator::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
         ]);
 
@@ -98,6 +105,7 @@ final class ContextualBindingTest extends TestCase
 
         $container = $builder->build();
         $translator = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $translator);
 
         self::assertInstanceOf(RedisCache::class, $translator->cache);
     }
@@ -110,12 +118,16 @@ final class ContextualBindingTest extends TestCase
         $builder->addDefinitions([
             CacheInterface::class => new ScopedDefinition(Scope::SINGLETON, FileCache::class),
             Translator::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
         ]);
 
         $container = $builder->build();
         $translator = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $translator);
 
         self::assertInstanceOf(FileCache::class, $translator->cache);
     }
@@ -129,7 +141,10 @@ final class ContextualBindingTest extends TestCase
             CacheInterface::class => new ScopedDefinition(Scope::SINGLETON, FileCache::class),
             RedisCache::class => new ScopedDefinition(Scope::SINGLETON, RedisCache::class),
             Translator::class => new ScopedDefinition(Scope::SINGLETON, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
         ]);
 
@@ -139,6 +154,7 @@ final class ContextualBindingTest extends TestCase
 
         $container = $builder->build();
         $translator = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $translator);
 
         self::assertInstanceOf(RedisCache::class, $translator->cache);
     }
@@ -152,7 +168,10 @@ final class ContextualBindingTest extends TestCase
             CacheInterface::class => new ScopedDefinition(Scope::SINGLETON, FileCache::class),
             RedisCache::class => new ScopedDefinition(Scope::SINGLETON, RedisCache::class),
             Translator::class => new ScopedDefinition(Scope::TRANSIENT, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
         ]);
 
@@ -162,6 +181,7 @@ final class ContextualBindingTest extends TestCase
 
         $container = $builder->build();
         $translator = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $translator);
 
         self::assertInstanceOf(RedisCache::class, $translator->cache);
     }
@@ -176,10 +196,16 @@ final class ContextualBindingTest extends TestCase
             RedisCache::class => new ScopedDefinition(Scope::SINGLETON, RedisCache::class),
             ApcuCache::class => new ScopedDefinition(Scope::SINGLETON, ApcuCache::class),
             Translator::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
             SessionManager::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): SessionManager {
-                return new SessionManager($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new SessionManager($cache);
             }),
         ]);
 
@@ -194,7 +220,9 @@ final class ContextualBindingTest extends TestCase
         $container = $builder->build();
 
         $translator = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $translator);
         $session = $container->get(SessionManager::class);
+        self::assertInstanceOf(SessionManager::class, $session);
 
         self::assertInstanceOf(RedisCache::class, $translator->cache);
         self::assertInstanceOf(ApcuCache::class, $session->cache);
@@ -211,10 +239,12 @@ final class ContextualBindingTest extends TestCase
             \Psr\Log\LoggerInterface::class => new ScopedDefinition(Scope::SINGLETON, NullLogger::class),
             CustomLogger::class => new ScopedDefinition(Scope::SINGLETON, CustomLogger::class),
             MultiDep::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): MultiDep {
-                return new MultiDep(
-                    $c->get(CacheInterface::class),
-                    $c->get(\Psr\Log\LoggerInterface::class),
-                );
+                $cache = $c->get(CacheInterface::class);
+                $logger = $c->get(\Psr\Log\LoggerInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+                self::assertInstanceOf(\Psr\Log\LoggerInterface::class, $logger);
+
+                return new MultiDep($cache, $logger);
             }),
         ]);
 
@@ -228,6 +258,7 @@ final class ContextualBindingTest extends TestCase
 
         $container = $builder->build();
         $multi = $container->get(MultiDep::class);
+        self::assertInstanceOf(MultiDep::class, $multi);
 
         self::assertInstanceOf(RedisCache::class, $multi->cache);
         self::assertInstanceOf(CustomLogger::class, $multi->logger);
@@ -242,10 +273,16 @@ final class ContextualBindingTest extends TestCase
             CacheInterface::class => new ScopedDefinition(Scope::SINGLETON, FileCache::class),
             RedisCache::class => new ScopedDefinition(Scope::SINGLETON, RedisCache::class),
             Translator::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
             SessionManager::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): SessionManager {
-                return new SessionManager($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new SessionManager($cache);
             }),
         ]);
 
@@ -256,7 +293,9 @@ final class ContextualBindingTest extends TestCase
         $container = $builder->build();
 
         $translator = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $translator);
         $session = $container->get(SessionManager::class);
+        self::assertInstanceOf(SessionManager::class, $session);
 
         self::assertInstanceOf(RedisCache::class, $translator->cache);
         self::assertInstanceOf(FileCache::class, $session->cache);
@@ -271,7 +310,10 @@ final class ContextualBindingTest extends TestCase
             CacheInterface::class => new ScopedDefinition(Scope::SINGLETON, FileCache::class),
             RedisCache::class => new ScopedDefinition(Scope::SINGLETON, RedisCache::class),
             Translator::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
         ]);
 
@@ -293,12 +335,16 @@ final class ContextualBindingTest extends TestCase
         $builder->addDefinitions([
             CacheInterface::class => new ScopedDefinition(Scope::SINGLETON, FileCache::class),
             Translator::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
         ]);
 
         $container = $builder->build();
         $translator = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $translator);
 
         self::assertInstanceOf(FileCache::class, $translator->cache);
     }
@@ -314,7 +360,10 @@ final class ContextualBindingTest extends TestCase
             CacheInterface::class => new ScopedDefinition(Scope::SINGLETON, FileCache::class),
             RedisCache::class => new ScopedDefinition(Scope::SINGLETON, RedisCache::class),
             Translator::class => new ScopedDefinition(Scope::SCOPED, factory: static function (ContainerInterface $c): Translator {
-                return new Translator($c->get(CacheInterface::class));
+                $cache = $c->get(CacheInterface::class);
+                self::assertInstanceOf(CacheInterface::class, $cache);
+
+                return new Translator($cache);
             }),
         ]);
 
@@ -325,10 +374,12 @@ final class ContextualBindingTest extends TestCase
         $container = $builder->build();
 
         $t1 = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $t1);
         self::assertInstanceOf(RedisCache::class, $t1->cache);
 
         $provider->newContext();
         $t2 = $container->get(Translator::class);
+        self::assertInstanceOf(Translator::class, $t2);
         self::assertInstanceOf(RedisCache::class, $t2->cache);
 
         self::assertNotSame($t1, $t2);

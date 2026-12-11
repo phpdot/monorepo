@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Tests\Unit\SignInCode;
 
 use PHPdot\Contracts\Logs\TracerInterface;
-use PHPdot\Contracts\Security\Secret;
 use PHPdot\Crypto\Config\CryptoConfig;
 use PHPdot\Crypto\Crypto;
 use PHPdot\Crypto\Key;
@@ -33,7 +32,6 @@ use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
 use PHPdot\Iam\Devices\KnownDevices;
 use PHPdot\Iam\Identities\Types\UserIdentity;
-use PHPdot\Iam\SignInCode\Contract\CodeDeliveryInterface;
 use PHPdot\Iam\SignInCode\DatabaseSignInCodeStore;
 use PHPdot\Iam\SignInCode\SignInCodes;
 use PHPdot\Iam\Storage\IamSchema;
@@ -48,7 +46,6 @@ use PHPdot\RateLimit\RateLimiter;
 use PHPdot\RateLimit\Store\MemoryLimitStore;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 final class SignInCodesTest extends TestCase
 {
@@ -64,14 +61,7 @@ final class SignInCodesTest extends TestCase
 
     private SignInCodes $codes;
 
-    /**
-     * @var list<array{id: string, type: string, code: Secret, seconds: int}>
-     */
-    private array $mailed = [];
-
-    private bool $holds = false;
-
-    private bool $breaks = false;
+    private RecordingCodeDelivery $delivery;
 
     private bool $secondStepOn = false;
 
@@ -84,33 +74,10 @@ final class SignInCodesTest extends TestCase
         $this->clock = new TickingClock();
         $this->known = new KnownDevices(new DatabaseKnownDeviceStore($this->connection, $config), $this->clock);
         $this->tracer = new RecordingTracer();
-        $mailed = &$this->mailed;
-        $holds = &$this->holds;
-        $breaks = &$this->breaks;
-        $delivery = new class ($mailed, $holds, $breaks) implements CodeDeliveryInterface {
-            /**
-             * @param list<array{id: string, type: string, code: Secret, seconds: int}> $mailed
-             */
-            public function __construct(private array &$mailed, private bool &$holds, private bool &$breaks) {}
-
-            public function deliver(string $identityId, string $identityType, Secret $code, int $seconds): bool
-            {
-                if ($this->breaks) {
-                    throw new RuntimeException('the mail server is away');
-                }
-
-                if ($this->holds) {
-                    return false;
-                }
-
-                $this->mailed[] = ['id' => $identityId, 'type' => $identityType, 'code' => $code, 'seconds' => $seconds];
-
-                return true;
-            }
-        };
+        $this->delivery = new RecordingCodeDelivery();
         $this->codes = new SignInCodes(
             new DatabaseSignInCodeStore($this->connection, $config),
-            $delivery,
+            $this->delivery,
             new Crypto(new CryptoConfig(key: Key::generate())),
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
             $this->clock,
@@ -130,14 +97,14 @@ final class SignInCodesTest extends TestCase
         self::assertTrue($result->isPending(), 'not signed in yet');
         self::assertSame(['device'], $result->pendingAuth()?->current()->factors());
         self::assertTrue($this->codes->send($result->pendingAuth()));
-        self::assertCount(1, $this->mailed);
-        self::assertSame(['ada', 'user', 600], [$this->mailed[0]['id'], $this->mailed[0]['type'], $this->mailed[0]['seconds']]);
+        self::assertCount(1, $this->delivery->mailed);
+        self::assertSame(['ada', 'user', 600], [$this->delivery->mailed[0]['id'], $this->delivery->mailed[0]['type'], $this->delivery->mailed[0]['seconds']]);
 
-        $right = $this->mailed[0]['code']->reveal();
+        $right = $this->delivery->mailed[0]['code']->reveal();
 
         self::assertMatchesRegularExpression('/^[0-9]{6}$/D', $right);
         self::assertSame(0, $this->rows("id LIKE '%{$right}%' OR marker_hash LIKE '%{$right}%'"), 'the code is kept nowhere');
-        self::assertStringNotContainsString($right, json_encode([$this->tracer->logs, $this->mailed], JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString($right, json_encode([$this->tracer->logs, $this->delivery->mailed], JSON_THROW_ON_ERROR));
 
         self::assertSame('code_wrong', $engine->attempt(new SignInCodeCredentials($right === '111111' ? '222222' : '111111'))->reason);
         self::assertSame('unexpected_factor', $engine->attempt(new OtpCredentials($right))->reason, 'another step\'s page cannot answer for it');
@@ -227,13 +194,13 @@ final class SignInCodesTest extends TestCase
         $pending = $waiting['store']->get();
         self::assertNotNull($pending);
 
-        $this->holds = true;
+        $this->delivery->holds = true;
 
         self::assertFalse($this->codes->send($pending), 'the application would not write again so soon');
-        self::assertCount(1, $this->mailed);
+        self::assertCount(1, $this->delivery->mailed);
 
-        $this->holds = false;
-        $this->breaks = true;
+        $this->delivery->holds = false;
+        $this->delivery->breaks = true;
 
         self::assertFalse($this->codes->send($pending), 'a failing delivery is not an error for the person');
         self::assertContains('signin.code_delivery_failed', array_column($this->tracer->logs, 'message'));
@@ -252,7 +219,7 @@ final class SignInCodesTest extends TestCase
         $this->clock->pass(30);
 
         self::assertTrue($this->codes->send($pending));
-        self::assertCount(2, $this->mailed);
+        self::assertCount(2, $this->delivery->mailed);
         self::assertNotSame($earlier, $this->right());
         self::assertSame('code_wrong', $waiting['engine']->attempt(new SignInCodeCredentials($earlier))->reason);
         self::assertTrue($waiting['engine']->attempt(new SignInCodeCredentials($this->right()))->isAuthenticated());
@@ -295,7 +262,7 @@ final class SignInCodesTest extends TestCase
         self::assertSame('nothing_pending', $this->engine(new MemoryPendingAuthStore())->attempt(new SignInCodeCredentials('123456'))->reason);
         self::assertSame('invalid_credentials_type', new EmailCodeStage($store, $this->codes)(new OtpCredentials('123456'))->reason);
         self::assertSame(5, $this->codes->left('ada', 'user'));
-        self::assertSame([], $this->mailed);
+        self::assertSame([], $this->delivery->mailed);
     }
 
     /**
@@ -315,7 +282,7 @@ final class SignInCodesTest extends TestCase
 
     private function right(): string
     {
-        return $this->mailed[count($this->mailed) - 1]['code']->reveal();
+        return $this->delivery->mailed[count($this->delivery->mailed) - 1]['code']->reveal();
     }
 
     private function wrong(): string

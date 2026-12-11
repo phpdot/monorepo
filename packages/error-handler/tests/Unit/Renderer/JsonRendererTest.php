@@ -87,6 +87,7 @@ final class JsonRendererTest extends TestCase
         $decoded = $this->renderAndDecode($this->makeContext(isDevelopment: true));
 
         self::assertArrayHasKey('exception', $decoded);
+        self::assertIsArray($decoded['exception']);
         self::assertArrayHasKey('class', $decoded['exception']);
         self::assertArrayHasKey('message', $decoded['exception']);
         self::assertArrayHasKey('file', $decoded['exception']);
@@ -119,7 +120,10 @@ final class JsonRendererTest extends TestCase
         $context = $this->makeContext(isDevelopment: true, frames: $frames);
         $decoded = $this->renderAndDecode($context);
 
+        self::assertIsArray($decoded['exception']);
+        self::assertIsArray($decoded['exception']['trace']);
         self::assertCount(1, $decoded['exception']['trace']);
+        self::assertIsArray($decoded['exception']['trace'][0]);
         self::assertSame('/app/src/Foo.php', $decoded['exception']['trace'][0]['file']);
         self::assertSame(10, $decoded['exception']['trace'][0]['line']);
         self::assertSame('App\\Foo', $decoded['exception']['trace'][0]['class']);
@@ -136,7 +140,9 @@ final class JsonRendererTest extends TestCase
         $decoded = $this->renderAndDecode($context);
 
         self::assertArrayHasKey('solutions', $decoded);
+        self::assertIsArray($decoded['solutions']);
         self::assertCount(1, $decoded['solutions']);
+        self::assertIsArray($decoded['solutions'][0]);
         self::assertSame('Run migrations', $decoded['solutions'][0]['title']);
         self::assertSame('Execute php artisan migrate', $decoded['solutions'][0]['description']);
     }
@@ -240,6 +246,7 @@ final class JsonRendererTest extends TestCase
     {
         $decoded = $this->renderAndDecode($this->makeContext(isDevelopment: true));
 
+        self::assertIsArray($decoded['exception']);
         self::assertSame(\RuntimeException::class, $decoded['exception']['class']);
     }
 
@@ -273,7 +280,10 @@ final class JsonRendererTest extends TestCase
         ];
         $decoded = $this->renderAndDecode($this->makeContext(isDevelopment: true, solutions: $solutions));
 
+        self::assertIsArray($decoded['solutions']);
         self::assertCount(2, $decoded['solutions']);
+        self::assertIsArray($decoded['solutions'][0]);
+        self::assertIsArray($decoded['solutions'][1]);
         self::assertSame('Fix A', $decoded['solutions'][0]['title']);
         self::assertSame('Fix B', $decoded['solutions'][1]['title']);
     }
@@ -293,6 +303,9 @@ final class JsonRendererTest extends TestCase
         ];
         $decoded = $this->renderAndDecode($this->makeContext(isDevelopment: true, frames: $frames));
 
+        self::assertIsArray($decoded['exception']);
+        self::assertIsArray($decoded['exception']['trace']);
+        self::assertIsArray($decoded['exception']['trace'][0]);
         self::assertNull($decoded['exception']['trace'][0]['class']);
         self::assertNull($decoded['exception']['trace'][0]['function']);
     }
@@ -321,13 +334,15 @@ final class JsonRendererTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function renderAndDecode(ErrorContext $context): array
     {
         $renderer = new JsonRenderer();
         $output = $renderer->render($context);
+        $decoded = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
-        return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        return $decoded;
     }
 }

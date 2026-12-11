@@ -26,16 +26,19 @@ final class RedisAuthTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->host = getenv('REDIS_HOST') ?: '127.0.0.1';
-        $this->port = (int) (getenv('REDIS_AUTH_PORT') ?: 6381);
-        $this->password = getenv('REDIS_AUTH_PASS') ?: 'phpdot-secret';
+        $host = getenv('REDIS_HOST');
+        $port = getenv('REDIS_AUTH_PORT');
+        $password = getenv('REDIS_AUTH_PASS');
+        $this->host = $host === false || $host === '' ? '127.0.0.1' : $host;
+        $this->port = $port === false || $port === '' ? 6381 : (int) $port;
+        $this->password = $password === false || $password === '' ? 'phpdot-secret' : $password;
 
         try {
             $probe = new RedisConnection(new RedisConfig(host: $this->host, port: $this->port, password: $this->password, timeout: 0.5, maxRetries: 0));
             $probe->connect();
             $probe->close();
         } catch (\Throwable $e) {
-            $this->markTestSkipped('Passworded Redis is not available: ' . $e->getMessage());
+            self::markTestSkipped('Passworded Redis is not available: ' . $e->getMessage());
         }
     }
 

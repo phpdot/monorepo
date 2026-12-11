@@ -31,7 +31,9 @@ final class TraceLogWriterTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (glob($this->dir . '/*') ?: [] as $file) {
+        $files = glob($this->dir . '/*');
+
+        foreach ($files === false ? [] : $files as $file) {
             unlink($file);
         }
 
@@ -103,7 +105,7 @@ final class TraceLogWriterTest extends TestCase
             ]);
         }
 
-        $lines = array_filter(explode("\n", trim($this->read('app'))));
+        $lines = array_filter(explode("\n", trim($this->read('app'))), static fn(string $line): bool => $line !== '' && $line !== '0');
         self::assertCount(50, $lines);
     }
 
@@ -227,10 +229,14 @@ final class TraceLogWriterTest extends TestCase
         ]);
 
         $line = json_decode(trim($this->read('app')), true);
+        self::assertIsArray($line);
+        self::assertIsArray($line['context']);
         self::assertTrue($line['context']['encrypted']);
         self::assertStringNotContainsString('123-45-6789', $this->read('app'));
 
+        self::assertIsString($line['message']);
         $envelope = json_decode((new ChaChaEncryptor($key))->decrypt($line['message']), true);
+        self::assertIsArray($envelope);
         self::assertSame('SSN 123-45-6789', $envelope['message']);
         self::assertSame(['card' => '4111111111111111'], $envelope['context']);
     }

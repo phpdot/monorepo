@@ -44,7 +44,7 @@ final class SignupFormTest extends TestCase
                 (new StringType())->withError(TestErrorCode::UsernameRequired),
                 (new Min(3))->withError(TestErrorCode::UsernameTooShort),
                 (new Max(50))->withError(TestErrorCode::UsernameTooLong),
-                (new Unique(fn(mixed $v): bool => isset($this->takenUsernames[(string) $v])))
+                (new Unique(fn(mixed $v): bool => is_string($v) && isset($this->takenUsernames[$v])))
                     ->withError(TestErrorCode::Generic),
             ],
             'email' => [

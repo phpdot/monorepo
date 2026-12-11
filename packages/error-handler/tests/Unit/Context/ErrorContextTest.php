@@ -11,6 +11,7 @@ use PHPdot\ErrorHandler\Solution\Solution;
 use PHPdot\Http\Message\ServerRequest;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestInterface;
 
 final class ErrorContextTest extends TestCase
 {
@@ -140,7 +141,7 @@ final class ErrorContextTest extends TestCase
         null|\Throwable $exception = null,
         null|StackTrace $stackTrace = null,
         int $statusCode = 500,
-        mixed $request = 'NOT_SET',
+        null|ServerRequestInterface $request = null,
         array $environment = [],
         array $contextTabs = [],
         array $solutions = [],
@@ -150,7 +151,7 @@ final class ErrorContextTest extends TestCase
             exception: $exception ?? new \RuntimeException('test'),
             stackTrace: $stackTrace ?? new StackTrace(frames: []),
             statusCode: $statusCode,
-            request: $request === 'NOT_SET' ? null : $request,
+            request: $request,
             environment: $environment,
             context: $contextTabs,
             solutions: $solutions,

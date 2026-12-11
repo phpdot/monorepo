@@ -50,7 +50,7 @@ final class CeremonyTest extends TestCase
         self::assertNotSame('', $recordJson);
         self::assertTrue($records->exists(Base64Url::encode($sim->credentialId())));
 
-        $stored = json_decode($records->findByCredentialId(Base64Url::encode($sim->credentialId())), true);
+        $stored = self::decoded($records->findByCredentialId(Base64Url::encode($sim->credentialId())));
 
         self::assertSame(self::REGISTRATION_COUNT, $stored['counter']);
     }
@@ -66,7 +66,7 @@ final class CeremonyTest extends TestCase
 
         self::assertSame((new StaticUsers())->user()->handle, $resolved, 'finish answers the user handle');
 
-        $stored = json_decode($records->findByCredentialId(Base64Url::encode($sim->credentialId())), true);
+        $stored = self::decoded($records->findByCredentialId(Base64Url::encode($sim->credentialId())));
 
         self::assertSame(self::REGISTRATION_COUNT + 1, $stored['counter'], 'the counter write is mandatory — it is the clone detector');
     }
@@ -156,8 +156,9 @@ final class CeremonyTest extends TestCase
     {
         [$service, , ] = $this->service();
 
-        $creation = json_decode($service->beginRegistration((new StaticUsers())->user()), true);
-        $request = json_decode($service->beginAuthentication(null), true);
+        $creation = self::decoded($service->beginRegistration((new StaticUsers())->user()));
+        $request = self::decoded($service->beginAuthentication(null));
+        self::assertIsArray($creation['authenticatorSelection']);
 
         self::assertSame('required', $creation['authenticatorSelection']['userVerification']);
         self::assertSame('required', $creation['authenticatorSelection']['residentKey']);
@@ -200,7 +201,7 @@ final class CeremonyTest extends TestCase
         $request = $service->beginAuthentication(null);
         $handle = $service->finishAuthentication($sim->assertion($this->challengeOf($request), self::REGISTRATION_COUNT + 1, verified: false));
 
-        self::assertSame('preferred', json_decode($request, true)['userVerification']);
+        self::assertSame('preferred', self::decoded($request)['userVerification']);
         self::assertSame((new StaticUsers())->user()->handle, $handle);
     }
 
@@ -215,7 +216,7 @@ final class CeremonyTest extends TestCase
             $service->finishAuthentication($sim->assertion($challenge, self::REGISTRATION_COUNT - 1));
             self::fail('a counter that went back was accepted');
         } catch (CounterRegressedException) {
-            $stored = json_decode((string) $records->findByCredentialId(Base64Url::encode($sim->credentialId())), true);
+            $stored = self::decoded($records->findByCredentialId(Base64Url::encode($sim->credentialId())));
 
             self::assertSame(self::REGISTRATION_COUNT, $stored['counter']);
         }
@@ -292,8 +293,21 @@ final class CeremonyTest extends TestCase
      */
     private function challengeOf(string $optionsJson): string
     {
-        $decoded = json_decode($optionsJson, true);
+        $decoded = self::decoded($optionsJson);
+        self::assertIsString($decoded['challenge']);
 
         return Base64Url::decode($decoded['challenge']);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function decoded(string|null $json): array
+    {
+        self::assertIsString($json);
+        $decoded = json_decode($json, true);
+        self::assertIsArray($decoded);
+
+        return $decoded;
     }
 }

@@ -27,9 +27,9 @@ final class AttributeTest extends TestCase
     {
         $results = $this->scanner->scanDirectory(__DIR__ . '/Fixtures/Attribute');
 
-        $this->assertSame(Scope::SINGLETON, $results[SingletonFixture::class] ?? null);
-        $this->assertSame(Scope::SCOPED, $results[ScopedFixture::class] ?? null);
-        $this->assertSame(Scope::TRANSIENT, $results[TransientFixture::class] ?? null);
+        self::assertSame(Scope::SINGLETON, $results[SingletonFixture::class] ?? null);
+        self::assertSame(Scope::SCOPED, $results[ScopedFixture::class] ?? null);
+        self::assertSame(Scope::TRANSIENT, $results[TransientFixture::class] ?? null);
     }
 
     #[Test]
@@ -37,6 +37,6 @@ final class AttributeTest extends TestCase
     {
         $results = $this->scanner->scanDirectory(__DIR__ . '/Fixtures/Attribute');
 
-        $this->assertArrayNotHasKey(UntaggedFixture::class, $results);
+        self::assertArrayNotHasKey(UntaggedFixture::class, $results);
     }
 }

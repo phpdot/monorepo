@@ -38,9 +38,6 @@ final class ImageTest extends TestCase
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
             true,
         );
-        if ($png === false) {
-            self::fail('Bad PNG fixture.');
-        }
 
         $book = (new Sheets())->write($path);
         $sheet = $book->addSheet('S');

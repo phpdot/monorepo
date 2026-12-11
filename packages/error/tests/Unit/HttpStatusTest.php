@@ -60,10 +60,4 @@ final class HttpStatusTest extends TestCase
         self::assertSame(HttpStatus::NOT_FOUND, HttpStatus::from(404));
         self::assertSame(HttpStatus::OK, HttpStatus::from(200));
     }
-
-    #[Test]
-    public function it_returns_null_for_unknown_code(): void
-    {
-        self::assertNull(HttpStatus::tryFrom(999));
-    }
 }

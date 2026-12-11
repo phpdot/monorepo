@@ -163,9 +163,17 @@ final class PhpArrayLoaderTest extends TestCase
         $loader = $this->createLoader();
         $translations = $loader->loadAll('en');
 
-        foreach ($translations as $key => $value) {
-            self::assertIsString($value, "Value for key '{$key}' should be string");
-        }
+        self::assertSame([
+            'errors.forbidden' => 'Access denied',
+            'errors.not_found' => 'Page not found',
+            'js.buttons.cancel' => 'Cancel',
+            'js.buttons.save' => 'Save',
+            'js.errors.required' => '{field} is required',
+            'messages.goodbye' => 'Goodbye!',
+            'messages.greeting' => 'Hello from {_region_, select, JO {Jordan} SA {Saudi Arabia} other {the world}}!',
+            'messages.items' => '{count, plural, one {# item} other {# items}}',
+            'messages.welcome' => 'Welcome, {name}!',
+        ], $translations);
     }
 
     #[Test]

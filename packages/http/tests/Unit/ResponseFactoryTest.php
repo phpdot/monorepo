@@ -472,6 +472,7 @@ final class ResponseFactoryTest extends TestCase
         self::assertSame('application/problem+json', $response->getHeaderLine('Content-Type'));
 
         $body = json_decode((string) $response->getBody(), true);
+        self::assertIsArray($body);
         self::assertSame('https://example.com/not-found', $body['type']);
         self::assertSame('Not Found', $body['title']);
         self::assertSame(404, $body['status']);
@@ -485,6 +486,7 @@ final class ResponseFactoryTest extends TestCase
         $response = $this->factory->problem(status: 500);
 
         $body = json_decode((string) $response->getBody(), true);
+        self::assertIsArray($body);
 
         self::assertSame(500, $body['status']);
         self::assertSame('Internal Server Error', $body['title']);
@@ -503,6 +505,7 @@ final class ResponseFactoryTest extends TestCase
         );
 
         $body = json_decode((string) $response->getBody(), true);
+        self::assertIsArray($body);
 
         self::assertSame(['email' => 'required'], $body['errors']);
     }
@@ -513,6 +516,7 @@ final class ResponseFactoryTest extends TestCase
         $response = $this->factory->problem(status: 403);
 
         $body = json_decode((string) $response->getBody(), true);
+        self::assertIsArray($body);
 
         self::assertSame('Forbidden', $body['title']);
     }

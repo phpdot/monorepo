@@ -127,14 +127,14 @@ final class EnvelopesTest extends TestCase
         $context = new IdentityContext();
         $context->setCurrent($console = new CliIdentity());
 
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('it broke');
+
         try {
             new ActorRunner($context)->runAs('client:key-7', static fn(): never => throw new RuntimeException('it broke'));
-            self::fail('the failure was swallowed');
-        } catch (RuntimeException $failure) {
-            self::assertSame('it broke', $failure->getMessage());
+        } finally {
+            self::assertSame($console, $context->identity());
         }
-
-        self::assertSame($console, $context->identity());
     }
 
     #[Test]

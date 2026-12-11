@@ -24,8 +24,8 @@ final class ContextTest extends TestCase
 
         $ctx->set('key', $obj);
 
-        $this->assertTrue($ctx->has('key'));
-        $this->assertSame($obj, $ctx->get('key'));
+        self::assertTrue($ctx->has('key'));
+        self::assertSame($obj, $ctx->get('key'));
     }
 
     #[Test]
@@ -33,8 +33,8 @@ final class ContextTest extends TestCase
     {
         $ctx = new ArrayContext();
 
-        $this->assertFalse($ctx->has('key'));
-        $this->assertNull($ctx->get('key'));
+        self::assertFalse($ctx->has('key'));
+        self::assertNull($ctx->get('key'));
     }
 
     #[Test]
@@ -45,7 +45,7 @@ final class ContextTest extends TestCase
 
         $ctx->unset('key');
 
-        $this->assertFalse($ctx->has('key'));
+        self::assertFalse($ctx->has('key'));
     }
 
     #[Test]
@@ -57,8 +57,8 @@ final class ContextTest extends TestCase
 
         $ctx->reset();
 
-        $this->assertFalse($ctx->has('a'));
-        $this->assertFalse($ctx->has('b'));
+        self::assertFalse($ctx->has('a'));
+        self::assertFalse($ctx->has('b'));
     }
 
     // ─── ArrayContextProvider ───
@@ -71,7 +71,7 @@ final class ContextTest extends TestCase
         $a = $provider->getContext();
         $b = $provider->getContext();
 
-        $this->assertSame($a, $b);
+        self::assertSame($a, $b);
     }
 
     // ─── CallbackContextProvider ───
@@ -82,7 +82,7 @@ final class ContextTest extends TestCase
         $ctx = new ArrayContext();
         $provider = new CallbackContextProvider(fn() => $ctx);
 
-        $this->assertSame($ctx, $provider->getContext());
+        self::assertSame($ctx, $provider->getContext());
     }
 
     // ─── TestContextProvider ───
@@ -98,8 +98,8 @@ final class ContextTest extends TestCase
         $provider->newContext();
         $ctx2 = $provider->getContext();
 
-        $this->assertNotSame($ctx1, $ctx2);
-        $this->assertFalse($ctx2->has('key'));
+        self::assertNotSame($ctx1, $ctx2);
+        self::assertFalse($ctx2->has('key'));
     }
 
     #[Test]
@@ -113,6 +113,6 @@ final class ContextTest extends TestCase
 
         $provider->resetAll();
 
-        $this->assertFalse($provider->getContext()->has('key'));
+        self::assertFalse($provider->getContext()->has('key'));
     }
 }

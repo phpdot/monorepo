@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace PHPdot\Console\Tests\Unit\Cache;
 
 use PHPdot\Console\Cache\CommandCache;
+use PHPdot\Console\Tests\Fixtures\DependencyCommand;
+use PHPdot\Console\Tests\Fixtures\GreetCommand;
+use PHPdot\Console\Tests\Fixtures\MathAddCommand;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -35,7 +38,7 @@ final class CommandCacheTest extends TestCase
     {
         $cache = new CommandCache($this->tempDir . '/cache.php');
 
-        $cache->write(['greet' => 'App\\GreetCommand']);
+        $cache->write(['greet' => GreetCommand::class]);
 
         self::assertTrue($cache->has());
     }
@@ -46,7 +49,7 @@ final class CommandCacheTest extends TestCase
         $path = $this->tempDir . '/cache.php';
         $cache = new CommandCache($path);
 
-        $cache->write(['greet' => 'App\\GreetCommand']);
+        $cache->write(['greet' => GreetCommand::class]);
 
         self::assertFileExists($path);
     }
@@ -57,7 +60,7 @@ final class CommandCacheTest extends TestCase
         $path = $this->tempDir . '/nested/deep/cache.php';
         $cache = new CommandCache($path);
 
-        $cache->write(['greet' => 'App\\GreetCommand']);
+        $cache->write(['greet' => GreetCommand::class]);
 
         self::assertDirectoryExists($this->tempDir . '/nested/deep');
         self::assertFileExists($path);
@@ -76,12 +79,12 @@ final class CommandCacheTest extends TestCase
     {
         $cache = new CommandCache($this->tempDir . '/cache.php');
 
-        $cache->write(['greet' => 'App\\GreetCommand']);
+        $cache->write(['greet' => GreetCommand::class]);
 
         $result = $cache->read();
 
         self::assertIsArray($result);
-        self::assertSame(['greet' => 'App\\GreetCommand'], $result);
+        self::assertSame(['greet' => GreetCommand::class], $result);
     }
 
     #[Test]
@@ -90,7 +93,7 @@ final class CommandCacheTest extends TestCase
         $path = $this->tempDir . '/cache.php';
         $cache = new CommandCache($path);
 
-        $cache->write(['greet' => 'App\\GreetCommand']);
+        $cache->write(['greet' => GreetCommand::class]);
         self::assertFileExists($path);
 
         $cache->clear();
@@ -113,9 +116,9 @@ final class CommandCacheTest extends TestCase
         $cache = new CommandCache($this->tempDir . '/cache.php');
 
         $data = [
-            'greet' => 'App\\GreetCommand',
-            'math:add' => 'App\\MathAddCommand',
-            'dep:test' => 'App\\DependencyCommand',
+            'greet' => GreetCommand::class,
+            'math:add' => MathAddCommand::class,
+            'dep:test' => DependencyCommand::class,
         ];
 
         $cache->write($data);
@@ -129,7 +132,7 @@ final class CommandCacheTest extends TestCase
         $path = $this->tempDir . '/cache.php';
         $cache = new CommandCache($path);
 
-        $cache->write(['greet' => 'App\\GreetCommand']);
+        $cache->write(['greet' => GreetCommand::class]);
 
         $contents = file_get_contents($path);
         self::assertIsString($contents);

@@ -308,7 +308,7 @@ final class DefaultRoleManagerTest extends TestCase
     {
         $manager->saveRole(new RoleSaveDTO(id: null, name: 'hr-editor'));
 
-        return $roles->findOne(new RolesFilterDTO(name: 'hr-editor'))?->id ?? 0;
+        return $roles->findOne(new RolesFilterDTO(name: 'hr-editor'))->id ?? 0;
     }
 
     /**

@@ -32,7 +32,7 @@ final class ManifestTest extends TestCase
      */
     private function write(array $outputs): void
     {
-        file_put_contents($this->metafile, (string) json_encode(['outputs' => $outputs], JSON_THROW_ON_ERROR));
+        file_put_contents($this->metafile, json_encode(['outputs' => $outputs], JSON_THROW_ON_ERROR));
     }
 
     public function testResolvesJsAndCssForTheSameEntryPoint(): void
@@ -120,7 +120,7 @@ final class ManifestTest extends TestCase
         // test rather than hardcoding one.
         $absoluteSource = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'app-source' . DIRECTORY_SEPARATOR . 'dep.ts';
 
-        file_put_contents($verbose, (string) json_encode([
+        file_put_contents($verbose, json_encode([
             'inputs' => [
                 'app.ts' => ['imports' => [['path' => $absoluteSource]]],
             ],

@@ -37,6 +37,8 @@ final class FileDriverTest extends TestCase
         );
 
         foreach ($items as $item) {
+            self::assertInstanceOf(\SplFileInfo::class, $item);
+
             if ($item->isDir()) {
                 rmdir($item->getPathname());
             } else {
@@ -107,10 +109,7 @@ final class FileDriverTest extends TestCase
 
         self::assertSame('value', $this->driver->get('key'));
 
-        $deadline = microtime(true) + 5.0;
-        while ($this->driver->get('key') !== null && microtime(true) < $deadline) {
-            usleep(100_000);
-        }
+        $this->waitUntilGone('key');
 
         self::assertNull($this->driver->get('key'));
     }
@@ -170,5 +169,13 @@ final class FileDriverTest extends TestCase
         self::assertNull($this->driver->get('a'));
         self::assertNull($this->driver->get('b'));
         self::assertSame('3', $this->driver->get('c'));
+    }
+
+    private function waitUntilGone(string $key): void
+    {
+        $deadline = microtime(true) + 5.0;
+        while ($this->driver->get($key) !== null && microtime(true) < $deadline) {
+            usleep(100_000);
+        }
     }
 }

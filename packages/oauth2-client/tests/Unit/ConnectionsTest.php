@@ -162,15 +162,15 @@ final class ConnectionsTest extends TestCase
         ];
 
         self::assertSame(1, $refresher->pass(self::NOW + 3001));
-        self::assertSame(['refresh_token', 'refresh-1', 'the-client', 'the-client-secret'], [$this->provider->posted[0]['grant_type'], $this->provider->posted[0]['refresh_token'], $this->provider->posted[0]['client_id'], $this->provider->posted[0]['client_secret']]);
+        self::assertSame(['refresh_token', 'refresh-1', 'the-client', 'the-client-secret'], [$this->provider->posted()[0]['grant_type'], $this->provider->posted()[0]['refresh_token'], $this->provider->posted()[0]['client_id'], $this->provider->posted()[0]['client_secret']]);
         self::assertSame('https://provider.test/token', $this->provider->urls[0]);
         self::assertSame('access-2', $this->connections->accessToken($id, self::NOW + 3700)->reveal(), 'whoever reads never waited');
         self::assertSame(0, $refresher->pass(self::NOW + 3002), 'renewed and let go: nothing is due');
 
         self::assertSame(1, $refresher->pass(self::NOW + 6500));
-        self::assertSame('refresh-2', $this->provider->posted[1]['refresh_token'], 'the rotated refresh token was the one kept');
+        self::assertSame('refresh-2', $this->provider->posted()[1]['refresh_token'], 'the rotated refresh token was the one kept');
         self::assertSame(1, $refresher->pass(self::NOW + 10000));
-        self::assertSame('refresh-2', $this->provider->posted[2]['refresh_token'], 'a provider that returns none leaves the kept one');
+        self::assertSame('refresh-2', $this->provider->posted()[2]['refresh_token'], 'a provider that returns none leaves the kept one');
         self::assertSame('access-4', $this->connections->accessToken($id, self::NOW + 10001)->reveal());
         self::assertSame([], $this->events->events);
     }

@@ -36,10 +36,10 @@ final class ConfigurationDtoTest extends TestCase
     {
         $dto = $this->config->dto('database', DatabaseConfig::class);
 
-        self::assertIsString($dto->host);
-        self::assertIsInt($dto->port);
-        self::assertIsString($dto->name);
-        self::assertIsBool($dto->debug);
+        self::assertSame('localhost', $dto->host);
+        self::assertSame(3306, $dto->port);
+        self::assertSame('testdb', $dto->name);
+        self::assertFalse($dto->debug);
     }
 
     #[Test]

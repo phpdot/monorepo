@@ -81,7 +81,7 @@ final class WorkerRecycleTest extends ServerTestCase
 
         $this->readUntil($socket, 'tick-3', 'stream never started ticking');
 
-        $pid = proc_get_status($this->process)['pid'];
+        $pid = proc_get_status($this->runner())['pid'];
         posix_kill($pid, SIGUSR1);
 
         $this->readUntil($socket, 'tick-15', 'stream died across the worker reload');
@@ -97,7 +97,7 @@ final class WorkerRecycleTest extends ServerTestCase
         self::assertIsResource($this->process);
 
         $this->waitUntilSignallable();
-        $master = proc_get_status($this->process)['pid'];
+        $master = proc_get_status($this->runner())['pid'];
         $before = $this->childPids($master);
         self::assertGreaterThanOrEqual(2, count($before), 'fixture should run at least two workers');
 
@@ -133,7 +133,7 @@ final class WorkerRecycleTest extends ServerTestCase
         self::assertIsResource($this->process);
 
         $this->waitUntilSignallable();
-        posix_kill(proc_get_status($this->process)['pid'], SIGUSR1);
+        posix_kill(proc_get_status($this->runner())['pid'], SIGUSR1);
 
         $deadline = microtime(true) + 7.0;
         $served = 0;
@@ -152,7 +152,7 @@ final class WorkerRecycleTest extends ServerTestCase
         self::assertGreaterThan(0, $served, 'server never answered during the watchdog window');
 
         self::assertTrue(
-            proc_get_status($this->process)['running'],
+            proc_get_status($this->runner())['running'],
             'the master died within the watchdog window after a reload',
         );
 
@@ -188,7 +188,9 @@ final class WorkerRecycleTest extends ServerTestCase
         if (is_dir('/proc')) {
             $pids = [];
 
-            foreach (glob('/proc/[0-9]*/status') ?: [] as $status) {
+            $statuses = glob('/proc/[0-9]*/status');
+
+            foreach ($statuses === false ? [] : $statuses as $status) {
                 $content = (string) @file_get_contents($status);
 
                 if (preg_match('/^PPid:\s+(\d+)$/m', $content, $m) === 1 && (int) $m[1] === $master) {
@@ -203,7 +205,9 @@ final class WorkerRecycleTest extends ServerTestCase
 
         $pids = [];
 
-        foreach (preg_split('/\s+/', trim($raw)) ?: [] as $chunk) {
+        $chunks = preg_split('/\s+/', trim($raw));
+
+        foreach ($chunks === false ? [] : $chunks as $chunk) {
             if (ctype_digit($chunk)) {
                 $pids[] = (int) $chunk;
             }

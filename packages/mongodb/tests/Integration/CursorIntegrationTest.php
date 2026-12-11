@@ -55,8 +55,7 @@ final class CursorIntegrationTest extends TestCase
 
         $cursor = $this->collection->find()->execute();
         $names = [];
-        foreach ($cursor as $index => $doc) {
-            self::assertIsInt($index);
+        foreach ($cursor as $doc) {
             self::assertInstanceOf(Document::class, $doc);
             $names[] = $doc->name;
         }
@@ -76,7 +75,6 @@ final class CursorIntegrationTest extends TestCase
         $docs = $this->collection->find()->execute()->toArray();
 
         self::assertCount(2, $docs);
-        self::assertContainsOnlyInstancesOf(Document::class, $docs);
     }
 
     #[Test]

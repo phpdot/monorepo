@@ -19,8 +19,8 @@ final class ContainerDispatcherTest extends TestCase
     #[Test]
     public function resolvesTheHandlerPerRequestAndDelegates(): void
     {
-        $request = $this->createStub(ServerRequestInterface::class);
-        $response = $this->createStub(ResponseInterface::class);
+        $request = self::createStub(ServerRequestInterface::class);
+        $response = self::createStub(ResponseInterface::class);
 
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->expects(self::once())->method('handle')->with($request)->willReturn($response);
@@ -36,12 +36,12 @@ final class ContainerDispatcherTest extends TestCase
     #[Test]
     public function throwsWhenTheResolvedServiceIsNotAHandler(): void
     {
-        $container = $this->createStub(ContainerInterface::class);
+        $container = self::createStub(ContainerInterface::class);
         $container->method('get')->willReturn(new stdClass());
 
         $dispatcher = new ContainerDispatcher($container, RequestHandlerInterface::class);
 
         $this->expectException(RuntimeException::class);
-        $dispatcher->handle($this->createStub(ServerRequestInterface::class));
+        $dispatcher->handle(self::createStub(ServerRequestInterface::class));
     }
 }

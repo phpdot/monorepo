@@ -79,7 +79,7 @@ final class RememberMeMiddlewareTest extends TestCase
 
     private DatabaseConnection $connection;
 
-    /** @var array<string, mixed> */
+    /** @var array<string, object> */
     private array $services = [];
 
     private SignedInDevices $devices;
@@ -113,7 +113,7 @@ final class RememberMeMiddlewareTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $services
+     * @param array<string, object> $services
      */
     private function middleware(IamConfig $config, array $services): RememberMeMiddleware
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Integration;
 
+use Closure;
 use PHPdot\Event\Event\StoppableEvent;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\ListenerProvider;
@@ -25,36 +26,42 @@ final class StopPropagationTest extends TestCase
         $provider->addListener(RouteMatchEvent::class, 'fallbackResolver', order: 3);
 
         $services = [
-            'apiResolver' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'apiResolver' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(RouteMatchEvent $event): void
                 {
                     if (str_starts_with($event->path, '/api/')) {
-                        $this->log[] = 'api';
+                        ($this->log)('api');
                         $event->matched = 'api';
                         $event->stopPropagation();
                     }
                 }
             },
-            'webResolver' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'webResolver' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(RouteMatchEvent $event): void
                 {
-                    $this->log[] = 'web';
+                    ($this->log)('web');
                     $event->matched = 'web';
                 }
             },
-            'fallbackResolver' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'fallbackResolver' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(RouteMatchEvent $event): void
                 {
-                    $this->log[] = 'fallback';
+                    ($this->log)('fallback');
                 }
             },
         ];
@@ -78,26 +85,30 @@ final class StopPropagationTest extends TestCase
         $provider->addListener(RouteMatchEvent::class, 'webResolver', order: 2);
 
         $services = [
-            'apiResolver' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'apiResolver' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(RouteMatchEvent $event): void
                 {
                     if (str_starts_with($event->path, '/api/')) {
-                        $this->log[] = 'api';
+                        ($this->log)('api');
                         $event->stopPropagation();
                     }
                     // Does NOT stop for non-api paths
                 }
             },
-            'webResolver' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'webResolver' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(RouteMatchEvent $event): void
                 {
-                    $this->log[] = 'web';
+                    ($this->log)('web');
                     $event->matched = 'web';
                 }
             },
@@ -122,22 +133,26 @@ final class StopPropagationTest extends TestCase
         $provider->addListener(NonStoppableEvent::class, 'handlerB', order: 2);
 
         $services = [
-            'handlerA' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'handlerA' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(object $event): void
                 {
-                    $this->log[] = 'A';
+                    ($this->log)('A');
                 }
             },
-            'handlerB' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'handlerB' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(object $event): void
                 {
-                    $this->log[] = 'B';
+                    ($this->log)('B');
                 }
             },
         ];

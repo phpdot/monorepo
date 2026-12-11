@@ -91,6 +91,8 @@ final class StreamHandlerTest extends TestCase
     #[Test]
     public function silentOnPermissionError(): void
     {
+        $this->expectNotToPerformAssertions();
+
         $handler = new StreamHandler('/proc/nonexistent/test.log', new JsonFormatter(), LogLevel::DEBUG);
 
         // Should not throw
@@ -102,8 +104,6 @@ final class StreamHandlerTest extends TestCase
             'channel' => 'app',
             'context' => [],
         ]);
-
-        self::assertTrue(true);
     }
 
     #[Test]

@@ -214,7 +214,9 @@ final class PaginationTest extends TestCase
         do {
             $page = $this->collection->find()->cursorPaginateBy('at', -1, 4, $cursor);
             foreach ($page->items as $document) {
-                $seen[] = $document->n;
+                $n = $document->n;
+                self::assertIsInt($n);
+                $seen[] = $n;
             }
             $cursor = $page->next_cursor;
             $pages++;

@@ -17,6 +17,7 @@ use PHPdot\Container\Testing\TestContextProvider;
 
 use function PHPdot\Container\transient;
 
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -41,7 +42,7 @@ final class InterfaceBindingTest extends TestCase
 
         $instance = $container->get(BugTestInterface::class);
 
-        $this->assertInstanceOf(BugTestImplementation::class, $instance);
+        self::assertInstanceOf(BugTestImplementation::class, $instance);
     }
 
     #[Test]
@@ -54,8 +55,8 @@ final class InterfaceBindingTest extends TestCase
         $a = $container->get(BugTestInterface::class);
         $b = $container->get(BugTestInterface::class);
 
-        $this->assertInstanceOf(BugTestImplementation::class, $a);
-        $this->assertNotSame($a, $b);
+        self::assertInstanceOf(BugTestImplementation::class, $a);
+        self::assertNotSame($a, $b);
     }
 
     #[Test]
@@ -71,7 +72,7 @@ final class InterfaceBindingTest extends TestCase
 
         $b = $container->get(BugTestInterface::class);
 
-        $this->assertNotSame($a, $b);
+        self::assertNotSame($a, $b);
     }
 
     // ─── Bug #2: FactoryInterface escape hatch ───
@@ -88,7 +89,7 @@ final class InterfaceBindingTest extends TestCase
 
         $instance = $factory->make(BugTestInterface::class);
 
-        $this->assertInstanceOf(BugTestImplementation::class, $instance);
+        self::assertInstanceOf(BugTestImplementation::class, $instance);
     }
 
     #[Test]
@@ -99,7 +100,7 @@ final class InterfaceBindingTest extends TestCase
         /** @var FactoryInterface $factory */
         $factory = $container->get(FactoryInterface::class);
 
-        $this->assertInstanceOf(ScopedContainer::class, $factory);
+        self::assertInstanceOf(ScopedContainer::class, $factory);
     }
 
     // ─── Bug #3: ContainerInterface resolves through ScopedContainer ───
@@ -112,7 +113,7 @@ final class InterfaceBindingTest extends TestCase
         /** @var ContainerInterface $resolved */
         $resolved = $container->get(ContainerInterface::class);
 
-        $this->assertInstanceOf(ScopedContainer::class, $resolved);
+        self::assertInstanceOf(ScopedContainer::class, $resolved);
     }
 
     #[Test]
@@ -127,7 +128,7 @@ final class InterfaceBindingTest extends TestCase
 
         $instance = $resolved->get(BugTestInterface::class);
 
-        $this->assertInstanceOf(BugTestImplementation::class, $instance);
+        self::assertInstanceOf(BugTestImplementation::class, $instance);
     }
 
     #[Test]
@@ -141,7 +142,7 @@ final class InterfaceBindingTest extends TestCase
         /** @var ServiceWithContainer $service */
         $service = $container->get(ServiceWithContainer::class);
 
-        $this->assertInstanceOf(BugTestImplementation::class, $service->resolve());
+        self::assertInstanceOf(BugTestImplementation::class, $service->resolve());
     }
 
     // ─── Helper ───
@@ -182,6 +183,9 @@ class ServiceWithContainer
 
     public function resolve(): object
     {
-        return $this->container->get(BugTestInterface::class);
+        $service = $this->container->get(BugTestInterface::class);
+        Assert::assertIsObject($service);
+
+        return $service;
     }
 }

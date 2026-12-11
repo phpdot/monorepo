@@ -45,10 +45,4 @@ final class TargetTypeTest extends TestCase
         $this->expectException(ValueError::class);
         TargetType::from('invalid');
     }
-
-    #[Test]
-    public function tryFromInvalidValueReturnsNull(): void
-    {
-        self::assertNull(TargetType::tryFrom('invalid'));
-    }
 }

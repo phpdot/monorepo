@@ -34,7 +34,7 @@ final class SecurityLimitsTest extends TestCase
 
         // Should not throw - truncates instead
         $email = MailParser::parse($raw, $config);
-        $this->assertSame('Test', $email->subject);
+        self::assertSame('Test', $email->subject);
     }
 
     public function testHeaderSizeLimitStrict(): void
@@ -68,6 +68,8 @@ final class SecurityLimitsTest extends TestCase
 
     public function testNestingDepthLimitLenient(): void
     {
+        $this->expectNotToPerformAssertions();
+
         $config = new ParserConfig(strict: false, maxNestingDepth: 2);
 
         $raw = "Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n";
@@ -82,15 +84,14 @@ final class SecurityLimitsTest extends TestCase
         $raw .= "--b1--\r\n";
 
         // Should not throw in lenient mode
-        $email = MailParser::parse($raw, $config);
-        $this->assertNotNull($email);
+        MailParser::parse($raw, $config);
     }
 
     public function testDefaultConfigParsesSafely(): void
     {
         $raw = "Subject: Test\r\n\r\nSimple body";
         $email = MailParser::parse($raw);
-        $this->assertSame('Test', $email->subject);
+        self::assertSame('Test', $email->subject);
     }
 
     public function testLargeNumberOfHeaders(): void
@@ -103,7 +104,7 @@ final class SecurityLimitsTest extends TestCase
 
         // Should parse without hanging
         $email = MailParser::parse($raw);
-        $this->assertNotNull($email->text);
+        self::assertNotNull($email->text);
     }
 
     public function testBoundaryGuessingIsLinear(): void
@@ -120,8 +121,8 @@ final class SecurityLimitsTest extends TestCase
         $started = microtime(true);
         $email = MailParser::parse($raw);
 
-        $this->assertSame('Test', $email->subject);
-        $this->assertLessThan(1.0, microtime(true) - $started);
+        self::assertSame('Test', $email->subject);
+        self::assertLessThan(1.0, microtime(true) - $started);
     }
 
     public function testBoundaryIsGuessedFromRepeatedDelimiters(): void
@@ -130,7 +131,7 @@ final class SecurityLimitsTest extends TestCase
             . "--edge\r\nContent-Type: text/plain\r\n\r\nfirst\r\n--edge\r\nContent-Type: text/plain\r\n\r\nsecond\r\n--edge--\r\n";
         $email = MailParser::parse($raw);
 
-        $this->assertStringContainsString('first', (string) $email->text);
+        self::assertStringContainsString('first', (string) $email->text);
     }
 
     public function testEncodedDisplayNameNeverBecomesAnAddress(): void
@@ -138,15 +139,15 @@ final class SecurityLimitsTest extends TestCase
         // An encoded word is a phrase token: decoded only after the list is split, it stays the name it spells.
         $email = MailParser::parse("From: =?UTF-8?Q?Bank_=3Cceo=40bank.example=3E=2C?= <a@attacker.example>\r\nSubject: t\r\n\r\nx");
 
-        $this->assertSame('a@attacker.example', $email->from?->address);
-        $this->assertSame('Bank <ceo@bank.example>,', $email->from?->name);
+        self::assertSame('a@attacker.example', $email->from?->address);
+        self::assertSame('Bank <ceo@bank.example>,', $email->from->name);
     }
 
     public function testEncodedDisplayNameWithSpecialsKeepsItsSender(): void
     {
         $email = MailParser::parse("From: =?UTF-8?q?S=C3=A9bastien_Almiron_=5B_Netim_=5D?=\t<newsletter@netim.com>\r\nSubject: t\r\n\r\nx");
 
-        $this->assertSame('newsletter@netim.com', $email->from?->address);
-        $this->assertSame('Sébastien Almiron [ Netim ]', $email->from?->name);
+        self::assertSame('newsletter@netim.com', $email->from?->address);
+        self::assertSame('Sébastien Almiron [ Netim ]', $email->from->name);
     }
 }

@@ -27,7 +27,7 @@ final class SwooleContextTest extends TestCase
             return $ctx->has('key') && $ctx->get('key') === $obj;
         });
 
-        $this->assertTrue($result);
+        self::assertTrue($result);
     }
 
     public function testGetReturnsNullForMissing(): void
@@ -38,7 +38,7 @@ final class SwooleContextTest extends TestCase
             return $ctx->get('missing') === null && !$ctx->has('missing');
         });
 
-        $this->assertTrue($result);
+        self::assertTrue($result);
     }
 
     public function testUnset(): void
@@ -51,7 +51,7 @@ final class SwooleContextTest extends TestCase
             return !$ctx->has('key');
         });
 
-        $this->assertTrue($result);
+        self::assertTrue($result);
     }
 
     public function testReset(): void
@@ -65,7 +65,7 @@ final class SwooleContextTest extends TestCase
             return !$ctx->has('a') && !$ctx->has('b');
         });
 
-        $this->assertTrue($result);
+        self::assertTrue($result);
     }
 
     // ─── Coroutine isolation ───
@@ -109,7 +109,7 @@ final class SwooleContextTest extends TestCase
             return $result1 === true && $result2 === true;
         });
 
-        $this->assertTrue($result);
+        self::assertTrue($result);
     }
 
     public function testCoroutineContextNotVisibleFromAnother(): void
@@ -134,7 +134,7 @@ final class SwooleContextTest extends TestCase
             return $channel->pop(1.0) === true;
         });
 
-        $this->assertTrue($result);
+        self::assertTrue($result);
     }
 
     // ─── SwooleContextProvider ───
@@ -148,7 +148,7 @@ final class SwooleContextTest extends TestCase
             return $ctx instanceof SwooleContext;
         });
 
-        $this->assertTrue($result);
+        self::assertTrue($result);
     }
 
     public function testProviderReturnsFallbackOutsideCoroutine(): void
@@ -156,7 +156,7 @@ final class SwooleContextTest extends TestCase
         $provider = new SwooleContextProvider();
         $ctx = $provider->getContext();
 
-        $this->assertInstanceOf(ArrayContext::class, $ctx);
+        self::assertInstanceOf(ArrayContext::class, $ctx);
     }
 
     public function testProviderFallbackIsSameInstance(): void
@@ -165,7 +165,7 @@ final class SwooleContextTest extends TestCase
         $a = $provider->getContext();
         $b = $provider->getContext();
 
-        $this->assertSame($a, $b);
+        self::assertSame($a, $b);
     }
 
     // ─── Helper ───
@@ -186,6 +186,8 @@ final class SwooleContextTest extends TestCase
         Coroutine\run(function () use ($callback, &$result): void {
             $result = $callback();
         });
+
+        self::assertNotNull($result);
 
         return $result;
     }

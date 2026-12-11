@@ -357,6 +357,8 @@ final class Psr3WriterTest extends TestCase
         $sealed = json_decode($this->encryptor()->decrypt($call['message']), true);
         self::assertIsArray($sealed);
         self::assertSame('span charge', $sealed['message']);
+        self::assertIsArray($sealed['context']);
+        self::assertIsArray($sealed['context']['attributes']);
         self::assertSame('server', $sealed['context']['kind']);
         self::assertSame('error', $sealed['context']['status']);
         self::assertSame('declined', $sealed['context']['status_message']);
@@ -407,11 +409,13 @@ final class Psr3WriterTest extends TestCase
 
     /**
      * A PSR-3 logger that records every forwarded call for assertions.
+     *
+     * @return AbstractLogger&object{calls: list<array{level: mixed, message: string, context: array<mixed>}>}
      */
-    private function logger(): object
+    private function logger(): AbstractLogger
     {
         return new class extends AbstractLogger {
-            /** @var list<array{level: mixed, message: string, context: array<string, mixed>}> */
+            /** @var list<array{level: mixed, message: string, context: array<mixed>}> */
             public array $calls = [];
 
             public function log(mixed $level, string|Stringable $message, array $context = []): void

@@ -8,6 +8,10 @@ use PHPdot\Container\Scope;
 use PHPdot\Package\Generator\ManifestGenerator;
 use PHPdot\Package\Scanner\PackageMeta;
 use PHPdot\Package\Scanner\ScannedClass;
+use PHPdot\Package\Tests\Fixtures\InheritedService;
+use PHPdot\Package\Tests\Fixtures\SampleConfig;
+use PHPdot\Package\Tests\Fixtures\SampleInterface;
+use PHPdot\Package\Tests\Fixtures\SimpleService;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -24,7 +28,7 @@ final class ManifestGeneratorTest extends TestCase
     public function it_generates_valid_php(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Svc', Scope::SINGLETON, [], [], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'app/pkg'),
         ]);
 
         $tokens = token_get_all($output);
@@ -35,8 +39,8 @@ final class ManifestGeneratorTest extends TestCase
     public function it_groups_by_package(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('A\\Svc', Scope::SINGLETON, [], [], null, 'pkg/a'),
-            new ScannedClass('B\\Svc', Scope::SCOPED, [], [], null, 'pkg/b'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'pkg/a'),
+            new ScannedClass(InheritedService::class, Scope::SCOPED, [], [], null, 'pkg/b'),
         ]);
 
         self::assertStringContainsString('pkg/a', $output);
@@ -47,10 +51,10 @@ final class ManifestGeneratorTest extends TestCase
     public function it_includes_services(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\MySvc', Scope::SINGLETON, [], [], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'app/pkg'),
         ]);
 
-        self::assertStringContainsString('App\\\\MySvc', $output);
+        self::assertStringContainsString(str_replace('\\', '\\\\', SimpleService::class), $output);
         self::assertStringContainsString('SINGLETON', $output);
     }
 
@@ -58,7 +62,7 @@ final class ManifestGeneratorTest extends TestCase
     public function it_includes_configs(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Cfg', Scope::SINGLETON, [], [], 'myapp', 'app/pkg'),
+            new ScannedClass(SampleConfig::class, Scope::SINGLETON, [], [], 'myapp', 'app/pkg'),
         ]);
 
         self::assertStringContainsString('myapp', $output);
@@ -68,11 +72,11 @@ final class ManifestGeneratorTest extends TestCase
     public function it_includes_bindings(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Impl', Scope::SINGLETON, [], ['App\\Iface'], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [SampleInterface::class], null, 'app/pkg'),
         ]);
 
-        self::assertStringContainsString('App\\\\Iface', $output);
-        self::assertStringContainsString('App\\\\Impl', $output);
+        self::assertStringContainsString(str_replace('\\', '\\\\', SampleInterface::class), $output);
+        self::assertStringContainsString(str_replace('\\', '\\\\', SimpleService::class), $output);
     }
 
     #[Test]
@@ -125,7 +129,7 @@ final class ManifestGeneratorTest extends TestCase
         ];
 
         $output = $this->generator->generate([
-            new ScannedClass('App\\Svc', Scope::SINGLETON, [], [], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'app/pkg'),
         ], $packages);
 
         self::assertStringContainsString('My awesome package.', $output);
@@ -137,7 +141,7 @@ final class ManifestGeneratorTest extends TestCase
     public function it_uses_hand_formatted_output(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Svc', Scope::SINGLETON, [], [], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'app/pkg'),
         ]);
 
         self::assertStringNotContainsString('array (', $output);

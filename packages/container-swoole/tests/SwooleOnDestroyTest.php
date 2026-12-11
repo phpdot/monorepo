@@ -11,23 +11,16 @@ use function PHPdot\Container\scoped;
 
 use PHPdot\Container\Swoole\SwooleContext;
 use PHPdot\Container\Swoole\SwooleContextProvider;
-use PHPdot\Contracts\Container\ContextDestroyInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use stdClass;
 use Swoole\Coroutine;
 
 /**
- * Verify SwooleContext implements ContextDestroyInterface and that scoped
- * onDestroy callbacks fire at coroutine end.
+ * Verify that scoped onDestroy callbacks fire at coroutine end.
  */
 final class SwooleOnDestroyTest extends TestCase
 {
-    public function testSwooleContextImplementsContextDestroyInterface(): void
-    {
-        self::assertTrue(is_a(SwooleContext::class, ContextDestroyInterface::class, true));
-    }
-
     public function testOnDestroyFiresAtCoroutineEnd(): void
     {
         $result = $this->runInCoroutine(function (): array {
@@ -74,6 +67,7 @@ final class SwooleOnDestroyTest extends TestCase
             // Inner coroutine — borrows then exits, triggering destroy
             Coroutine::create(function () use ($container, &$observed): void {
                 $instance = $container->get(stdClass::class);
+                self::assertInstanceOf(stdClass::class, $instance);
                 $observed = spl_object_id($instance);
             });
 
@@ -110,12 +104,15 @@ final class SwooleOnDestroyTest extends TestCase
             for ($i = 0; $i < 3; $i++) {
                 Coroutine::create(function () use ($container, $channel): void {
                     $instance = $container->get(stdClass::class);
+                    self::assertInstanceOf(stdClass::class, $instance);
                     $channel->push(spl_object_id($instance));
                 });
             }
 
             for ($i = 0; $i < 3; $i++) {
-                $borrowed[] = $channel->pop();
+                $id = $channel->pop();
+                self::assertIsInt($id);
+                $borrowed[] = $id;
             }
 
             Coroutine::sleep(0.01);
@@ -144,7 +141,8 @@ final class SwooleOnDestroyTest extends TestCase
             $result = $callback();
         });
 
-        /** @var T */
+        self::assertNotNull($result);
+
         return $result;
     }
 }

@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
+use SplFileInfo;
 
 use function str_replace;
 
@@ -34,6 +35,8 @@ final class CoroutineSafetyTest extends TestCase
         );
 
         foreach ($iterator as $file) {
+            self::assertInstanceOf(SplFileInfo::class, $file);
+
             if ($file->getExtension() !== 'php') {
                 continue;
             }

@@ -41,7 +41,7 @@ final class CacheTest extends TestCase
         );
 
         // Accessing a value triggers loading
-        $config->get('app.name');
+        self::assertSame('TestApp', $config->get('app.name'));
 
         self::assertFileExists($this->cacheFile);
     }
@@ -76,7 +76,7 @@ final class CacheTest extends TestCase
         );
 
         // Populate cache
-        $config->get('app.name');
+        self::assertSame('TestApp', $config->get('app.name'));
         self::assertFileExists($this->cacheFile);
 
         // Reload should clear and rebuild

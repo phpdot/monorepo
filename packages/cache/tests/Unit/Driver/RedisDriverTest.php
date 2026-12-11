@@ -24,9 +24,11 @@ final class RedisDriverTest extends TestCase
         $this->redis = new \Redis();
 
         try {
-            $this->redis->connect(getenv('REDIS_HOST') ?: '127.0.0.1', (int) (getenv('REDIS_PORT') ?: 6379));
+            $host = getenv('REDIS_HOST');
+            $port = getenv('REDIS_PORT');
+            $this->redis->connect(is_string($host) && $host !== '' ? $host : '127.0.0.1', is_string($port) && $port !== '' ? (int) $port : 6379);
             $this->redis->select(15);
-            $this->redis->flushDb();
+            $this->redis->flushDB();
         } catch (\RedisException) {
             self::markTestSkipped('Redis server not available');
         }
@@ -37,7 +39,7 @@ final class RedisDriverTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->redis) && $this->redis->isConnected()) {
-            $this->redis->flushDb();
+            $this->redis->flushDB();
         }
     }
 
@@ -84,10 +86,7 @@ final class RedisDriverTest extends TestCase
 
         self::assertSame('value', $this->driver->get('key'));
 
-        $deadline = microtime(true) + 5.0;
-        while ($this->driver->get('key') !== null && microtime(true) < $deadline) {
-            usleep(100_000);
-        }
+        $this->waitUntilGone('key');
 
         self::assertNull($this->driver->get('key'));
     }
@@ -165,5 +164,13 @@ final class RedisDriverTest extends TestCase
         $obj->items = [1, 2, 3];
         $this->driver->set('object', $obj);
         self::assertSame(['name' => 'test', 'items' => [1, 2, 3]], $this->driver->get('object'));
+    }
+
+    private function waitUntilGone(string $key): void
+    {
+        $deadline = microtime(true) + 5.0;
+        while ($this->driver->get($key) !== null && microtime(true) < $deadline) {
+            usleep(100_000);
+        }
     }
 }

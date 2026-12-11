@@ -170,9 +170,17 @@ final class MongoConnectionTest extends TestCase
     #[Test]
     public function it_fails_with_bad_auth(): void
     {
+        $host = getenv('MONGO_HOST');
+        if ($host === false || $host === '') {
+            $host = 'localhost';
+        }
+        $port = (int) getenv('MONGO_PORT');
+        if ($port === 0) {
+            $port = 27017;
+        }
         $config = new MongoConfig(
-            hosts: getenv('MONGO_HOST') ?: 'localhost',
-            port: (int) (getenv('MONGO_PORT') ?: 27017),
+            hosts: $host,
+            port: $port,
             database: 'phpdot_test',
             username: 'baduser',
             password: 'badpass',
@@ -187,9 +195,9 @@ final class MongoConnectionTest extends TestCase
             self::assertTrue($connection->isConnected());
         } catch (AuthenticationException $e) {
             self::assertStringContainsString('Authentication failed', $e->getMessage());
-        } catch (ConnectionException) {
+        } catch (ConnectionException $e) {
             // MongoConnection failure is acceptable if server denies
-            self::assertTrue(true);
+            self::assertStringContainsString('Failed to connect after 1 attempts', $e->getMessage());
         }
     }
 }

@@ -41,7 +41,9 @@ final class DriverWireTest extends ProviderHarness
         self::assertSame(25, $usage->inputTokens);
         self::assertSame(7, $usage->outputTokens);
         self::assertNull($error);
-        self::assertSame(LlmEventType::DONE, $events[array_key_last($events)]->type);
+        $last = end($events);
+        self::assertNotFalse($last);
+        self::assertSame(LlmEventType::DONE, $last->type);
     }
 
     #[Test]
@@ -65,7 +67,10 @@ final class DriverWireTest extends ProviderHarness
         self::assertContains('anthropic-version: 2023-06-01', $request['headers']);
 
         self::assertSame('You are terse.', $body['system'], 'system is a top-level field');
+        self::assertIsArray($body['messages']);
+        self::assertIsArray($body['messages'][0]);
         self::assertSame('say hi', $body['messages'][0]['content']);
+        self::assertIsArray($body['tools']);
 
         self::assertSame(
             ['name' => 'catalog_search', 'description' => 'Search.', 'input_schema' => ['type' => 'object']],
@@ -96,16 +101,24 @@ final class DriverWireTest extends ProviderHarness
         [$request] = $this->requests();
         $messages = $request['body']['messages'];
 
+        self::assertIsArray($messages);
         self::assertCount(3, $messages, 'two results become ONE user turn');
+        self::assertIsArray($messages[1]);
+        self::assertIsArray($messages[2]);
         self::assertSame('user', $messages[2]['role']);
+        self::assertIsArray($messages[2]['content']);
+        self::assertIsArray($messages[2]['content'][0]);
+        self::assertIsArray($messages[2]['content'][1]);
         self::assertSame('tool_result', $messages[2]['content'][0]['type']);
         self::assertSame('toolu_a', $messages[2]['content'][0]['tool_use_id']);
         self::assertSame('toolu_b', $messages[2]['content'][1]['tool_use_id']);
 
+        self::assertIsArray($messages[1]['content']);
+        self::assertIsArray($messages[1]['content'][1]);
         self::assertSame('tool_use', $messages[1]['content'][1]['type']);
         self::assertStringContainsString(
             '"input":{}',
-            (string) $request['raw'],
+            $request['raw'],
             'empty arguments encode as {}, never []',
         );
     }
@@ -148,7 +161,7 @@ final class DriverWireTest extends ProviderHarness
                     return false;
                 }
 
-                $done = $done || $event->type === LlmEventType::DONE;
+                $done = $done === true || $event->type === LlmEventType::DONE;
 
                 return true;
             },
@@ -171,9 +184,12 @@ final class DriverWireTest extends ProviderHarness
         );
 
         self::assertSame('Hello', $text);
-        self::assertSame(9, $usage?->inputTokens);
-        self::assertSame(2, $usage?->outputTokens);
-        self::assertSame(LlmEventType::DONE, $events[array_key_last($events)]->type);
+        self::assertNotNull($usage);
+        self::assertSame(9, $usage->inputTokens);
+        self::assertSame(2, $usage->outputTokens);
+        $last = end($events);
+        self::assertNotFalse($last);
+        self::assertSame(LlmEventType::DONE, $last->type);
     }
 
     #[Test]
@@ -194,11 +210,17 @@ final class DriverWireTest extends ProviderHarness
         self::assertSame('/chat/completions', $request['path']);
         self::assertContains('Authorization: Bearer test-openai-key', $request['headers']);
 
+        self::assertIsArray($body['messages']);
+        self::assertIsArray($body['messages'][0]);
         self::assertSame('system', $body['messages'][0]['role'], 'system is the first message');
         self::assertSame('You are terse.', $body['messages'][0]['content']);
 
+        self::assertIsArray($body['tools']);
+        self::assertIsArray($body['tools'][0]);
         self::assertSame('function', $body['tools'][0]['type']);
+        self::assertIsArray($body['tools'][0]['function']);
         self::assertSame('catalog_search', $body['tools'][0]['function']['name']);
+        self::assertIsArray($body['stream_options']);
         self::assertTrue($body['stream_options']['include_usage']);
     }
 
@@ -220,13 +242,21 @@ final class DriverWireTest extends ProviderHarness
         [$request] = $this->requests();
         $messages = $request['body']['messages'];
 
+        self::assertIsArray($messages);
+        self::assertIsArray($messages[0]);
+        self::assertIsArray($messages[1]);
+        self::assertIsArray($messages[2]);
         self::assertSame('user', $messages[0]['role'], 'no system in this thread, so the turn starts at user');
         self::assertSame('tool', $messages[2]['role']);
         self::assertSame('call_1', $messages[2]['tool_call_id']);
 
+        self::assertIsArray($messages[1]['tool_calls']);
+
         $sent = $messages[1]['tool_calls'][0];
 
+        self::assertIsArray($sent);
         self::assertSame('call_1', $sent['id']);
+        self::assertIsArray($sent['function']);
         self::assertSame('{"query":"x"}', $sent['function']['arguments'], 'arguments ride as a JSON string');
         self::assertNull($messages[1]['content'], 'an assistant turn with only calls carries null content');
     }
@@ -299,6 +329,12 @@ final class DriverWireTest extends ProviderHarness
      * @param \PHPdot\Ai\Event\LlmUsage|null $usage Turn cost
      * @param string|null $error Mid-stream failure
      * @param list<LlmEvent>|null $events Every event, in order
+     *
+     * @param-out string $text
+     * @param-out list<\PHPdot\Ai\Conversation\ToolCallDTO> $calls
+     * @param-out \PHPdot\Ai\Event\LlmUsage|null $usage
+     * @param-out string|null $error
+     * @param-out list<LlmEvent> $events
      *
      * @return \Closure(LlmEvent): bool
      */

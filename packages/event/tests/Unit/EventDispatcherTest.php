@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Unit;
 
+use Closure;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\Event\StoppableEvent;
 use PHPdot\Event\EventDispatcher;
@@ -20,12 +21,15 @@ final class EventDispatcherTest extends TestCase
     public function dispatches_to_sync_listener(): void
     {
         $called = false;
-        $handler = new class ($called) {
-            public function __construct(private bool &$called) {}
+        $handler = new class (static function () use (&$called): void {
+            $called = true;
+        }) {
+            /** @param Closure(): void $called */
+            public function __construct(private Closure $called) {}
 
             public function __invoke(object $event): void
             {
-                $this->called = true;
+                ($this->called)();
             }
         };
 
@@ -57,33 +61,39 @@ final class EventDispatcherTest extends TestCase
     {
         $order = [];
 
-        $handlerA = new class ($order) {
-            /** @param list<string> $order */
-            public function __construct(private array &$order) {}
+        $handlerA = new class (static function (string $entry) use (&$order): void {
+            $order[] = $entry;
+        }) {
+            /** @param Closure(string): void $order */
+            public function __construct(private Closure $order) {}
 
             public function __invoke(object $event): void
             {
-                $this->order[] = 'A';
+                ($this->order)('A');
             }
         };
 
-        $handlerB = new class ($order) {
-            /** @param list<string> $order */
-            public function __construct(private array &$order) {}
+        $handlerB = new class (static function (string $entry) use (&$order): void {
+            $order[] = $entry;
+        }) {
+            /** @param Closure(string): void $order */
+            public function __construct(private Closure $order) {}
 
             public function __invoke(object $event): void
             {
-                $this->order[] = 'B';
+                ($this->order)('B');
             }
         };
 
-        $handlerC = new class ($order) {
-            /** @param list<string> $order */
-            public function __construct(private array &$order) {}
+        $handlerC = new class (static function (string $entry) use (&$order): void {
+            $order[] = $entry;
+        }) {
+            /** @param Closure(string): void $order */
+            public function __construct(private Closure $order) {}
 
             public function __invoke(object $event): void
             {
-                $this->order[] = 'C';
+                ($this->order)('C');
             }
         };
 
@@ -110,22 +120,28 @@ final class EventDispatcherTest extends TestCase
         $handlerACalled = false;
         $handlerBCalled = false;
 
-        $handlerA = new class ($handlerACalled) {
-            public function __construct(private bool &$called) {}
+        $handlerA = new class (static function () use (&$handlerACalled): void {
+            $handlerACalled = true;
+        }) {
+            /** @param Closure(): void $called */
+            public function __construct(private Closure $called) {}
 
             public function __invoke(TestStoppableEvent $event): void
             {
-                $this->called = true;
+                ($this->called)();
                 $event->stopPropagation();
             }
         };
 
-        $handlerB = new class ($handlerBCalled) {
-            public function __construct(private bool &$called) {}
+        $handlerB = new class (static function () use (&$handlerBCalled): void {
+            $handlerBCalled = true;
+        }) {
+            /** @param Closure(): void $called */
+            public function __construct(private Closure $called) {}
 
             public function __invoke(object $event): void
             {
-                $this->called = true;
+                ($this->called)();
             }
         };
 
@@ -148,12 +164,15 @@ final class EventDispatcherTest extends TestCase
     public function skips_already_stopped_event(): void
     {
         $called = false;
-        $handler = new class ($called) {
-            public function __construct(private bool &$called) {}
+        $handler = new class (static function () use (&$called): void {
+            $called = true;
+        }) {
+            /** @param Closure(): void $called */
+            public function __construct(private Closure $called) {}
 
             public function __invoke(object $event): void
             {
-                $this->called = true;
+                ($this->called)();
             }
         };
 
@@ -174,12 +193,15 @@ final class EventDispatcherTest extends TestCase
     public function skips_disabled_listeners(): void
     {
         $called = false;
-        $handler = new class ($called) {
-            public function __construct(private bool &$called) {}
+        $handler = new class (static function () use (&$called): void {
+            $called = true;
+        }) {
+            /** @param Closure(): void $called */
+            public function __construct(private Closure $called) {}
 
             public function __invoke(object $event): void
             {
-                $this->called = true;
+                ($this->called)();
             }
         };
 

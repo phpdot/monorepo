@@ -16,7 +16,7 @@ final class DefaultIdentityReconstructorTest extends TestCase
         $reconstructor = new DefaultIdentityReconstructor();
 
         self::assertSame('user', $reconstructor->reconstruct(42, 'user')?->type());
-        self::assertSame(42, $reconstructor->reconstruct(42, 'user')?->id());
+        self::assertSame(42, $reconstructor->reconstruct(42, 'user')->id());
         self::assertSame('guest', $reconstructor->reconstruct(null, 'guest')?->type());
         self::assertSame('cli', $reconstructor->reconstruct(null, 'cli')?->type());
     }

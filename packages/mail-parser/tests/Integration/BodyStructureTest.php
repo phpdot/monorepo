@@ -122,7 +122,7 @@ final class BodyStructureTest extends TestCase
         $nested = MailParser::parse($raw)->attachments->all()[0]->nestedEmail;
 
         self::assertSame('café', $nested?->subject);
-        self::assertSame('josé@exämple.com', $nested?->from?->address);
+        self::assertSame('josé@exämple.com', $nested->from?->address);
     }
 
     /**

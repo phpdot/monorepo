@@ -37,7 +37,9 @@ final class RedisLimitStoreTest extends TestCase
     protected function setUp(): void
     {
         $this->key = 'phpdot:rate-limit:test:' . bin2hex(random_bytes(6));
-        $this->redis = new RedisConnection(new RedisConfig(host: getenv('REDIS_HOST') ?: '127.0.0.1', port: (int) (getenv('REDIS_PORT') ?: 6379), timeout: 0.5, maxRetries: 0));
+        $host = getenv('REDIS_HOST');
+        $port = getenv('REDIS_PORT');
+        $this->redis = new RedisConnection(new RedisConfig(host: is_string($host) && $host !== '' ? $host : '127.0.0.1', port: is_string($port) && $port !== '' ? (int) $port : 6379, timeout: 0.5, maxRetries: 0));
 
         try {
             $this->redis->connect();

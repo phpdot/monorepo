@@ -37,7 +37,9 @@ if ($port <= 0) {
     exit(1);
 }
 
-$maxRequest = (int) (getenv('PHPDOT_TEST_MAX_REQUEST') ?: 0);
+$maxRequestEnv = getenv('PHPDOT_TEST_MAX_REQUEST');
+$maxRequest = $maxRequestEnv === false ? 0 : (int) $maxRequestEnv;
+$pidFile = getenv('PHPDOT_TEST_PID_FILE');
 
 $factory = new ResponseFactory();
 
@@ -75,7 +77,7 @@ $handler = new class ($factory) implements RequestHandlerInterface, SseHandlerIn
 $server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(
     workerNum: 2,
     mode: SWOOLE_BASE,
-    pidFile: (string) (getenv('PHPDOT_TEST_PID_FILE') ?: ''),
+    pidFile: $pidFile === false ? '' : $pidFile,
     maxWaitTime: 10,
     hookFlags: 0,
 ));

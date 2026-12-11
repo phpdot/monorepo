@@ -42,7 +42,7 @@ final class TcpServerHandlerAcceptanceTest extends TestCase
     #[Test]
     public function handlerWithoutTheContractIsRejected(): void
     {
-        $master = $this->createStub(SwooleServer::class);
+        $master = self::createStub(SwooleServer::class);
 
         $this->expectException(ServerException::class);
         $this->expectExceptionMessage('TcpHandlerInterface');

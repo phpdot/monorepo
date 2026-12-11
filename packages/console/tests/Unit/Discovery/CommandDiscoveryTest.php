@@ -47,7 +47,6 @@ final class CommandDiscoveryTest extends TestCase
         $result = $this->discovery->discover([$this->fixturesDir]);
 
         foreach ($result as $name => $class) {
-            self::assertIsString($name);
             self::assertTrue(class_exists($class), 'Class ' . $class . ' does not exist');
         }
     }

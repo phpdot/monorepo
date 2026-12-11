@@ -9,9 +9,11 @@ use PHPdot\Package\Generator\ConfigFileGenerator;
 use PHPdot\Package\Scanner\PackageMeta;
 use PHPdot\Package\Scanner\ScannedClass;
 use PHPdot\Package\Tests\Fixtures\EnumConfig;
+use PHPdot\Package\Tests\Fixtures\InnerConfig;
 use PHPdot\Package\Tests\Fixtures\MapConfig;
 use PHPdot\Package\Tests\Fixtures\OuterConfig;
 use PHPdot\Package\Tests\Fixtures\SampleConfig;
+use PHPdot\Package\Tests\Fixtures\SimpleService;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -257,7 +259,7 @@ final class ConfigFileGeneratorTest extends TestCase
     public function it_skips_non_config_classes(): void
     {
         $classes = [
-            new ScannedClass('App\\Svc', Scope::SINGLETON, [], [], null, 'test/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'test/pkg'),
         ];
 
         $generated = $this->generator->generate($classes, $this->packages, $this->tmpDir);
@@ -281,7 +283,6 @@ final class ConfigFileGeneratorTest extends TestCase
     {
         $this->generator->generate([$this->configClass()], $this->packages, $this->tmpDir);
 
-        /** @var array<string, mixed> $result */
         $result = require $this->tmpDir . '/sample.php';
 
         self::assertIsArray($result);
@@ -316,7 +317,7 @@ final class ConfigFileGeneratorTest extends TestCase
     {
         $classes = [
             $this->configClass(),
-            new ScannedClass('App\\Svc', Scope::SCOPED, [], [], null, 'test/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SCOPED, [], [], null, 'test/pkg'),
         ];
 
         $this->generator->generate($classes, $this->packages, $this->tmpDir);
@@ -342,7 +343,7 @@ final class ConfigFileGeneratorTest extends TestCase
         $class = new ScannedClass(
             OuterConfig::class,
             Scope::SINGLETON,
-            ['hosts' => 'array', 'inner' => 'PHPdot\\Package\\Tests\\Fixtures\\InnerConfig'],
+            ['inner' => InnerConfig::class],
             [],
             'outer',
             'test/pkg',
@@ -367,7 +368,7 @@ final class ConfigFileGeneratorTest extends TestCase
         $class = new ScannedClass(
             OuterConfig::class,
             Scope::SINGLETON,
-            ['hosts' => 'array', 'inner' => 'PHPdot\\Package\\Tests\\Fixtures\\InnerConfig'],
+            ['inner' => InnerConfig::class],
             [],
             'outer',
             'test/pkg',
@@ -376,7 +377,6 @@ final class ConfigFileGeneratorTest extends TestCase
 
         $this->generator->generate([$class], $this->packages, $this->tmpDir);
 
-        /** @var array<string, mixed> $result */
         $result = require $this->tmpDir . '/outer.php';
 
         self::assertIsArray($result);
@@ -438,7 +438,7 @@ final class ConfigFileGeneratorTest extends TestCase
     {
         $classes = [
             $this->configClass(),
-            new ScannedClass('App\\Svc', Scope::SINGLETON, [], [], null, 'test/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'test/pkg'),
         ];
 
         $paths = $this->generator->ownedPaths($classes, $this->tmpDir);
@@ -498,6 +498,10 @@ final class ConfigFileGeneratorTest extends TestCase
         );
 
         foreach ($files as $file) {
+            if (!$file instanceof \SplFileInfo) {
+                continue;
+            }
+
             if ($file->isDir()) {
                 rmdir($file->getPathname());
             } else {

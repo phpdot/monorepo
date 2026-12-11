@@ -102,6 +102,7 @@ final class ArrTest extends TestCase
 
         $result = Arr::mergeRecursive($base, $override);
 
+        self::assertIsArray($result['database']);
         self::assertSame('prod-db.internal', $result['database']['host']);
         self::assertSame(3306, $result['database']['port']);
     }

@@ -104,6 +104,7 @@ final class FilterTest extends TestCase
         );
 
         $result = $filter->toArray();
+        self::assertIsArray($result['$or']);
         self::assertCount(2, $result['$or']);
         self::assertSame(['role' => ['$eq' => 'admin']], $result['$or'][0]);
         self::assertSame(['score' => ['$gt' => 90]], $result['$or'][1]);
@@ -118,6 +119,7 @@ final class FilterTest extends TestCase
         );
 
         $result = $filter->toArray();
+        self::assertIsArray($result['$and']);
         self::assertCount(2, $result['$and']);
     }
 
@@ -130,6 +132,7 @@ final class FilterTest extends TestCase
         );
 
         $result = $filter->toArray();
+        self::assertIsArray($result['$nor']);
         self::assertCount(2, $result['$nor']);
     }
 
@@ -225,6 +228,8 @@ final class FilterTest extends TestCase
         $filter = Filter::new()->near('location', [35.9, 31.9], maxDistance: 5000.0, minDistance: 100.0);
 
         $result = $filter->toArray();
+        self::assertIsArray($result['location']);
+        self::assertIsArray($result['location']['$near']);
         self::assertSame(100.0, $result['location']['$near']['$minDistance']);
         self::assertSame(5000.0, $result['location']['$near']['$maxDistance']);
     }
@@ -255,7 +260,9 @@ final class FilterTest extends TestCase
         self::assertSame(['$eq' => 'active'], $result['status']);
         self::assertSame(['$gte' => 18], $result['age']);
         self::assertSame(['$in' => ['vip', 'premium']], $result['tags']);
+        self::assertIsArray($result['name']);
         self::assertSame('^Omar', $result['name']['$regex']);
+        self::assertIsArray($result['$or']);
         self::assertCount(2, $result['$or']);
     }
 }

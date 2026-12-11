@@ -225,6 +225,8 @@ final class SessionManagerTest extends TestCase
         $reflection = new \ReflectionClass($this->handler);
         $storage = $reflection->getProperty('storage');
         $data = $storage->getValue($this->handler);
+        self::assertIsArray($data);
+        self::assertIsArray($data['old_session']);
         $data['old_session']['expiry'] = time() - 10;
         $storage->setValue($this->handler, $data);
 
@@ -244,6 +246,8 @@ final class SessionManagerTest extends TestCase
         $reflection = new \ReflectionClass($this->handler);
         $storage = $reflection->getProperty('storage');
         $data = $storage->getValue($this->handler);
+        self::assertIsArray($data);
+        self::assertIsArray($data['old_session']);
         $data['old_session']['expiry'] = time() - 10;
         $storage->setValue($this->handler, $data);
 
@@ -251,6 +255,7 @@ final class SessionManagerTest extends TestCase
 
         // GC did not run — verify the raw storage still contains the entry
         $rawStorage = $storage->getValue($this->handler);
+        self::assertIsArray($rawStorage);
 
         self::assertArrayHasKey('old_session', $rawStorage);
     }

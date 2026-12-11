@@ -17,11 +17,11 @@ declare(strict_types=1);
 
 namespace PHPdot\Psr3Bridge\Tests;
 
-use Closure;
 use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Logs\WriterInterface;
 use PHPdot\Logs\CoreTracer;
 use PHPdot\Logs\ScopeManager;
+use PHPdot\Psr3Bridge\Tests\Support\CapturingWriter;
 use PHPdot\Psr3Bridge\TracerLogger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -94,7 +94,10 @@ final class TracerLoggerTest extends TestCase
 
         $logger->error('boom', ['exception' => new RuntimeException('gateway timeout', 504)]);
 
-        $exception = $this->logsIn($writer->records)[0]['context']['exception'];
+        $context = $this->logsIn($writer->records)[0]['context'];
+        self::assertIsArray($context);
+        $exception = $context['exception'];
+        self::assertIsArray($exception);
         self::assertSame(RuntimeException::class, $exception['class']);
         self::assertSame('gateway timeout', $exception['message']);
         self::assertSame(504, $exception['code']);
@@ -124,12 +127,11 @@ final class TracerLoggerTest extends TestCase
         $writer = $this->capturingWriter();
         $tracer = $this->tracer($writer);
 
-        $logger = null;
-        $writer->onWrite = static function () use (&$logger): void {
-            $logger?->error('re-entered from the write path');
+        $logger = new TracerLogger($tracer);
+        $writer->onWrite = static function () use ($logger): void {
+            $logger->error('re-entered from the write path');
         };
 
-        $logger = new TracerLogger($tracer);
         $logger->warning('the original call');
 
         $logs = $this->logsIn($writer->records);
@@ -147,22 +149,9 @@ final class TracerLoggerTest extends TestCase
      * mid-write so tests can simulate a PSR-3 consumer firing from inside the
      * write path.
      */
-    private function capturingWriter(): WriterInterface
+    private function capturingWriter(): CapturingWriter
     {
-        return new class implements WriterInterface {
-            /** @var list<array<string, mixed>> */
-            public array $records = [];
-
-            /** @var Closure(): void|null */
-            public null|Closure $onWrite = null;
-
-            public function write(array $record): void
-            {
-                $this->records[] = $record;
-
-                $this->onWrite?->__invoke();
-            }
-        };
+        return new CapturingWriter();
     }
 
     /**

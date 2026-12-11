@@ -12,6 +12,9 @@ use PHPdot\Mcp\Tool\AsTool;
  */
 final class OpenTools
 {
+    /**
+     * @return array<string, mixed>
+     */
     #[AsTool(name: 'open_tool', permission: '', description: 'Ungoverned.')]
     public function open(): array
     {

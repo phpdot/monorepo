@@ -186,7 +186,6 @@ final class DocumentIntegrationTest extends TestCase
         self::assertNotNull($doc);
 
         $array = $doc->toArray();
-        self::assertIsArray($array);
         self::assertSame('Omar', $array['name']);
         self::assertIsArray($array['address']);
         self::assertSame('Amman', $array['address']['city']);
@@ -205,6 +204,7 @@ final class DocumentIntegrationTest extends TestCase
 
         $json = $doc->toJson();
         $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
         self::assertSame('Omar', $decoded['name']);
         self::assertSame(30, $decoded['age']);
     }
@@ -285,7 +285,6 @@ final class DocumentIntegrationTest extends TestCase
         self::assertNotNull($doc);
 
         $raw = $doc->getRaw();
-        self::assertIsArray($raw);
         self::assertArrayHasKey('_id', $raw);
         self::assertArrayHasKey('name', $raw);
     }

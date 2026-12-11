@@ -57,7 +57,7 @@ final class SwooleIntegrationTest extends TestCase
             return $id1 === $id2;
         });
 
-        $this->assertTrue($result, 'Singleton should be the same across coroutines');
+        self::assertTrue($result, 'Singleton should be the same across coroutines');
     }
 
     // ─── Scoped isolated per coroutine ───
@@ -94,7 +94,7 @@ final class SwooleIntegrationTest extends TestCase
             return $id1 !== $id2;
         });
 
-        $this->assertTrue($result, 'Scoped should be different across coroutines');
+        self::assertTrue($result, 'Scoped should be different across coroutines');
     }
 
     public function testScopedSameWithinCoroutine(): void
@@ -112,7 +112,7 @@ final class SwooleIntegrationTest extends TestCase
             return $a === $b;
         });
 
-        $this->assertTrue($result, 'Scoped should be the same within a coroutine');
+        self::assertTrue($result, 'Scoped should be the same within a coroutine');
     }
 
     // ─── Transient always fresh ───
@@ -132,7 +132,7 @@ final class SwooleIntegrationTest extends TestCase
             return $a !== $b;
         });
 
-        $this->assertTrue($result, 'Transient should always be different');
+        self::assertTrue($result, 'Transient should always be different');
     }
 
     // ─── Mixed scopes under concurrency ───
@@ -192,7 +192,7 @@ final class SwooleIntegrationTest extends TestCase
             return $configSame && $sessionDifferent;
         });
 
-        $this->assertTrue($result, 'Singleton shared, scoped isolated across 3 concurrent coroutines');
+        self::assertTrue($result, 'Singleton shared, scoped isolated across 3 concurrent coroutines');
     }
 
     // ─── High concurrency stress test ───
@@ -233,7 +233,7 @@ final class SwooleIntegrationTest extends TestCase
             return $allCorrect;
         });
 
-        $this->assertTrue($result, 'All 50 concurrent coroutines got their own scoped instance');
+        self::assertTrue($result, 'All 50 concurrent coroutines got their own scoped instance');
     }
 
     // ─── Scoped cleanup after coroutine exits ───
@@ -269,7 +269,7 @@ final class SwooleIntegrationTest extends TestCase
             return $channel2->pop(1.0) === true;
         });
 
-        $this->assertTrue($result);
+        self::assertTrue($result);
     }
 
     // ─── Context resetter works in coroutine ───
@@ -294,7 +294,7 @@ final class SwooleIntegrationTest extends TestCase
             return $a !== $b;
         });
 
-        $this->assertTrue($result, 'After reset, scoped should return new instance');
+        self::assertTrue($result, 'After reset, scoped should return new instance');
     }
 
     // ─── PHP-DI values work alongside scoped ───
@@ -311,7 +311,7 @@ final class SwooleIntegrationTest extends TestCase
                 && $container->get('app.port') === 8080;
         });
 
-        $this->assertTrue($result);
+        self::assertTrue($result);
     }
 
     // ─── Helper ───
@@ -342,6 +342,8 @@ final class SwooleIntegrationTest extends TestCase
         Coroutine\run(function () use ($callback, &$result): void {
             $result = $callback();
         });
+
+        self::assertNotNull($result);
 
         return $result;
     }

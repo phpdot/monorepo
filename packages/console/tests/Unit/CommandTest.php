@@ -163,10 +163,14 @@ final class CommandTest extends TestCase
         /** @var list<string> $processed */
         $processed = [];
 
-        $command = new class ($processed) extends \PHPdot\Console\Command {
-            /** @param list<string> $processed */
+        $record = static function (string $item) use (&$processed): void {
+            $processed[] = $item;
+        };
+
+        $command = new class ($record) extends \PHPdot\Console\Command {
+            /** @param \Closure(string): void $record */
             public function __construct(
-                private array &$processed,
+                private \Closure $record,
             ) {
                 parent::__construct();
             }
@@ -174,7 +178,7 @@ final class CommandTest extends TestCase
             protected function execute(\Symfony\Component\Console\Input\InputInterface $input, \Symfony\Component\Console\Output\OutputInterface $output): int
             {
                 $this->withProgress($output, ['x', 'y', 'z'], function (string $item, int $index): void {
-                    $this->processed[] = $item;
+                    ($this->record)($item);
                 });
 
                 return self::SUCCESS;
@@ -212,10 +216,14 @@ final class CommandTest extends TestCase
         /** @var list<int> $processed */
         $processed = [];
 
-        $command = new class ($processed) extends \PHPdot\Console\Command {
-            /** @param list<int> $processed */
+        $record = static function (int $item) use (&$processed): void {
+            $processed[] = $item;
+        };
+
+        $command = new class ($record) extends \PHPdot\Console\Command {
+            /** @param \Closure(int): void $record */
             public function __construct(
-                private array &$processed,
+                private \Closure $record,
             ) {
                 parent::__construct();
             }
@@ -229,7 +237,7 @@ final class CommandTest extends TestCase
                 })();
 
                 $this->withProgress($output, $generator, function (int $item, int $index): void {
-                    $this->processed[] = $item;
+                    ($this->record)($item);
                 }, total: 3);
 
                 return self::SUCCESS;

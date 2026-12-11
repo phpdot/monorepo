@@ -88,7 +88,7 @@ final class AuthenticationEngineTest extends TestCase
 
         self::assertTrue($result->isPending());
         self::assertNotNull($store->get());
-        self::assertSame(0, $store->get()?->satisfied);
+        self::assertSame(0, $store->get()->satisfied);
     }
 
     #[Test]
@@ -187,7 +187,7 @@ final class AuthenticationEngineTest extends TestCase
 
         $second = $engine->attempt(new OtpCredentials('correct'));
         self::assertTrue($second->isPending());
-        self::assertSame('email', $store->get()?->current()->factor);
+        self::assertSame('email', $store->get()->current()->factor);
 
         $third = $engine->attempt(new EmailCredentials('token'));
         self::assertTrue($third->isAuthenticated());
@@ -381,10 +381,10 @@ final class AuthenticationEngineTest extends TestCase
         self::assertSame('account:alice', $store->get()?->account);
 
         $engine->attempt(new OtpCredentials('wrong'));
-        self::assertSame('account:alice', $store->get()?->account);
+        self::assertSame('account:alice', $store->get()->account);
 
         self::assertTrue($engine->attempt(new OtpCredentials('correct'))->isPending());
-        self::assertSame('account:alice', $store->get()?->account);
+        self::assertSame('account:alice', $store->get()->account);
         self::assertSame([], $throttle->cleared);
 
         self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
@@ -499,7 +499,7 @@ final class AuthenticationEngineTest extends TestCase
         self::assertSame('bad_code', $engine->attempt(new OtpCredentials('wrong'))->reason);
         self::assertTrue($engine->attempt(new OtpCredentials('correct'))->isPending());
         self::assertSame(['email'], $store->get()?->current()->factors());
-        self::assertSame(['password', 'otp'], $store->get()?->provenFactors);
+        self::assertSame(['password', 'otp'], $store->get()->provenFactors);
         self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
     }
 
@@ -615,7 +615,7 @@ final class AuthenticationEngineTest extends TestCase
         $clock->pass(5);
         $engine->attempt(new OtpCredentials('correct'));
 
-        self::assertSame($began, $store->get()?->began, 'the next step is the same sign-in');
+        self::assertSame($began, $store->get()->began, 'the next step is the same sign-in');
         self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
     }
 
@@ -643,9 +643,11 @@ final class AuthenticationEngineTest extends TestCase
         $throttle = new CountingThrottle();
         $throttle->closed = true;
         $vouched = new class implements CredentialsInterface, ProvenElsewhereInterface {};
-        $known = true;
-        $stage = new FakeStage('provider', $vouched::class, static function () use ($alice, &$known): AuthenticationResult {
-            return $known ? AuthenticationResult::authenticated($alice) : AuthenticationResult::failed('provider_unknown');
+        $provider = new class {
+            public bool $known = true;
+        };
+        $stage = new FakeStage('provider', $vouched::class, static function () use ($alice, $provider): AuthenticationResult {
+            return $provider->known ? AuthenticationResult::authenticated($alice) : AuthenticationResult::failed('provider_unknown');
         });
         $store = new MemoryPendingAuthStore();
         $policy = $this->policy(RequirementSet::none());
@@ -653,12 +655,12 @@ final class AuthenticationEngineTest extends TestCase
 
         self::assertTrue($engine->attempt($vouched)->isAuthenticated(), 'a closed throttle does not stop what another party already proved');
 
-        $known = false;
+        $provider->known = false;
 
         self::assertSame('provider_unknown', $engine->attempt($vouched)->reason);
         self::assertSame([[], []], [$throttle->failures, $throttle->cleared], 'and nothing is counted or forgiven for it');
 
-        $known = true;
+        $provider->known = true;
         $policy->next = new RequirementSet([new Requirement('otp')]);
 
         self::assertTrue($engine->attempt($vouched)->isPending());
@@ -694,11 +696,11 @@ final class AuthenticationEngineTest extends TestCase
 
         $clock->pass(100);
         $engine->attempt(new OtpCredentials('wrong'));
-        self::assertSame($began + 600, $store->get()?->expiresAt?->getTimestamp(), 'a wrong answer buys no time');
+        self::assertSame($began + 600, $store->get()->expiresAt->getTimestamp(), 'a wrong answer buys no time');
 
         $clock->pass(400);
         self::assertTrue($engine->attempt(new OtpCredentials('correct'))->isPending(), 'still inside its ten minutes');
-        self::assertSame($began + 600, $store->get()?->expiresAt?->getTimestamp(), 'the next step says nothing: the sign-in keeps the end it had');
+        self::assertSame($began + 600, $store->get()->expiresAt->getTimestamp(), 'the next step says nothing: the sign-in keeps the end it had');
 
         $policy->next = new RequirementSet([new Requirement('otp')->within(600), new Requirement('email')->within(60)]);
         $store->clear();
@@ -734,8 +736,8 @@ final class AuthenticationEngineTest extends TestCase
 
             self::assertTrue($result->isFailed());
             self::assertSame('bad_code', $result->reason, 'the stage says why');
-            self::assertSame($wrong, $store->get()?->tries);
-            self::assertSame('otp', $store->get()?->current()->factor);
+            self::assertSame($wrong, $store->get()->tries);
+            self::assertSame('otp', $store->get()->current()->factor);
         }
 
         $result = $engine->attempt(new OtpCredentials('wrong'));
@@ -786,11 +788,11 @@ final class AuthenticationEngineTest extends TestCase
 
         $throttle->closed = true;
         self::assertSame('throttled', $engine->attempt(new OtpCredentials('wrong'))->reason);
-        self::assertSame(0, $store->get()?->tries);
+        self::assertSame(0, $store->get()->tries);
 
         $throttle->closed = false;
         $engine->attempt(new OtpCredentials('wrong'));
-        self::assertSame(1, $store->get()?->tries);
+        self::assertSame(1, $store->get()->tries);
     }
 
     #[Test]
@@ -829,7 +831,7 @@ final class AuthenticationEngineTest extends TestCase
 
         self::assertTrue($result->isPending());
         self::assertSame('email', $store->get()?->current()->factor);
-        self::assertSame(1, $store->get()?->tries, 'a right step does not give the tries back');
+        self::assertSame(1, $store->get()->tries, 'a right step does not give the tries back');
     }
 
     /**

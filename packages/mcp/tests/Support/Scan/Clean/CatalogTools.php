@@ -15,6 +15,9 @@ final class CatalogTools
 {
     public function __construct(private readonly Catalog $catalog) {}
 
+    /**
+     * @return array<string, mixed>
+     */
     #[AsTool(
         name: 'catalog_search',
         permission: 'catalog.view',
@@ -39,6 +42,9 @@ final class CatalogTools
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[AsTool(
         name: 'catalog_purge',
         permission: 'catalog.purge',

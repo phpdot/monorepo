@@ -50,10 +50,7 @@ final class StoreTest extends TestCase
 
         self::assertSame('value', $this->store->get('key'));
 
-        $deadline = microtime(true) + 5.0;
-        while ($this->store->get('key') !== null && microtime(true) < $deadline) {
-            usleep(100_000);
-        }
+        $this->waitUntilGone('key');
 
         self::assertNull($this->store->get('key'));
     }
@@ -176,6 +173,7 @@ final class StoreTest extends TestCase
 
         $result = $this->store->getMultiple(['a', 'b', 'c'], 'default');
 
+        self::assertIsArray($result);
         self::assertSame('1', $result['a']);
         self::assertSame('2', $result['b']);
         self::assertSame('default', $result['c']);
@@ -348,5 +346,13 @@ final class StoreTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         $this->store->deleteMultiple(['valid', 'in{valid']);
+    }
+
+    private function waitUntilGone(string $key): void
+    {
+        $deadline = microtime(true) + 5.0;
+        while ($this->store->get($key) !== null && microtime(true) < $deadline) {
+            usleep(100_000);
+        }
     }
 }

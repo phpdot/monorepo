@@ -91,6 +91,8 @@ final class RequestConverterUploadsTest extends TestCase
             ],
         ]);
 
+        self::assertIsArray($files['f']);
+        self::assertIsArray($files['f']['a']);
         $leaf = $files['f']['a']['b'] ?? null;
         self::assertInstanceOf(UploadedFileInterface::class, $leaf);
         self::assertSame('deep.txt', $leaf->getClientFilename());
@@ -111,6 +113,8 @@ final class RequestConverterUploadsTest extends TestCase
             ],
         ]);
 
+        self::assertIsArray($files['f']);
+        self::assertIsArray($files['f']['a']);
         $leaf = $files['f']['a']['b'] ?? null;
         self::assertInstanceOf(UploadedFileInterface::class, $leaf);
         self::assertSame('deep.txt', $leaf->getClientFilename());

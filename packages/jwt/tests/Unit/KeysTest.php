@@ -33,8 +33,11 @@ final class KeysTest extends TestCase
         $http = new FakeHttp([[200, self::document('k1')]]);
         $keys = new RemoteKeySet($http, new Psr17Factory(), self::URL);
 
-        self::assertSame(['k1'], array_keys($keys->keys()));
-        self::assertSame(['k1'], array_keys($keys->keys()));
+        $first = array_keys($keys->keys());
+        $second = array_keys($keys->keys());
+
+        self::assertSame(['k1'], $first);
+        self::assertSame(['k1'], $second);
         self::assertCount(1, $http->asked);
         self::assertSame('GET', $http->asked[0]->getMethod());
         self::assertSame(self::URL, (string) $http->asked[0]->getUri());

@@ -3,69 +3,137 @@ includes:
 
 parameters:
     level: max
-    # Analyse each package's src explicitly (PHPStan does not glob `paths`), so tests are simply
-    # out of scope — no test excludes needed. A trait used only by consumer code (ErrorCodeTrait)
-    # needs its reference fixtures analysed too, or PHPStan reports trait.unused; only an analysed
-    # user clears it. New package → add its `packages/<name>/src` line here.
+    # Each package's src and tests are listed explicitly (PHPStan does not glob `paths`); tests are
+    # held to the same level as src. New package → add its `packages/<name>/src` and
+    # `packages/<name>/tests` lines here.
     paths:
         - packages/ai/src
+        - packages/ai/tests
         - packages/attribute/src
+        - packages/attribute/tests
         - packages/bun/src
+        - packages/bun/tests
         - packages/cache/src
+        - packages/cache/tests
         - packages/cast/src
+        - packages/cast/tests
         - packages/cdc/src
+        - packages/cdc/tests
         - packages/config/src
+        - packages/config/tests
         - packages/console/src
+        - packages/console/tests
         - packages/container/src
+        - packages/container/tests
         - packages/container-swoole/src
+        - packages/container-swoole/tests
         - packages/contracts/src
+        - packages/contracts/tests
         - packages/crypto/src
+        - packages/crypto/tests
         - packages/database/src
+        - packages/database/tests
         - packages/env/src
+        - packages/env/tests
         - packages/error/src
+        - packages/error/tests
         - packages/event/src
+        - packages/event/tests
         - packages/event-outbox/src
+        - packages/event-outbox/tests
         - packages/error-handler/src
+        - packages/error-handler/tests
         - packages/filesystem/src
+        - packages/filesystem/tests
         - packages/http/src
+        - packages/http/tests
         - packages/i18n/src
+        - packages/i18n/tests
         - packages/iam/src
+        - packages/iam/tests
         - packages/http-middleware/src
+        - packages/http-middleware/tests
         - packages/logs/src
+        - packages/logs/tests
         - packages/mail/src
+        - packages/mail/tests
         - packages/imap/src
+        - packages/imap/tests
         - packages/jwt/src
+        - packages/jwt/tests
         - packages/oauth2-client/src
+        - packages/oauth2-client/tests
         - packages/mail-parser/src
+        - packages/mail-parser/tests
         - packages/mcp/src
+        - packages/mcp/tests
         - packages/mongodb/src
+        - packages/mongodb/tests
         - packages/package/src
+        - packages/package/tests
         - packages/password/src
+        - packages/password/tests
         - packages/path/src
+        - packages/path/tests
         - packages/pool/src
+        - packages/pool/tests
         - packages/psr3-bridge/src
+        - packages/psr3-bridge/tests
         - packages/rabbitmq/src
+        - packages/rabbitmq/tests
         - packages/rate-limit/src
+        - packages/rate-limit/tests
         - packages/realtime/src
+        - packages/realtime/tests
         - packages/realtime/di.php
         - packages/qrcode/src
+        - packages/qrcode/tests
         - packages/redis/src
+        - packages/redis/tests
         - packages/routing/src
+        - packages/routing/tests
         - packages/routing-rt/src
+        - packages/routing-rt/tests
         - packages/scheduler/src
+        - packages/scheduler/tests
         - packages/server/src
+        - packages/server/tests
         - packages/template/src
+        - packages/template/tests
         - packages/session/src
+        - packages/session/tests
         - packages/sheets/src
+        - packages/sheets/tests
         - packages/smtp-gateway/src
+        - packages/smtp-gateway/tests
         - packages/totp/src
+        - packages/totp/tests
         - packages/tracelog/src
+        - packages/tracelog/tests
         - packages/validator/src
+        - packages/validator/tests
         - packages/webauthn/src
-        - packages/error/tests/Fixtures
+        - packages/webauthn/tests
+    universalObjectCratesClasses:
+        - PHPdot\MongoDB\Document\Document
     excludePaths:
         - packages/package/src/Composer/ComposerScript.php
+        - packages/http/tests/Psr7
+        - packages/attribute/tests/Fixtures/Classes/AnnotatedTrait.php
+        - packages/attribute/tests/Fixtures/Classes/VisibilityFixture.php
+        - packages/package/tests/Fixtures/BridgeToAnAbsentPackage.php
+        - packages/package/tests/Fixtures/SampleLoader.php
+        - packages/package/tests/Fixtures/SampleService.php
+        - packages/server/tests/Integration/Fixtures/server_hotcode_runner.php
+        - packages/config/tests/ConfigurationMissingClassTest.php
+        - packages/server/tests/Unit/ListenerBridgeUnloadableClassTest.php
+        - packages/qrcode/tests/Unit/ColorRangeGuardTest.php
+        - packages/routing-rt/tests/Integration/SocketRouteDoorGuardTest.php
+        - packages/routing-rt/tests/Unit/WsServerAdapterDoorGuardTest.php
+        - packages/logs/tests/NullWriterRecordShapeGuardTest.php
     scanFiles:
+        - vendor/swoole/ide-helper/src/swoole_library/src/alias_ns.php
+        - vendor/swoole/ide-helper/src/swoole_library/src/core/Coroutine/functions.php
         - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine.php
         - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine/Channel.php
         - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine/Iterator.php

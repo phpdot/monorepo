@@ -44,6 +44,11 @@ $server = proc_open(
     $pipes,
 );
 
+if ($server === false) {
+    fwrite(STDERR, "could not launch the fake provider\n");
+    exit(1);
+}
+
 $deadline = microtime(true) + 5.0;
 
 while (microtime(true) < $deadline) {

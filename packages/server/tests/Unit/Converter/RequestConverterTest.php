@@ -65,6 +65,8 @@ final class RequestConverterTest extends TestCase
 
         self::assertSame('POST', $request->getMethod());
         self::assertSame('raw-body', (string) $request->getBody());
-        self::assertSame('a@b.c', $request->getParsedBody()['email'] ?? '');
+        $parsed = $request->getParsedBody();
+        self::assertIsArray($parsed);
+        self::assertSame('a@b.c', $parsed['email'] ?? '');
     }
 }

@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Mail\Parser\Tests\Unit\Mime;
 
-use PHPdot\Mail\Parser\Content\ContentDecoder;
 use PHPdot\Mail\Parser\Exception\InvalidMimeStructureException;
 use PHPdot\Mail\Parser\Header\HeaderCollection;
 use PHPdot\Mail\Parser\Header\HeaderParser;
@@ -24,13 +23,11 @@ final class MimeParserTest extends TestCase
 {
     private MimeParser $parser;
     private HeaderParser $headerParser;
-    private ContentDecoder $contentDecoder;
 
     protected function setUp(): void
     {
         $config = new ParserConfig();
         $this->headerParser = new HeaderParser($config);
-        $this->contentDecoder = new ContentDecoder();
         $this->parser = new MimeParser($config, $this->headerParser);
     }
 
@@ -42,11 +39,11 @@ final class MimeParserTest extends TestCase
 
         $node = $this->parser->parse($body, $contentType, $headers);
 
-        $this->assertSame('text/plain', $node->getMimeType());
-        $this->assertSame('text', $node->getPrimaryType());
-        $this->assertSame('plain', $node->getSubType());
-        $this->assertSame($body, $node->getRawBody());
-        $this->assertEmpty($node->children);
+        self::assertSame('text/plain', $node->getMimeType());
+        self::assertSame('text', $node->getPrimaryType());
+        self::assertSame('plain', $node->getSubType());
+        self::assertSame($body, $node->getRawBody());
+        self::assertEmpty($node->children);
     }
 
     public function testMultipartWithZeroParts(): void
@@ -58,12 +55,12 @@ final class MimeParserTest extends TestCase
 
         $node = $this->parser->parse($body, $contentType, $headers);
 
-        $this->assertTrue($node->isMultipart());
+        self::assertTrue($node->isMultipart());
         // The boundary detector yields one empty part between open/close markers
-        $this->assertCount(1, $node->children);
+        self::assertCount(1, $node->children);
         // The empty part should default to text/plain with empty body
-        $this->assertSame('text/plain', $node->children[0]->getMimeType());
-        $this->assertSame('', trim($node->children[0]->getRawBody()));
+        self::assertSame('text/plain', $node->children[0]->getMimeType());
+        self::assertSame('', trim($node->children[0]->getRawBody()));
     }
 
     public function testContentTypeDefaulting(): void
@@ -75,10 +72,10 @@ final class MimeParserTest extends TestCase
 
         $node = $this->parser->parse($body, $contentType, $headers);
 
-        $this->assertCount(1, $node->children);
+        self::assertCount(1, $node->children);
         $child = $node->children[0];
-        $this->assertSame('text/plain', $child->getMimeType());
-        $this->assertSame('us-ascii', $child->contentType->getParam('charset'));
+        self::assertSame('text/plain', $child->getMimeType());
+        self::assertSame('us-ascii', $child->contentType->getParam('charset'));
     }
 
     public function testMixedCrlfLfSeparator(): void
@@ -91,10 +88,10 @@ final class MimeParserTest extends TestCase
 
         $node = $this->parser->parse($body, $contentType, $headers);
 
-        $this->assertCount(1, $node->children);
+        self::assertCount(1, $node->children);
         $child = $node->children[0];
-        $this->assertSame('text/html', $child->getMimeType());
-        $this->assertStringContainsString('<p>Hello</p>', $child->getRawBody());
+        self::assertSame('text/html', $child->getMimeType());
+        self::assertStringContainsString('<p>Hello</p>', $child->getRawBody());
     }
 
     public function testBoundaryDetectionHeuristic(): void
@@ -110,8 +107,8 @@ final class MimeParserTest extends TestCase
         $node = $parser->parse($body, $contentType, $headers);
 
         // The heuristic should detect the boundary and parse parts
-        $this->assertTrue($node->isMultipart());
-        $this->assertGreaterThanOrEqual(1, count($node->children));
+        self::assertTrue($node->isMultipart());
+        self::assertGreaterThanOrEqual(1, count($node->children));
     }
 
     public function testMissingBoundaryStrictMode(): void

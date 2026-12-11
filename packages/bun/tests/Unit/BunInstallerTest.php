@@ -43,6 +43,7 @@ final class BunInstallerTest extends TestCase
         self::assertStringNotContainsString($this->root, $written, 'the machine path is not baked into the file');
 
         $config = require $this->configDir . '/bun.php';
+        self::assertIsArray($config);
         $root = (string) realpath($this->root);
 
         self::assertSame($root . '/resources', $config['resourcesDir'], 'the expression evaluates to the project root from config/bun.php');
@@ -70,6 +71,7 @@ final class BunInstallerTest extends TestCase
         BunInstaller::install($this->root, $this->configDir);
 
         $config = require $this->configDir . '/bun.php';
+        self::assertIsArray($config);
 
         self::assertSame('/srv/app/resources', $config['resourcesDir'], 'a set value is never overwritten');
     }

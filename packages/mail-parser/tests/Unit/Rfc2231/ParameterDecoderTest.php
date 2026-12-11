@@ -29,8 +29,8 @@ final class ParameterDecoderTest extends TestCase
         $params = ['charset' => 'utf-8', 'format' => 'flowed'];
         $result = $this->decoder->decode($params);
 
-        $this->assertSame('utf-8', $result['charset']);
-        $this->assertSame('flowed', $result['format']);
+        self::assertSame('utf-8', $result['charset']);
+        self::assertSame('flowed', $result['format']);
     }
 
     public function testSingleExtendedParam(): void
@@ -39,7 +39,7 @@ final class ParameterDecoderTest extends TestCase
         $params = ['filename*' => "utf-8''%C3%A9l%C3%A8ves.pdf"];
         $result = $this->decoder->decode($params);
 
-        $this->assertSame('élèves.pdf', $result['filename']);
+        self::assertSame('élèves.pdf', $result['filename']);
     }
 
     public function testExtendedParamWithLanguage(): void
@@ -47,7 +47,7 @@ final class ParameterDecoderTest extends TestCase
         $params = ['filename*' => "utf-8'en'test%20file.pdf"];
         $result = $this->decoder->decode($params);
 
-        $this->assertSame('test file.pdf', $result['filename']);
+        self::assertSame('test file.pdf', $result['filename']);
     }
 
     public function testContinuationPlain(): void
@@ -58,7 +58,7 @@ final class ParameterDecoderTest extends TestCase
         ];
         $result = $this->decoder->decode($params);
 
-        $this->assertSame('very_long_filename.pdf', $result['filename']);
+        self::assertSame('very_long_filename.pdf', $result['filename']);
     }
 
     public function testContinuationEncoded(): void
@@ -69,7 +69,7 @@ final class ParameterDecoderTest extends TestCase
         ];
         $result = $this->decoder->decode($params);
 
-        $this->assertSame('élèves rapport.pdf', $result['filename']);
+        self::assertSame('élèves rapport.pdf', $result['filename']);
     }
 
     public function testContinuationMixedEncodedAndPlain(): void
@@ -81,12 +81,12 @@ final class ParameterDecoderTest extends TestCase
         ];
         $result = $this->decoder->decode($params);
 
-        $this->assertSame('élèves rapport final.pdf', $result['filename']);
+        self::assertSame('élèves rapport final.pdf', $result['filename']);
     }
 
     public function testEmptyParams(): void
     {
-        $this->assertSame([], $this->decoder->decode([]));
+        self::assertSame([], $this->decoder->decode([]));
     }
 
     public function testMixedRegularAndExtended(): void
@@ -97,8 +97,8 @@ final class ParameterDecoderTest extends TestCase
         ];
         $result = $this->decoder->decode($params);
 
-        $this->assertSame('utf-8', $result['charset']);
-        $this->assertSame('test file.pdf', $result['filename']);
+        self::assertSame('utf-8', $result['charset']);
+        self::assertSame('test file.pdf', $result['filename']);
     }
 
     public function testNonSequentialSections(): void
@@ -110,9 +110,9 @@ final class ParameterDecoderTest extends TestCase
         ];
         $result = $this->decoder->decode($params);
 
-        $this->assertArrayHasKey('filename', $result);
-        $this->assertStringContainsString('part0', $result['filename']);
-        $this->assertStringContainsString('part2', $result['filename']);
+        self::assertArrayHasKey('filename', $result);
+        self::assertStringContainsString('part0', $result['filename']);
+        self::assertStringContainsString('part2', $result['filename']);
     }
 
     public function testMissingSectionZeroWithCharset(): void
@@ -123,8 +123,8 @@ final class ParameterDecoderTest extends TestCase
         ];
         $result = $this->decoder->decode($params);
 
-        $this->assertArrayHasKey('filename', $result);
-        $this->assertStringContainsString('test', $result['filename']);
+        self::assertArrayHasKey('filename', $result);
+        self::assertStringContainsString('test', $result['filename']);
     }
 
     public function testInvalidPercentEncoding(): void
@@ -133,9 +133,9 @@ final class ParameterDecoderTest extends TestCase
         $params = ['filename*' => "utf-8''test%ZZvalue"];
         $result = $this->decoder->decode($params);
 
-        $this->assertArrayHasKey('filename', $result);
-        $this->assertStringContainsString('test', $result['filename']);
-        $this->assertStringContainsString('value', $result['filename']);
+        self::assertArrayHasKey('filename', $result);
+        self::assertStringContainsString('test', $result['filename']);
+        self::assertStringContainsString('value', $result['filename']);
     }
 
     public function testTrailingPercent(): void
@@ -144,8 +144,8 @@ final class ParameterDecoderTest extends TestCase
         $params = ['filename*' => "utf-8''test%"];
         $result = $this->decoder->decode($params);
 
-        $this->assertArrayHasKey('filename', $result);
-        $this->assertStringContainsString('test', $result['filename']);
+        self::assertArrayHasKey('filename', $result);
+        self::assertStringContainsString('test', $result['filename']);
     }
 
     public function testEmptyCharsetName(): void
@@ -154,7 +154,7 @@ final class ParameterDecoderTest extends TestCase
         $params = ['filename*' => "''value"];
         $result = $this->decoder->decode($params);
 
-        $this->assertSame('value', $result['filename']);
+        self::assertSame('value', $result['filename']);
     }
 
     public function testDuplicateSectionNumbers(): void
@@ -169,6 +169,6 @@ final class ParameterDecoderTest extends TestCase
         $params['filename*1'] = '.pdf';
         $result = $this->decoder->decode($params);
 
-        $this->assertSame('second.pdf', $result['filename']);
+        self::assertSame('second.pdf', $result['filename']);
     }
 }

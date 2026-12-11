@@ -80,10 +80,13 @@ final class UniqueExistsClosureTest extends TestCase
     public function closureCanReadOtherFieldsViaContext(): void
     {
         $rule = Rule::closure(function (mixed $value, ValidationContext $ctx): bool {
-            $start = (string) $ctx->value('start_date');
-            $end = (string) $value;
+            $start = $ctx->value('start_date');
 
-            return strtotime($end) > strtotime($start);
+            if (!is_string($start) || !is_string($value)) {
+                return false;
+            }
+
+            return strtotime($value) > strtotime($start);
         });
 
         $context = new ValidationContext('end_date', [

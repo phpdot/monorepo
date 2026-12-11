@@ -39,7 +39,7 @@ final class FakePolicy implements AuthenticationPolicyInterface
             $scripted = $this->scripted[$this->calls];
             $this->calls++;
 
-            return $scripted ?? RequirementSet::none();
+            return $scripted;
         }
 
         $this->calls++;

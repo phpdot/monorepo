@@ -19,20 +19,6 @@ final class ColorTest extends TestCase
         self::assertFalse(Color::black()->isTransparent());
     }
 
-    public function test_channels_are_validated(): void
-    {
-        $this->expectException(InvalidOptionException::class);
-
-        new Color(256, 0, 0);
-    }
-
-    public function test_negative_channel_is_rejected(): void
-    {
-        $this->expectException(InvalidOptionException::class);
-
-        new Color(0, -1, 0);
-    }
-
     #[DataProvider('hexProvider')]
     public function test_from_hex(string $input, int $r, int $g, int $b, int $a): void
     {

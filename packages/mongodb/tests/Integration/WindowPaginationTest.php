@@ -150,7 +150,11 @@ final class WindowPaginationTest extends TestCase
     {
         $refusal = function (string $cursor, string $way): string {
             try {
-                $this->collection->find()->filter(['active' => true])->windowPaginate(...['perPage' => 2, 'sort' => 'rank', $way => $cursor]);
+                if ($way === 'after') {
+                    $this->collection->find()->filter(['active' => true])->windowPaginate(2, after: $cursor, sort: 'rank');
+                } else {
+                    $this->collection->find()->filter(['active' => true])->windowPaginate(2, before: $cursor, sort: 'rank');
+                }
             } catch (InvalidCursorException $refused) {
                 return $refused::class . '|' . $refused->getMessage() . '|' . $refused->getCode();
             }
@@ -212,7 +216,12 @@ final class WindowPaginationTest extends TestCase
 
         $window = $this->collection->find()->filter(['rank' => 9])->windowPaginate(5, after: (string) $first, sort: 'rank');
 
-        self::assertSame([(string) $second], array_map(static fn(Document $one): string => (string) $one->getRaw()['_id'], $window->items));
+        self::assertSame([(string) $second], array_map(static function (Document $one): string {
+            $id = $one->id();
+            self::assertNotNull($id);
+
+            return (string) $id;
+        }, $window->items));
     }
 
     #[Test]
@@ -357,6 +366,11 @@ final class WindowPaginationTest extends TestCase
      */
     private function ids(WindowPaginator $window): array
     {
-        return array_map(static fn(Document $one): string => (string) $one->getRaw()['_id'], $window->items);
+        return array_map(static function (Document $one): string {
+            $id = $one->getRaw()['_id'];
+            self::assertIsString($id);
+
+            return $id;
+        }, $window->items);
     }
 }

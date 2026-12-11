@@ -30,6 +30,7 @@ final class DatabaseTest extends TestCase
 
         // Clean up
         foreach ($this->database->listCollections() as $col) {
+            self::assertIsString($col['name']);
             $this->database->dropCollection($col['name']);
         }
     }

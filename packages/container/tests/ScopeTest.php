@@ -18,6 +18,7 @@ use function PHPdot\Container\transient;
 
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use stdClass;
 
 final class ScopeTest extends TestCase
@@ -43,7 +44,7 @@ final class ScopeTest extends TestCase
         $a = $container->get('service');
         $b = $container->get('service');
 
-        $this->assertSame($a, $b);
+        self::assertSame($a, $b);
     }
 
     #[Test]
@@ -59,7 +60,7 @@ final class ScopeTest extends TestCase
         $this->provider->newContext();
         $b = $container->get('service');
 
-        $this->assertSame($a, $b);
+        self::assertSame($a, $b);
     }
 
     // ─── Scoped ───
@@ -76,7 +77,7 @@ final class ScopeTest extends TestCase
         $a = $container->get('service');
         $b = $container->get('service');
 
-        $this->assertSame($a, $b);
+        self::assertSame($a, $b);
     }
 
     #[Test]
@@ -92,7 +93,7 @@ final class ScopeTest extends TestCase
         $this->provider->newContext();
         $b = $container->get('service');
 
-        $this->assertNotSame($a, $b);
+        self::assertNotSame($a, $b);
     }
 
     #[Test]
@@ -104,11 +105,11 @@ final class ScopeTest extends TestCase
 
         $a = $container->get(stdClass::class);
         $b = $container->get(stdClass::class);
-        $this->assertSame($a, $b);
+        self::assertSame($a, $b);
 
         $this->provider->newContext();
         $c = $container->get(stdClass::class);
-        $this->assertNotSame($a, $c);
+        self::assertNotSame($a, $c);
     }
 
     // ─── Transient ───
@@ -125,7 +126,7 @@ final class ScopeTest extends TestCase
         $a = $container->get('service');
         $b = $container->get('service');
 
-        $this->assertNotSame($a, $b);
+        self::assertNotSame($a, $b);
     }
 
     #[Test]
@@ -138,7 +139,7 @@ final class ScopeTest extends TestCase
         $a = $container->get(stdClass::class);
         $b = $container->get(stdClass::class);
 
-        $this->assertNotSame($a, $b);
+        self::assertNotSame($a, $b);
     }
 
     // ─── Mixed scopes ───
@@ -173,15 +174,15 @@ final class ScopeTest extends TestCase
         $t1 = $container->get('transient_svc');
         $t2 = $container->get('transient_svc');
 
-        $this->assertNotSame($t1, $t2, 'Transient should be different');
+        self::assertNotSame($t1, $t2, 'Transient should be different');
 
         // Request 2
         $this->provider->newContext();
         $s2 = $container->get('single');
         $sc2 = $container->get('scoped_svc');
 
-        $this->assertSame($s1, $s2, 'Singleton should survive context switch');
-        $this->assertNotSame($sc1, $sc2, 'Scoped should be different across contexts');
+        self::assertSame($s1, $s2, 'Singleton should survive context switch');
+        self::assertNotSame($sc1, $sc2, 'Scoped should be different across contexts');
     }
 
     // ─── PHP-DI values ───
@@ -194,8 +195,8 @@ final class ScopeTest extends TestCase
             'config.port' => \DI\value(8080),
         ]);
 
-        $this->assertSame('PHPdot', $container->get('config.name'));
-        $this->assertSame(8080, $container->get('config.port'));
+        self::assertSame('PHPdot', $container->get('config.name'));
+        self::assertSame(8080, $container->get('config.port'));
     }
 
     // ─── has() ───
@@ -210,11 +211,11 @@ final class ScopeTest extends TestCase
             'value' => \DI\value('hello'),
         ]);
 
-        $this->assertTrue($container->has('single'));
-        $this->assertTrue($container->has('scoped_svc'));
-        $this->assertTrue($container->has('transient_svc'));
-        $this->assertTrue($container->has('value'));
-        $this->assertFalse($container->has('nonexistent'));
+        self::assertTrue($container->has('single'));
+        self::assertTrue($container->has('scoped_svc'));
+        self::assertTrue($container->has('transient_svc'));
+        self::assertTrue($container->has('value'));
+        self::assertFalse($container->has('nonexistent'));
     }
 
     // ─── make() ───
@@ -229,7 +230,7 @@ final class ScopeTest extends TestCase
         $a = $container->get(stdClass::class);
         $b = $container->make(stdClass::class);
 
-        $this->assertNotSame($a, $b, 'make() should bypass cache');
+        self::assertNotSame($a, $b, 'make() should bypass cache');
     }
 
     // ─── Context resetter ───
@@ -250,7 +251,7 @@ final class ScopeTest extends TestCase
         $resetter->reset();
 
         $b = $container->get('service');
-        $this->assertNotSame($a, $b, 'After reset, scoped should return new instance');
+        self::assertNotSame($a, $b, 'After reset, scoped should return new instance');
     }
 
     // ─── Factory receives container ───
@@ -260,7 +261,7 @@ final class ScopeTest extends TestCase
     {
         $container = $this->build([
             'dep' => \DI\value('injected-value'),
-            'service' => scoped(function ($c) {
+            'service' => scoped(function (ContainerInterface $c) {
                 $obj = new stdClass();
                 $obj->dep = $c->get('dep');
 
@@ -270,7 +271,7 @@ final class ScopeTest extends TestCase
 
         /** @var stdClass $service */
         $service = $container->get('service');
-        $this->assertSame('injected-value', $service->dep);
+        self::assertSame('injected-value', $service->dep);
     }
 
     // ─── Multiple contexts ───
@@ -298,7 +299,7 @@ final class ScopeTest extends TestCase
         // so going back to 'user-1' is a NEW context with that name
         $c = $container->get('service');
 
-        $this->assertNotSame($a, $b);
+        self::assertNotSame($a, $b);
     }
 
     // ─── Default scoped for unregistered classes ───
@@ -310,11 +311,11 @@ final class ScopeTest extends TestCase
 
         $a = $container->get(stdClass::class);
         $b = $container->get(stdClass::class);
-        $this->assertSame($a, $b, 'Same instance within context');
+        self::assertSame($a, $b, 'Same instance within context');
 
         $this->provider->newContext();
         $c = $container->get(stdClass::class);
-        $this->assertNotSame($a, $c, 'Different instance across contexts');
+        self::assertNotSame($a, $c, 'Different instance across contexts');
     }
 
     #[Test]
@@ -328,7 +329,7 @@ final class ScopeTest extends TestCase
         $this->provider->newContext();
         $b = $container->get(stdClass::class);
 
-        $this->assertSame($a, $b, 'Explicit singleton survives context switch');
+        self::assertSame($a, $b, 'Explicit singleton survives context switch');
     }
 
     #[Test]
@@ -338,10 +339,11 @@ final class ScopeTest extends TestCase
             'config.name' => \DI\value('PHPdot'),
         ]);
 
-        $this->assertSame('PHPdot', $container->get('config.name'));
+        $before = $container->get('config.name');
+        self::assertSame('PHPdot', $before);
 
         $this->provider->newContext();
-        $this->assertSame('PHPdot', $container->get('config.name'));
+        self::assertSame('PHPdot', $container->get('config.name'));
     }
 
     #[Test]
@@ -360,8 +362,8 @@ final class ScopeTest extends TestCase
         $this->provider->newContext();
         $b = $container->get('service');
 
-        $this->assertSame($a, $b, 'DI\\factory() remains singleton');
-        $this->assertSame(1, $counter);
+        self::assertSame($a, $b, 'DI\\factory() remains singleton');
+        self::assertSame(1, $counter);
     }
 
     #[Test]
@@ -373,7 +375,7 @@ final class ScopeTest extends TestCase
         $this->provider->newContext();
         $b = $container->get(\PHPdot\Container\ContextResetter::class);
 
-        $this->assertSame($a, $b);
+        self::assertSame($a, $b);
     }
 
     #[Test]
@@ -383,17 +385,17 @@ final class ScopeTest extends TestCase
 
         /** @var UnregisteredWithDep $a */
         $a = $container->get(UnregisteredWithDep::class);
-        $this->assertInstanceOf(UnregisteredDep::class, $a->dep);
+        self::assertInstanceOf(UnregisteredDep::class, $a->dep);
 
         /** @var UnregisteredWithDep $b */
         $b = $container->get(UnregisteredWithDep::class);
-        $this->assertSame($a, $b, 'Same within context');
+        self::assertSame($a, $b, 'Same within context');
 
         $this->provider->newContext();
 
         /** @var UnregisteredWithDep $c */
         $c = $container->get(UnregisteredWithDep::class);
-        $this->assertNotSame($a, $c, 'Different across contexts');
+        self::assertNotSame($a, $c, 'Different across contexts');
     }
 
     // ─── Helper ───

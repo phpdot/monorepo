@@ -66,7 +66,9 @@ final class PublicationTest extends TestCase
             self::assertSame('e-o1', $publication->eventId);
             self::assertSame(OrderShipped::class, $publication->eventType);
             self::assertSame(PublicationStatus::PENDING, $publication->status);
-            self::assertSame('o1', json_decode($publication->payload, true)['order'] ?? null);
+            $payload = json_decode($publication->payload, true);
+            self::assertIsArray($payload);
+            self::assertSame('o1', $payload['order'] ?? null);
         }
 
         self::assertNotSame($this->store->recorded()[0]->id, $this->store->recorded()[1]->id);

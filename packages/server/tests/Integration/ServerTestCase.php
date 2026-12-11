@@ -58,20 +58,22 @@ abstract class ServerTestCase extends TestCase
 
     protected function tearDown(): void
     {
-        if (is_resource($this->process)) {
+        $process = $this->process;
+
+        if (is_resource($process)) {
             // The pid is trustworthy only on the FIRST proc_get_status call —
             // later calls against an exited process may report -1.
-            $masterPid = (int) proc_get_status($this->process)['pid'];
+            $masterPid = proc_get_status($process)['pid'];
 
             // Snapshot the tree while the master still owns it: once it exits,
             // the children reparent and a pid scan can no longer find them.
             $tree = $this->processTree($masterPid);
 
-            proc_terminate($this->process, SIGTERM);
+            proc_terminate($process, SIGTERM);
 
             $deadline = microtime(true) + 3.0;
             while (microtime(true) < $deadline) {
-                if (proc_get_status($this->process)['running'] === false) {
+                if (proc_get_status($process)['running'] === false) {
                     break;
                 }
                 usleep(50_000);
@@ -80,7 +82,7 @@ abstract class ServerTestCase extends TestCase
             // Backstop: if graceful SIGTERM didn't stop it (e.g. a worker stuck mid-stream),
             // SIGKILL the WHOLE process tree. macOS has no PR_SET_PDEATHSIG, so killing only
             // the master would orphan the manager/worker; snapshot + kill the tree instead.
-            if (proc_get_status($this->process)['running'] === true) {
+            if (proc_get_status($process)['running'] === true) {
                 $this->killProcessTree($masterPid);
             }
 
@@ -101,7 +103,7 @@ abstract class ServerTestCase extends TestCase
                 }
             }
 
-            proc_close($this->process);
+            proc_close($process);
             $this->process = null;
         }
 
@@ -134,13 +136,25 @@ abstract class ServerTestCase extends TestCase
         $pids = [$pid];
         $children = (string) shell_exec('pgrep -P ' . $pid . ' 2>/dev/null');
 
-        foreach (array_filter(array_map('intval', explode("\n", trim($children)))) as $child) {
+        foreach (array_filter(array_map('intval', explode("\n", trim($children))), static fn(int $child): bool => $child !== 0) as $child) {
             foreach ($this->processTree($child) as $descendant) {
                 $pids[] = $descendant;
             }
         }
 
         return $pids;
+    }
+
+    /**
+     * @return resource
+     */
+    protected function runner()
+    {
+        if (!is_resource($this->process)) {
+            self::fail('no server process');
+        }
+
+        return $this->process;
     }
 
     protected function findFreePort(): int

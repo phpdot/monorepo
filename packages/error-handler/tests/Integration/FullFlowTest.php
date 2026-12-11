@@ -156,6 +156,7 @@ final class FullFlowTest extends TestCase
 
         $output = $handler->handle(new \RuntimeException('API error'), $request);
         $decoded = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         // RFC 9457 required fields
         self::assertArrayHasKey('type', $decoded);
@@ -172,8 +173,10 @@ final class FullFlowTest extends TestCase
 
         $output = $handler->handle(new \RuntimeException('Secret info'), $request);
         $decoded = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         self::assertArrayNotHasKey('exception', $decoded);
+        self::assertIsString($decoded['detail']);
         self::assertStringNotContainsString('Secret info', $decoded['detail']);
     }
 
@@ -185,8 +188,10 @@ final class FullFlowTest extends TestCase
 
         $output = $handler->handle(new \RuntimeException('Detailed error'), $request);
         $decoded = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         self::assertArrayHasKey('exception', $decoded);
+        self::assertIsArray($decoded['exception']);
         self::assertSame('RuntimeException', $decoded['exception']['class']);
         self::assertSame('Detailed error', $decoded['exception']['message']);
     }
@@ -268,8 +273,11 @@ final class FullFlowTest extends TestCase
 
         $output = $handler->handle(new \RuntimeException('test'), $request);
         $decoded = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         self::assertArrayHasKey('solutions', $decoded);
+        self::assertIsArray($decoded['solutions']);
+        self::assertIsArray($decoded['solutions'][0]);
         self::assertSame('Fix it', $decoded['solutions'][0]['title']);
     }
 
@@ -376,6 +384,7 @@ final class FullFlowTest extends TestCase
 
         $output = $handler->handle(new \InvalidArgumentException('bad input'), $request);
         $decoded = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         self::assertSame(400, $decoded['status']);
         self::assertSame('Bad Request', $decoded['title']);
@@ -389,6 +398,7 @@ final class FullFlowTest extends TestCase
 
         $output = $handler->handle(new \DomainException('invalid'), $request);
         $decoded = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         self::assertSame(422, $decoded['status']);
         self::assertSame('Unprocessable Entity', $decoded['title']);
@@ -409,6 +419,7 @@ final class FullFlowTest extends TestCase
 
         $output = $handler->handle($exception, $request);
         $decoded = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         self::assertSame(404, $decoded['status']);
         self::assertSame('Not Found', $decoded['title']);
@@ -552,11 +563,14 @@ final class FullFlowTest extends TestCase
         $request = new ServerRequest('POST', '/api/users', ['Accept' => 'application/json']);
         $output = $handler->handle(new \DomainException('Validation failed'), $request);
         $decoded = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         self::assertSame(422, $decoded['status']);
         self::assertSame('Unprocessable Entity', $decoded['title']);
         self::assertSame('Validation failed', $decoded['detail']);
         self::assertArrayHasKey('solutions', $decoded);
+        self::assertIsArray($decoded['solutions']);
+        self::assertIsArray($decoded['solutions'][0]);
         self::assertSame('Retry', $decoded['solutions'][0]['title']);
     }
 

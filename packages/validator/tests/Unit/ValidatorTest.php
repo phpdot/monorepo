@@ -166,7 +166,6 @@ final class ValidatorTest extends TestCase
     public function nonRuleInListThrows(): void
     {
         try {
-            // @phpstan-ignore-next-line — intentionally invalid input
             $this->validator->validate(['email' => 'a@b.com'], [
                 'email' => ['required|email'],
             ]);

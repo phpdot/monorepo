@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Jwt\Tests\Support;
 
 use DateInterval;
+use InvalidArgumentException;
 use Psr\SimpleCache\CacheInterface;
 
 final class ArrayCache implements CacheInterface
@@ -64,11 +65,15 @@ final class ArrayCache implements CacheInterface
     }
 
     /**
-     * @param iterable<string, mixed> $values
+     * @param iterable<mixed> $values
      */
     public function setMultiple(iterable $values, DateInterval|int|null $ttl = null): bool
     {
         foreach ($values as $key => $value) {
+            if (!is_string($key)) {
+                throw new InvalidArgumentException('Cache keys must be strings.');
+            }
+
             $this->values[$key] = $value;
         }
 

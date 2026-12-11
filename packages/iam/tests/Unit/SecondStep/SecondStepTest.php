@@ -127,7 +127,6 @@ final class SecondStepTest extends TestCase
 
         self::assertNotNull($codes);
         self::assertCount(10, $codes);
-        self::assertContainsOnlyInstancesOf(Secret::class, $codes);
 
         $shown = array_map(static fn(Secret $code): string => $code->reveal(), $codes);
 
@@ -187,7 +186,7 @@ final class SecondStepTest extends TestCase
         self::assertFalse($this->answer($codes[0], SecondStep::BACKUP)->right, 'only once');
         self::assertSame(9, $this->second->state('ada', 'user')->codes);
 
-        $told = $this->events->events[0] ?? null;
+        $told = $this->events->dispatched()[0] ?? null;
 
         self::assertInstanceOf(SecondStepChanged::class, $told);
         self::assertSame([SecondStepChanged::CODE_USED, 9], [$told->what, $told->codesLeft]);
@@ -227,7 +226,7 @@ final class SecondStepTest extends TestCase
         self::assertSame(10, $this->second->state('ada', 'user')->codes, 'a refused answer is not read: the code is not spent');
         self::assertCount(1, $this->events->events, 'told once, when the door closes');
 
-        $told = $this->events->events[0];
+        $told = $this->events->dispatched()[0];
 
         self::assertInstanceOf(SecondStepClosed::class, $told);
         self::assertSame(['ada', 'user', SecondStep::APP, false], [$told->identityId, $told->identityType, $told->kind, $told->confirming]);
@@ -264,8 +263,8 @@ final class SecondStepTest extends TestCase
         }
 
         self::assertCount(1, $this->events->events);
-        self::assertInstanceOf(SecondStepClosed::class, $this->events->events[0]);
-        self::assertTrue($this->events->events[0]->confirming);
+        self::assertInstanceOf(SecondStepClosed::class, $this->events->dispatched()[0]);
+        self::assertTrue($this->events->dispatched()[0]->confirming);
     }
 
     #[Test]
@@ -305,7 +304,7 @@ final class SecondStepTest extends TestCase
         self::assertFalse($this->second->on('ada', 'user'));
         self::assertSame(0, $this->second->state('ada', 'user')->codes);
 
-        $told = $this->events->events[0] ?? null;
+        $told = $this->events->dispatched()[0] ?? null;
 
         self::assertInstanceOf(SecondStepChanged::class, $told);
         self::assertSame([SecondStepChanged::OFF, 0], [$told->what, $told->codesLeft]);

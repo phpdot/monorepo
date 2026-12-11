@@ -13,9 +13,6 @@ use function json_encode;
 use function openssl_pkey_export;
 use function openssl_pkey_new;
 use function openssl_sign;
-
-use OpenSSLCertificate;
-
 use function pack;
 
 use PHPdot\WebAuthn\Base64Url;
@@ -37,7 +34,7 @@ final class AuthenticatorSimulator
 
     private readonly string $publicKeyDer;
 
-    private readonly OpenSSLCertificate|\OpenSSLAsymmetricKey $key;
+    private readonly \OpenSSLAsymmetricKey $key;
 
     /**
      * @param string $origin The origin ceremonies run on
@@ -48,9 +45,20 @@ final class AuthenticatorSimulator
         private readonly string $rpId,
     ) {
         $this->credentialId = random_bytes(32);
-        $this->key = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        $key = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+
+        if ($key === false) {
+            throw new \RuntimeException('The simulator could not make a key.');
+        }
+
+        $this->key = $key;
         $pem = '';
         openssl_pkey_export($this->key, $pem);
+
+        if (!is_string($pem)) {
+            throw new \RuntimeException('The simulator could not export its key.');
+        }
+
         $this->publicKeyDer = (string) base64_decode((string) preg_replace('/-----.*-----|\s+/', '', $pem), true);
     }
 
@@ -183,6 +191,10 @@ final class AuthenticatorSimulator
     {
         $signature = '';
         openssl_sign($bytes, $signature, $this->key, OPENSSL_ALGO_SHA256);
+
+        if (!is_string($signature)) {
+            throw new \RuntimeException('The simulator could not sign.');
+        }
 
         return $signature;
     }

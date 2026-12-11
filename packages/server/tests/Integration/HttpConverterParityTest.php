@@ -114,14 +114,16 @@ final class HttpConverterParityTest extends ServerTestCase
     {
         $this->rawRequest("GET /boom HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
 
+        $lines = file($this->logFile, FILE_IGNORE_NEW_LINES);
         $records = array_filter(array_map(
             static fn(string $line): mixed => json_decode((string) strstr($line, '{'), true),
-            file($this->logFile, FILE_IGNORE_NEW_LINES) ?: [],
+            $lines === false ? [] : $lines,
         ), is_array(...));
         $record = array_values(array_filter($records, static fn(array $one): bool => ($one['message'] ?? null) === 'server.unhandled'))[0] ?? null;
 
         self::assertIsArray($record);
         self::assertSame('CRITICAL', $record['level_name']);
+        self::assertIsArray($record['context']);
         self::assertSame(
             ['exception' => 'RuntimeException', 'message' => 'SECRET_LEAK_TOKEN_9f3a'],
             array_intersect_key($record['context'], ['exception' => 0, 'message' => 0]),

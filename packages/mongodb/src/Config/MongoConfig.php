@@ -33,7 +33,8 @@ use PHPdot\Container\Attribute\Config;
  *     serverSelectionTimeoutMS?: int,
  *     maxPoolSize?: int,
  *     minPoolSize?: int,
- * } & array<string, mixed>
+ *     ...<string, mixed>
+ * }
  */
 #[Config('mongodb')]
 final readonly class MongoConfig

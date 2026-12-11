@@ -122,7 +122,7 @@ final class RecordingTracer implements TracerInterface
 
     public function trace(string $name, string $kind, callable $callback): mixed
     {
-        return $callback();
+        return $callback($this->span($name, $kind));
     }
 
     public function debug(string $message, array $context = []): PendingLogInterface

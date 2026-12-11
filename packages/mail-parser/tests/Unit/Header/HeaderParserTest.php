@@ -13,6 +13,7 @@ namespace PHPdot\Mail\Parser\Tests\Unit\Header;
 
 use PHPdot\Mail\Parser\Header\HeaderParser;
 use PHPdot\Mail\Parser\ParserConfig;
+use PHPdot\Mail\Parser\Result\Address;
 use PHPUnit\Framework\TestCase;
 
 final class HeaderParserTest extends TestCase
@@ -29,10 +30,10 @@ final class HeaderParserTest extends TestCase
         $block = "From: john@example.com\r\nTo: jane@example.com\r\nSubject: Hello";
         $collection = $this->parser->parse($block);
 
-        $this->assertSame(3, $collection->count());
-        $this->assertTrue($collection->has('From'));
-        $this->assertTrue($collection->has('To'));
-        $this->assertTrue($collection->has('Subject'));
+        self::assertSame(3, $collection->count());
+        self::assertTrue($collection->has('From'));
+        self::assertTrue($collection->has('To'));
+        self::assertTrue($collection->has('Subject'));
     }
 
     public function testCaseInsensitiveLookup(): void
@@ -40,9 +41,9 @@ final class HeaderParserTest extends TestCase
         $block = "Content-Type: text/plain\r\n";
         $collection = $this->parser->parse($block);
 
-        $this->assertTrue($collection->has('content-type'));
-        $this->assertTrue($collection->has('Content-Type'));
-        $this->assertTrue($collection->has('CONTENT-TYPE'));
+        self::assertTrue($collection->has('content-type'));
+        self::assertTrue($collection->has('Content-Type'));
+        self::assertTrue($collection->has('CONTENT-TYPE'));
     }
 
     public function testHeaderUnfolding(): void
@@ -51,8 +52,8 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         $subject = $collection->get('Subject');
-        $this->assertNotNull($subject);
-        $this->assertSame('This is a very long subject that has been folded across multiple lines', $subject->value);
+        self::assertNotNull($subject);
+        self::assertSame('This is a very long subject that has been folded across multiple lines', $subject->value);
     }
 
     public function testHeaderUnfoldingWithTab(): void
@@ -61,8 +62,8 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         $subject = $collection->get('Subject');
-        $this->assertNotNull($subject);
-        $this->assertSame('Folded with tab', $subject->value);
+        self::assertNotNull($subject);
+        self::assertSame('Folded with tab', $subject->value);
     }
 
     public function testAddressHeaderParsed(): void
@@ -71,11 +72,12 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         $from = $collection->get('From');
-        $this->assertNotNull($from);
-        $this->assertNotNull($from->addresses);
-        $this->assertCount(1, $from->addresses);
-        $this->assertSame('john@example.com', $from->addresses[0]->address);
-        $this->assertSame('John Doe', $from->addresses[0]->name);
+        self::assertNotNull($from);
+        self::assertNotNull($from->addresses);
+        self::assertCount(1, $from->addresses);
+        self::assertInstanceOf(Address::class, $from->addresses[0]);
+        self::assertSame('john@example.com', $from->addresses[0]->address);
+        self::assertSame('John Doe', $from->addresses[0]->name);
     }
 
     public function testDateHeaderParsed(): void
@@ -84,9 +86,9 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         $date = $collection->get('Date');
-        $this->assertNotNull($date);
-        $this->assertNotNull($date->dateTime);
-        $this->assertSame('2020-02-13', $date->dateTime->format('Y-m-d'));
+        self::assertNotNull($date);
+        self::assertNotNull($date->dateTime);
+        self::assertSame('2020-02-13', $date->dateTime->format('Y-m-d'));
     }
 
     public function testStructuredHeaderParsed(): void
@@ -95,10 +97,10 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         $ct = $collection->get('Content-Type');
-        $this->assertNotNull($ct);
-        $this->assertNotNull($ct->structured);
-        $this->assertSame('text/plain', $ct->structured->value);
-        $this->assertSame('utf-8', $ct->structured->getParam('charset'));
+        self::assertNotNull($ct);
+        self::assertNotNull($ct->structured);
+        self::assertSame('text/plain', $ct->structured->value);
+        self::assertSame('utf-8', $ct->structured->getParam('charset'));
     }
 
     public function testEncodedWordDecoded(): void
@@ -107,8 +109,8 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         $subject = $collection->get('Subject');
-        $this->assertNotNull($subject);
-        $this->assertSame('Hello World', $subject->value);
+        self::assertNotNull($subject);
+        self::assertSame('Hello World', $subject->value);
     }
 
     public function testGetAllDuplicateHeaders(): void
@@ -117,13 +119,13 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         $all = $collection->getAll('Received');
-        $this->assertCount(3, $all);
+        self::assertCount(3, $all);
     }
 
     public function testEmptyHeaderBlock(): void
     {
         $collection = $this->parser->parse('');
-        $this->assertSame(0, $collection->count());
+        self::assertSame(0, $collection->count());
     }
 
     public function testBareLfNormalization(): void
@@ -131,8 +133,8 @@ final class HeaderParserTest extends TestCase
         $block = "From: john@example.com\nSubject: Test";
         $collection = $this->parser->parse($block);
 
-        $this->assertTrue($collection->has('From'));
-        $this->assertTrue($collection->has('Subject'));
+        self::assertTrue($collection->has('From'));
+        self::assertTrue($collection->has('Subject'));
     }
 
     public function testMissingHeaderReturnsNull(): void
@@ -140,8 +142,8 @@ final class HeaderParserTest extends TestCase
         $block = "From: john@example.com";
         $collection = $this->parser->parse($block);
 
-        $this->assertNull($collection->get('X-Missing'));
-        $this->assertFalse($collection->has('X-Missing'));
+        self::assertNull($collection->get('X-Missing'));
+        self::assertFalse($collection->has('X-Missing'));
     }
 
     public function testColonsInHeaderValue(): void
@@ -150,8 +152,8 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         $header = $collection->get('X-Custom');
-        $this->assertNotNull($header);
-        $this->assertSame('value: with: colons', $header->value);
+        self::assertNotNull($header);
+        self::assertSame('value: with: colons', $header->value);
     }
 
     public function testHeaderNameWithWhitespace(): void
@@ -160,9 +162,9 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         // "Content Type" has a space in the name — should be skipped
-        $this->assertFalse($collection->has('Content Type'));
+        self::assertFalse($collection->has('Content Type'));
         // The valid header should still be parsed
-        $this->assertTrue($collection->has('Subject'));
+        self::assertTrue($collection->has('Subject'));
     }
 
     public function testWhitespaceOnlyHeaderValue(): void
@@ -171,9 +173,9 @@ final class HeaderParserTest extends TestCase
         $collection = $this->parser->parse($block);
 
         $subject = $collection->get('Subject');
-        $this->assertNotNull($subject);
+        self::assertNotNull($subject);
         // Value should be empty or whitespace (ltrim is applied by parser)
-        $this->assertSame('', trim($subject->value));
+        self::assertSame('', trim($subject->value));
     }
 
     public function testHeaderSizeLimitStrict(): void
@@ -182,7 +184,7 @@ final class HeaderParserTest extends TestCase
         $parser = new HeaderParser($config);
 
         $block = str_repeat("X-Pad: " . str_repeat('A', 40) . "\r\n", 5);
-        $this->assertGreaterThan(50, strlen($block));
+        self::assertGreaterThan(50, strlen($block));
 
         $this->expectException(\PHPdot\Mail\Parser\Exception\SecurityLimitException::class);
         $parser->parse($block);
@@ -194,12 +196,12 @@ final class HeaderParserTest extends TestCase
         $parser = new HeaderParser($config);
 
         $block = "Subject: Short\r\n" . str_repeat("X-Pad: " . str_repeat('A', 40) . "\r\n", 5);
-        $this->assertGreaterThan(50, strlen($block));
+        self::assertGreaterThan(50, strlen($block));
 
         // Should not throw — lenient mode truncates
         $collection = $parser->parse($block);
 
         // At least the first header should be parseable
-        $this->assertTrue($collection->has('Subject'));
+        self::assertTrue($collection->has('Subject'));
     }
 }

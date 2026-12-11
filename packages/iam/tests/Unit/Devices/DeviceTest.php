@@ -89,10 +89,23 @@ final class DeviceTest extends TestCase
     #[Test]
     public function deviceAndSessionSettingsThatCannotBeUsedAreRefused(): void
     {
-        foreach ([['deviceCookie' => 'a b'], ['deviceCookie' => ''], ['deviceCookieDays' => 0], ['deviceCookieDays' => 401], ['cityHeader' => 'X City'], ['countryHeader' => "X-Country\r\n"], ['tablePrefix' => 'iam; DROP'], ['tablePrefix' => ''], ['sessionLifetimeDays' => 0], ['sessionTouchSeconds' => -1]] as $wrong) {
+        $unusable = [
+            '{"deviceCookie":"a b"}' => static fn(): IamConfig => new IamConfig(deviceCookie: 'a b'),
+            '{"deviceCookie":""}' => static fn(): IamConfig => new IamConfig(deviceCookie: ''),
+            '{"deviceCookieDays":0}' => static fn(): IamConfig => new IamConfig(deviceCookieDays: 0),
+            '{"deviceCookieDays":401}' => static fn(): IamConfig => new IamConfig(deviceCookieDays: 401),
+            '{"cityHeader":"X City"}' => static fn(): IamConfig => new IamConfig(cityHeader: 'X City'),
+            '{"countryHeader":"X-Country\\r\\n"}' => static fn(): IamConfig => new IamConfig(countryHeader: "X-Country\r\n"),
+            '{"tablePrefix":"iam; DROP"}' => static fn(): IamConfig => new IamConfig(tablePrefix: 'iam; DROP'),
+            '{"tablePrefix":""}' => static fn(): IamConfig => new IamConfig(tablePrefix: ''),
+            '{"sessionLifetimeDays":0}' => static fn(): IamConfig => new IamConfig(sessionLifetimeDays: 0),
+            '{"sessionTouchSeconds":-1}' => static fn(): IamConfig => new IamConfig(sessionTouchSeconds: -1),
+        ];
+
+        foreach ($unusable as $wrong => $build) {
             try {
-                new IamConfig(...$wrong);
-                self::fail('an unusable setting was accepted: ' . json_encode($wrong));
+                $build();
+                self::fail('an unusable setting was accepted: ' . $wrong);
             } catch (InvalidArgumentException $refused) {
                 self::assertStringStartsWith('iam: ', $refused->getMessage());
             }

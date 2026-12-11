@@ -65,7 +65,7 @@ final class ServerLinesTest extends TestCase
     #[Test]
     public function whenTheTracerItselfThrowsTheLastResortWritesToStderr(): void
     {
-        $broken = $this->createStub(TracerInterface::class);
+        $broken = self::createStub(TracerInterface::class);
         $broken->method('channel')->willThrowException(new RuntimeException('the log disk is full'));
 
         new LastResort(Services::traced($broken))->record(new RuntimeException('the handler broke'));

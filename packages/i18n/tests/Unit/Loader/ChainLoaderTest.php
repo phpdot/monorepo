@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPdot\I18n\Tests\Unit\Loader;
 
+use Closure;
 use PHPdot\I18n\I18nConfig;
 use PHPdot\I18n\Loader\ChainLoader;
 use PHPdot\I18n\Loader\JsonLoader;
@@ -105,14 +106,17 @@ final class ChainLoaderTest extends TestCase
     public function passesLanguageToAllLoaders(): void
     {
         $languages = [];
+        $record = static function (string $language) use (&$languages): void {
+            $languages[] = $language;
+        };
 
-        $tracker = new class ($languages) implements LoaderInterface {
-            /** @param list<string> $languages */
-            public function __construct(private array &$languages) {}
+        $tracker = new class ($record) implements LoaderInterface {
+            /** @param Closure(string): void $record */
+            public function __construct(private Closure $record) {}
 
             public function loadAll(string $language): array
             {
-                $this->languages[] = $language;
+                ($this->record)($language);
                 return [];
             }
         };

@@ -22,6 +22,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
 use ReflectionProperty;
+use SplFileInfo;
 
 use function str_replace;
 use function strlen;
@@ -62,18 +63,23 @@ final class CoroutineSafetyTest extends TestCase
         );
 
         foreach ($files as $file) {
+            self::assertInstanceOf(SplFileInfo::class, $file);
+
             if ($file->getExtension() !== 'php') {
                 continue;
             }
 
             $relative = substr($file->getPathname(), strlen($dir) + 1);
-            /** @var class-string $fqcn */
             $fqcn = 'PHPdot\\Iam\\' . str_replace(['/', '.php'], ['\\', ''], $relative);
+            self::assertTrue(class_exists($fqcn) || interface_exists($fqcn) || trait_exists($fqcn), $fqcn . ' is not a class');
 
             yield $fqcn => [$fqcn];
         }
     }
 
+    /**
+     * @param class-string $class
+     */
     #[DataProvider('sourceClasses')]
     #[Test]
     public function noMutableStaticState(string $class): void
@@ -94,34 +100,59 @@ final class CoroutineSafetyTest extends TestCase
         );
     }
 
-    #[DataProvider('sourceClasses')]
+    /**
+     * @return iterable<string, array{class-string}>
+     */
+    public static function unscopedConcreteClasses(): iterable
+    {
+        foreach (self::sourceClasses() as $fqcn => $data) {
+            $reflection = new ReflectionClass($data[0]);
+
+            if (self::isConcrete($reflection) && $reflection->getAttributes(Scoped::class) === []) {
+                yield $fqcn => $data;
+            }
+        }
+    }
+
+    /**
+     * @return iterable<string, array{class-string}>
+     */
+    public static function statefulConcreteClasses(): iterable
+    {
+        foreach (self::sourceClasses() as $fqcn => $data) {
+            $reflection = new ReflectionClass($data[0]);
+
+            if (self::isConcrete($reflection) && self::mutableProperties($reflection) !== []) {
+                yield $fqcn => $data;
+            }
+        }
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[DataProvider('unscopedConcreteClasses')]
+    #[Test]
+    public function unscopedClassesHoldNoMutableState(string $class): void
+    {
+        $mutable = self::mutableProperties(new ReflectionClass($class));
+
+        self::assertSame(
+            [],
+            $mutable,
+            $class . ' holds mutable instance state (' . implode(', ', $mutable) . ') but is not #[Scoped] — it would leak across coroutines.',
+        );
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[DataProvider('statefulConcreteClasses')]
     #[Test]
     public function statefulClassesAreScoped(string $class): void
     {
         $reflection = new ReflectionClass($class);
-
-        if ($reflection->isInterface() || $reflection->isEnum() || $reflection->isAbstract()) {
-            self::assertTrue(true);
-
-            return;
-        }
-
-        $mutable = [];
-        foreach ($reflection->getProperties() as $property) {
-            if ($property->isStatic() || $property->getDeclaringClass()->getName() !== $class) {
-                continue;
-            }
-
-            if (! $property->isReadOnly()) {
-                $mutable[] = $property->getName();
-            }
-        }
-
-        if ($mutable === []) {
-            self::assertTrue(true);
-
-            return;
-        }
+        $mutable = self::mutableProperties($reflection);
 
         self::assertNotEmpty(
             $reflection->getAttributes(Scoped::class),
@@ -145,6 +176,8 @@ final class CoroutineSafetyTest extends TestCase
 
         $offenders = [];
         foreach ($files as $file) {
+            self::assertInstanceOf(SplFileInfo::class, $file);
+
             if ($file->getExtension() !== 'php') {
                 continue;
             }
@@ -161,5 +194,34 @@ final class CoroutineSafetyTest extends TestCase
             $offenders,
             'Superglobal reads found (request data must be injected, not pulled from process globals): ' . implode(', ', $offenders),
         );
+    }
+
+    /**
+     * @param ReflectionClass<object> $reflection
+     */
+    private static function isConcrete(ReflectionClass $reflection): bool
+    {
+        return ! $reflection->isInterface() && ! $reflection->isEnum() && ! $reflection->isAbstract();
+    }
+
+    /**
+     * @param ReflectionClass<object> $reflection
+     *
+     * @return list<string>
+     */
+    private static function mutableProperties(ReflectionClass $reflection): array
+    {
+        $mutable = [];
+        foreach ($reflection->getProperties() as $property) {
+            if ($property->isStatic() || $property->getDeclaringClass()->getName() !== $reflection->getName()) {
+                continue;
+            }
+
+            if (! $property->isReadOnly()) {
+                $mutable[] = $property->getName();
+            }
+        }
+
+        return $mutable;
     }
 }

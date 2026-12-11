@@ -53,6 +53,8 @@ final class TraceparentMiddlewareTest extends TestCase
     {
         $response = $this->ask(new ServerRequest('GET', '/orders'));
         $root = $this->rootSpan();
+        self::assertIsString($root['trace_id']);
+        self::assertIsString($root['span_id']);
 
         self::assertMatchesRegularExpression('/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/', $response->getHeaderLine('traceparent'));
         self::assertStringContainsString("-{$root['trace_id']}-{$root['span_id']}-", $response->getHeaderLine('traceparent'));
@@ -70,6 +72,7 @@ final class TraceparentMiddlewareTest extends TestCase
         self::assertSame('4bf92f3577b34da6a3ce929d0e0e4736', $root['trace_id']);
         self::assertSame('00f067aa0ba902b7', $root['parent_span_id']);
         self::assertNotSame('00f067aa0ba902b7', $root['span_id']);
+        self::assertIsString($root['span_id']);
         self::assertSame("00-4bf92f3577b34da6a3ce929d0e0e4736-{$root['span_id']}-01", $response->getHeaderLine('traceparent'));
     }
 
@@ -95,6 +98,7 @@ final class TraceparentMiddlewareTest extends TestCase
 
         self::assertNull($root['parent_span_id']);
         self::assertNotSame('4bf92f3577b34da6a3ce929d0e0e4736', $root['trace_id']);
+        self::assertIsString($root['trace_id']);
         self::assertStringContainsString($root['trace_id'], $response->getHeaderLine('traceparent'));
     }
 
@@ -123,7 +127,9 @@ final class TraceparentMiddlewareTest extends TestCase
             return new ResponseFactory()->createResponse(200);
         });
 
-        self::assertStringContainsString("-{$this->rootSpan()['span_id']}-", $response->getHeaderLine('traceparent'));
+        $spanId = $this->rootSpan()['span_id'];
+        self::assertIsString($spanId);
+        self::assertStringContainsString("-{$spanId}-", $response->getHeaderLine('traceparent'));
     }
 
     #[Test]
@@ -132,7 +138,9 @@ final class TraceparentMiddlewareTest extends TestCase
         $response = $this->ask(new ServerRequest('GET', '/boom'), static fn(): ResponseInterface => new ResponseFactory()->createResponse(500));
 
         self::assertSame(500, $response->getStatusCode());
-        self::assertStringContainsString($this->rootSpan()['trace_id'], $response->getHeaderLine('traceparent'));
+        $traceId = $this->rootSpan()['trace_id'];
+        self::assertIsString($traceId);
+        self::assertStringContainsString($traceId, $response->getHeaderLine('traceparent'));
     }
 
     #[Test]

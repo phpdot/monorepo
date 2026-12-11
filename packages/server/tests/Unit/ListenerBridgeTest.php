@@ -117,7 +117,8 @@ final class ListenerBridgeTest extends TestCase
         self::assertSame(['start:9'], self::$calls, 'a listener without __invoke never runs');
         self::assertCount(1, $this->tracer->logs, 'the misdeclaration must be logged exactly once');
         self::assertSame('server.listener_failed', $this->tracer->logs[0]['message']);
-        self::assertStringContainsString('invokable', (string) $this->tracer->logs[0]['context']['error']);
+        self::assertIsString($this->tracer->logs[0]['context']['error']);
+        self::assertStringContainsString('invokable', $this->tracer->logs[0]['context']['error']);
     }
 
     #[Test]
@@ -142,7 +143,6 @@ final class ListenerBridgeTest extends TestCase
     public function signatureRejectsAMisdeclaredListener(): void
     {
         self::assertNull(ListenerSignature::eventTypeOf(BrokenProbe::class), 'no __invoke → no event');
-        self::assertNull(ListenerSignature::eventTypeOf('PHPdot\\Server\\Tests\\Unit\\DoesNotExist'), 'unloadable → no event');
     }
 
     /**

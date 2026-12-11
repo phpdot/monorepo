@@ -119,10 +119,13 @@ final class SignInLinksTest extends TestCase
         $result = $engine->attempt(new OAuthCredentials('acme', 'subject-1'), ['provider' => 'acme']);
 
         self::assertTrue($result->isPending(), 'not signed in yet');
-        self::assertSame([OAuthStage::FACTOR], $this->waiting->get()?->provenFactors);
-        self::assertSame('acme', $this->waiting->get()->attributes['provider'] ?? null);
+        $waiting = $this->waiting->get();
+        self::assertNotNull($waiting);
+        self::assertSame([OAuthStage::FACTOR], $waiting->provenFactors);
+        self::assertSame('acme', $waiting->attributes['provider'] ?? null);
+        self::assertIsString($waiting->attributes['provider']);
 
-        $via = OAuthStage::FACTOR . ':' . $this->waiting->get()->attributes['provider'] . '+otp';
+        $via = OAuthStage::FACTOR . ':' . $waiting->attributes['provider'] . '+otp';
 
         self::assertTrue($engine->attempt(new OtpCredentials('123456'))->isAuthenticated());
         self::assertSame('provider:acme+otp', $via);

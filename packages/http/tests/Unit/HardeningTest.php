@@ -17,7 +17,7 @@ use RuntimeException;
  */
 final class HardeningTest extends TestCase
 {
-    /** @return list<array{string}> */
+    /** @return array<string, array{string}> */
     public static function nastyUris(): array
     {
         return [

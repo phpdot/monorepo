@@ -53,7 +53,6 @@ final class CollectionExplainTest extends TestCase
     {
         $plan = $this->collection->explain(['status' => 'active']);
 
-        self::assertIsArray($plan);
         self::assertNotEmpty($plan);
     }
 
@@ -62,7 +61,6 @@ final class CollectionExplainTest extends TestCase
     {
         $plan = $this->collection->explain();
 
-        self::assertIsArray($plan);
         self::assertNotEmpty($plan);
     }
 
@@ -74,7 +72,6 @@ final class CollectionExplainTest extends TestCase
             ['$group' => ['_id' => '$status', 'count' => ['$sum' => 1]]],
         ]);
 
-        self::assertIsArray($plan);
         self::assertNotEmpty($plan);
     }
 
@@ -86,7 +83,6 @@ final class CollectionExplainTest extends TestCase
             ->sort(['name' => 1])
             ->explain();
 
-        self::assertIsArray($plan);
         self::assertNotEmpty($plan);
     }
 }

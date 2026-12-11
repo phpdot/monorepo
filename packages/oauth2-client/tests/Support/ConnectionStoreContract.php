@@ -72,8 +72,10 @@ abstract class ConnectionStoreContract extends TestCase
         $store->save(self::connection('far', account: 'c', expiresAt: self::NOW + 9000), self::NOW);
         $store->save(self::connection('endless', account: 'd', expiresAt: null), self::NOW);
 
-        self::assertSame('sooner', $store->claim(self::NOW + 600, self::NOW + 120, self::NOW)?->id);
-        self::assertSame('later', $store->claim(self::NOW + 600, self::NOW + 120, self::NOW)?->id);
+        $sooner = $store->claim(self::NOW + 600, self::NOW + 120, self::NOW);
+        self::assertSame('sooner', $sooner?->id);
+        $later = $store->claim(self::NOW + 600, self::NOW + 120, self::NOW);
+        self::assertSame('later', $later?->id);
         self::assertNull($store->claim(self::NOW + 600, self::NOW + 120, self::NOW), 'the others are far from running out, or never do');
     }
 

@@ -11,6 +11,9 @@ use PHPdot\Attribute\Result\AttributeResult;
 use PHPdot\Attribute\Result\ClassAttributes;
 use PHPdot\Attribute\Tests\Fixtures\Attributes\Injectable;
 use PHPdot\Attribute\Tests\Fixtures\Attributes\Route;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedController;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedService;
+use PHPdot\Attribute\Tests\Fixtures\Classes\ChildController;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -20,11 +23,11 @@ final class AttributeMapTest extends TestCase
     public function getClassReturnsClassAttributes(): void
     {
         $classAttributes = $this->createClassAttributes(
-            'App\\Controller\\UserController',
+            AnnotatedController::class,
         );
-        $map = $this->createMap(['App\\Controller\\UserController' => $classAttributes]);
+        $map = $this->createMap([AnnotatedController::class => $classAttributes]);
 
-        $result = $map->getClass('App\\Controller\\UserController');
+        $result = $map->getClass(AnnotatedController::class);
 
         self::assertSame($classAttributes, $result);
     }
@@ -41,11 +44,11 @@ final class AttributeMapTest extends TestCase
     public function hasClassReturnsTrueForExistingClass(): void
     {
         $classAttributes = $this->createClassAttributes(
-            'App\\Controller\\UserController',
+            AnnotatedController::class,
         );
-        $map = $this->createMap(['App\\Controller\\UserController' => $classAttributes]);
+        $map = $this->createMap([AnnotatedController::class => $classAttributes]);
 
-        self::assertTrue($map->hasClass('App\\Controller\\UserController'));
+        self::assertTrue($map->hasClass(AnnotatedController::class));
     }
 
     #[Test]
@@ -60,9 +63,9 @@ final class AttributeMapTest extends TestCase
     public function countReturnsNumberOfClasses(): void
     {
         $map = $this->createMap([
-            'App\\A' => $this->createClassAttributes('App\\A'),
-            'App\\B' => $this->createClassAttributes('App\\B'),
-            'App\\C' => $this->createClassAttributes('App\\C'),
+            AnnotatedController::class => $this->createClassAttributes(AnnotatedController::class),
+            AnnotatedService::class => $this->createClassAttributes(AnnotatedService::class),
+            ChildController::class => $this->createClassAttributes(ChildController::class),
         ]);
 
         self::assertSame(3, $map->count());
@@ -86,7 +89,7 @@ final class AttributeMapTest extends TestCase
             attribute: Route::class,
             instance: $routeInstance,
             arguments: ['/users', ['GET'], 'users.index'],
-            class: 'App\\Controller\\UserController',
+            class: AnnotatedController::class,
             target: TargetType::METHOD,
             method: 'index',
         );
@@ -95,12 +98,12 @@ final class AttributeMapTest extends TestCase
             attribute: Injectable::class,
             instance: $injectableInstance,
             arguments: [true],
-            class: 'App\\Service\\UserService',
+            class: AnnotatedService::class,
             target: TargetType::CLASS_TYPE,
         );
 
         $class1 = new ClassAttributes(
-            class: 'App\\Controller\\UserController',
+            class: AnnotatedController::class,
             structureType: StructureType::CLASS_TYPE,
             implements: ['App\\Interface\\Controller'],
             extends: null,
@@ -108,7 +111,7 @@ final class AttributeMapTest extends TestCase
         );
 
         $class2 = new ClassAttributes(
-            class: 'App\\Service\\UserService',
+            class: AnnotatedService::class,
             structureType: StructureType::CLASS_TYPE,
             implements: [],
             extends: 'App\\Service\\BaseService',
@@ -117,8 +120,8 @@ final class AttributeMapTest extends TestCase
 
         $original = new AttributeMap(
             classes: [
-                'App\\Controller\\UserController' => $class1,
-                'App\\Service\\UserService' => $class2,
+                AnnotatedController::class => $class1,
+                AnnotatedService::class => $class2,
             ],
             generatedAt: 1700000000,
             directories: ['/src'],
@@ -129,15 +132,15 @@ final class AttributeMapTest extends TestCase
         $restored = AttributeMap::fromCache($cacheData);
 
         self::assertSame(2, $restored->count());
-        self::assertTrue($restored->hasClass('App\\Controller\\UserController'));
-        self::assertTrue($restored->hasClass('App\\Service\\UserService'));
+        self::assertTrue($restored->hasClass(AnnotatedController::class));
+        self::assertTrue($restored->hasClass(AnnotatedService::class));
         self::assertSame(1700000000, $restored->generatedAt);
         self::assertSame(['/src'], $restored->directories);
         self::assertSame([Route::class], $restored->filter);
 
-        $restoredClass1 = $restored->getClass('App\\Controller\\UserController');
+        $restoredClass1 = $restored->getClass(AnnotatedController::class);
         self::assertNotNull($restoredClass1);
-        self::assertSame('App\\Controller\\UserController', $restoredClass1->class);
+        self::assertSame(AnnotatedController::class, $restoredClass1->class);
         self::assertSame(StructureType::CLASS_TYPE, $restoredClass1->structureType);
         self::assertSame(['App\\Interface\\Controller'], $restoredClass1->implements);
         self::assertNull($restoredClass1->extends);
@@ -152,7 +155,7 @@ final class AttributeMapTest extends TestCase
         self::assertSame(TargetType::METHOD, $restoredResult1->target);
         self::assertSame('index', $restoredResult1->method);
 
-        $restoredClass2 = $restored->getClass('App\\Service\\UserService');
+        $restoredClass2 = $restored->getClass(AnnotatedService::class);
         self::assertNotNull($restoredClass2);
         self::assertSame('App\\Service\\BaseService', $restoredClass2->extends);
 
@@ -166,18 +169,18 @@ final class AttributeMapTest extends TestCase
     #[Test]
     public function getClassesReturnsAllClasses(): void
     {
-        $class1 = $this->createClassAttributes('App\\A');
-        $class2 = $this->createClassAttributes('App\\B');
+        $class1 = $this->createClassAttributes(AnnotatedController::class);
+        $class2 = $this->createClassAttributes(AnnotatedService::class);
         $map = $this->createMap([
-            'App\\A' => $class1,
-            'App\\B' => $class2,
+            AnnotatedController::class => $class1,
+            AnnotatedService::class => $class2,
         ]);
 
         $classes = $map->getClasses();
 
         self::assertCount(2, $classes);
-        self::assertSame($class1, $classes['App\\A']);
-        self::assertSame($class2, $classes['App\\B']);
+        self::assertSame($class1, $classes[AnnotatedController::class]);
+        self::assertSame($class2, $classes[AnnotatedService::class]);
     }
 
     /**
@@ -193,6 +196,9 @@ final class AttributeMapTest extends TestCase
         );
     }
 
+    /**
+     * @param class-string $class
+     */
     private function createClassAttributes(string $class): ClassAttributes
     {
         return new ClassAttributes(

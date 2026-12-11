@@ -42,7 +42,7 @@ $taskDispatcher = new TaskDispatcher($server);
 
 // onTask: uppercase the payload and return it via finish() on the master.
 $server->onTask(static function (SwooleServer $master, int $taskId, int $srcWorkerId, mixed $data): void {
-    $master->finish(strtoupper((string) $data));
+    $master->finish(is_string($data) ? strtoupper($data) : '');
 });
 
 $handler = new class ($taskDispatcher, $factory) implements RequestHandlerInterface {
@@ -54,7 +54,8 @@ $handler = new class ($taskDispatcher, $factory) implements RequestHandlerInterf
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $results = $this->taskDispatcher->taskCo(['hello']);
-        $body = is_array($results) ? (string) ($results[0] ?? '') : '';
+        $first = is_array($results) ? $results[0] ?? null : null;
+        $body = is_string($first) ? $first : '';
 
         return $this->factory->createResponse(200)
             ->withHeader('Content-Type', 'text/plain')

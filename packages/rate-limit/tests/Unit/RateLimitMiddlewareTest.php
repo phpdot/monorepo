@@ -120,7 +120,7 @@ final class RateLimitMiddlewareTest extends TestCase
     #[Test]
     public function theAddressTheRequestResolvedIsUsedBeforeThePeers(): void
     {
-        $resolved = new class ('GET', '/oauth/google', [], null, '1.1', ['REMOTE_ADDR' => '10.0.0.1']) extends ResolvingRequest {};
+        $resolved = new ResolvingRequest(new ServerRequest('GET', '/oauth/google', [], null, '1.1', ['REMOTE_ADDR' => '10.0.0.1']));
 
         for ($i = 0; $i < 3; $i++) {
             $this->middleware->process($resolved, $this->ok());

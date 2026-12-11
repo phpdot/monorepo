@@ -30,8 +30,10 @@ final class McpOverHttpTest extends SwooleHarness
         $response = $this->post('operator', $this->initializeMessage());
 
         self::assertStringContainsString('200', $this->statusLine($response));
-        self::assertSame('wire-test-server', $this->jsonOf($response)['result']['serverInfo']['name']);
-        self::assertSame('3.1.4', $this->jsonOf($response)['result']['serverInfo']['version']);
+        $serverInfo = $this->resultOf($response)['serverInfo'];
+        self::assertIsArray($serverInfo);
+        self::assertSame('wire-test-server', $serverInfo['name']);
+        self::assertSame('3.1.4', $serverInfo['version']);
         self::assertNotSame('', $this->headerLine($response, 'Mcp-Session-Id'));
     }
 
@@ -41,17 +43,19 @@ final class McpOverHttpTest extends SwooleHarness
         $operatorSession = $this->initializedSession('operator');
         $viewerSession = $this->initializedSession('viewer');
 
-        $operatorTools = $this->jsonOf($this->post('operator', [
+        $operatorTools = $this->resultOf($this->post('operator', [
             'jsonrpc' => '2.0',
             'id'      => 21,
             'method'  => 'tools/list',
-        ], $operatorSession))['result']['tools'];
+        ], $operatorSession))['tools'];
+        self::assertIsArray($operatorTools);
 
-        $viewerTools = $this->jsonOf($this->post('viewer', [
+        $viewerTools = $this->resultOf($this->post('viewer', [
             'jsonrpc' => '2.0',
             'id'      => 22,
             'method'  => 'tools/list',
-        ], $viewerSession))['result']['tools'];
+        ], $viewerSession))['tools'];
+        self::assertIsArray($viewerTools);
 
         self::assertSame(
             ['catalog_broken', 'catalog_purge', 'catalog_search'],
@@ -66,6 +70,8 @@ final class McpOverHttpTest extends SwooleHarness
 
         $byName = array_column($viewerTools, null, 'name');
 
+        self::assertIsArray($byName['catalog_search']);
+        self::assertIsArray($byName['catalog_search']['annotations']);
         self::assertTrue($byName['catalog_search']['annotations']['readOnlyHint']);
         self::assertFalse($byName['catalog_search']['annotations']['destructiveHint']);
     }
@@ -82,11 +88,14 @@ final class McpOverHttpTest extends SwooleHarness
             'params'  => ['name' => 'catalog_search', 'arguments' => ['query' => 'kettle']],
         ], $session);
 
-        $result = $this->jsonOf($response)['result'];
+        $result = $this->resultOf($response);
 
         self::assertFalse($result['isError'] ?? false);
+        self::assertIsArray($result['content']);
+        self::assertIsArray($result['content'][0]);
+        self::assertIsString($result['content'][0]['text']);
 
-        $payload = json_decode((string) ($result['content'][0]['text'] ?? ''), true, 8);
+        $payload = json_decode($result['content'][0]['text'], true, 8);
 
         self::assertSame(['query' => 'kettle', 'via' => 'wire'], $payload);
     }
@@ -194,7 +203,18 @@ final class McpOverHttpTest extends SwooleHarness
             $headers['Mcp-Session-Id'] = $session;
         }
 
-        return $this->http('POST', '/mcp', (string) json_encode($message, JSON_THROW_ON_ERROR), $headers);
+        return $this->http('POST', '/mcp', json_encode($message, JSON_THROW_ON_ERROR), $headers);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function resultOf(string $response): array
+    {
+        $result = $this->jsonOf($response)['result'];
+        self::assertIsArray($result);
+
+        return $result;
     }
 
     /**

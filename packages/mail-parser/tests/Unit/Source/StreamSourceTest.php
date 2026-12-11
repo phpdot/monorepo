@@ -89,7 +89,9 @@ final class StreamSourceTest extends TestCase
         $source = self::spooled(str_repeat("a --b\r\n", 600_000), 0);
         $started = hrtime(true);
 
-        for ($at = 0, $hits = 0; ($found = $source->find('--b', $at, $source->length())) !== null; $at = $found + 1, $hits++);
+        $hits = 0;
+
+        for ($at = 0; ($found = $source->find('--b', $at, $source->length())) !== null; $at = $found + 1, $hits++);
 
         self::assertSame(600_000, $hits);
         self::assertLessThan(3.0, (hrtime(true) - $started) / 1e9);

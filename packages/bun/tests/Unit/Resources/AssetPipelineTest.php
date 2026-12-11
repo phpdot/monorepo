@@ -180,7 +180,9 @@ final class AssetPipelineTest extends TestCase
         self::assertContains('one-shot-tool', $tools, 'a one-shot step still runs once in watch mode');
         self::assertNotContains('watching-tool', $tools, 'a watch step is a side process, not a passthrough');
 
-        $bundle = $calls[array_key_last($calls)];
+        $last = array_key_last($calls);
+        self::assertNotNull($last);
+        $bundle = $calls[$last];
         self::assertSame('build', $bundle['args'][0]);
         self::assertContains('--watch', $bundle['args'], 'the bundle rides the watch verb');
         self::assertContains('--entry-naming=[ext]/[dir]/[name].[ext]', $bundle['args'], 'stable names: the manifest bun never rewrites in watch stays valid');
@@ -208,6 +210,9 @@ final class AssetPipelineTest extends TestCase
 
         self::assertFileExists($tsconfig, 'provisioned on first build');
         $written = json_decode((string) file_get_contents($tsconfig), true);
+        self::assertIsArray($written);
+        self::assertIsArray($written['compilerOptions']);
+        self::assertIsArray($written['compilerOptions']['paths']);
         self::assertSame(['./node_modules/*'], $written['compilerOptions']['paths']['*'], 'bare imports map to home/node_modules');
         self::assertSame(['./build/*'], $written['compilerOptions']['paths']['@build/*'], 'authored entries reach tool intermediates through the alias');
 
@@ -401,7 +406,9 @@ final class AssetPipelineTest extends TestCase
             return;
         }
 
-        foreach (scandir($dir) ?: [] as $entry) {
+        $entries = scandir($dir);
+
+        foreach ($entries === false ? [] : $entries as $entry) {
             if ($entry === '.' || $entry === '..') {
                 continue;
             }

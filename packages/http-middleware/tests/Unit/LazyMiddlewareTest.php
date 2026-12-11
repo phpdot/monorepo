@@ -40,9 +40,13 @@ final class LazyMiddlewareTest extends TestCase
     {
         $container = $this->containerOf(static fn(): TaggingMiddleware => new TaggingMiddleware('a'));
 
-        new LazyMiddleware($container, TaggingMiddleware::class);
+        $lazy = new LazyMiddleware($container, TaggingMiddleware::class);
 
         self::assertSame(0, $container->resolutions);
+
+        $lazy->process($this->request(), new SpyHandler($this->psr17));
+
+        self::assertSame(1, $container->resolutions);
     }
 
     #[Test]
@@ -142,8 +146,12 @@ final class LazyMiddlewareTest extends TestCase
         );
 
         self::assertSame(0, $container->resolutions);
-        self::assertSame('piped', $pipeline->handle($this->request())->getHeaderLine('X-Tag'));
-        self::assertSame('piped', $pipeline->handle($this->request())->getHeaderLine('X-Tag'));
+
+        $first = $pipeline->handle($this->request());
+        $second = $pipeline->handle($this->request());
+
+        self::assertSame('piped', $first->getHeaderLine('X-Tag'));
+        self::assertSame('piped', $second->getHeaderLine('X-Tag'));
         self::assertSame(2, $container->resolutions);
     }
 

@@ -35,7 +35,7 @@ final class JsonErrorsListTest extends TestCase
     }
 
     /**
-     * @return array<string, array{int, string}>
+     * @return array<int|string, array{int, string}>
      */
     public static function statuses(): array
     {
@@ -59,7 +59,7 @@ final class JsonErrorsListTest extends TestCase
     #[DataProvider('statuses')]
     public function withoutACodeOfItsOwnTheStatusNamesIt(int $status, string $code): void
     {
-        self::assertSame($code, $this->render(new RuntimeException('Secret detail'), $status)['errors'][0]['code']);
+        self::assertSame($code, $this->firstError($this->render(new RuntimeException('Secret detail'), $status))['code']);
     }
 
     /**
@@ -79,7 +79,7 @@ final class JsonErrorsListTest extends TestCase
     #[DataProvider('unusableCodes')]
     public function aCodeThatIsNotAPlainCodeIsIgnored(mixed $code): void
     {
-        self::assertSame('forbidden', $this->render($this->coded($code), 403)['errors'][0]['code']);
+        self::assertSame('forbidden', $this->firstError($this->render($this->coded($code), 403))['code']);
     }
 
     #[Test]
@@ -87,14 +87,14 @@ final class JsonErrorsListTest extends TestCase
     {
         $body = $this->render(new RuntimeException('Secret detail'), 500);
 
-        self::assertSame('An unexpected error occurred.', $body['errors'][0]['description']);
+        self::assertSame('An unexpected error occurred.', $this->firstError($body)['description']);
         self::assertStringNotContainsString('Secret', (string) json_encode($body));
     }
 
     #[Test]
     public function inDevelopmentTheDescriptionIsTheExceptionsMessage(): void
     {
-        self::assertSame('Secret detail', $this->render(new RuntimeException('Secret detail'), 500, true)['errors'][0]['description']);
+        self::assertSame('Secret detail', $this->firstError($this->render(new RuntimeException('Secret detail'), 500, true))['description']);
     }
 
     #[Test]
@@ -103,6 +103,7 @@ final class JsonErrorsListTest extends TestCase
         $body = $this->render(new RuntimeException('x'), 500, false, '4bf92f3577b34da6a3ce929d0e0e4736');
 
         self::assertSame('4bf92f3577b34da6a3ce929d0e0e4736', $body['trace_id']);
+        self::assertIsArray($body['errors']);
         self::assertCount(1, $body['errors']);
     }
 
@@ -122,7 +123,20 @@ final class JsonErrorsListTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @param array<mixed> $body
+     *
+     * @return array<mixed>
+     */
+    private function firstError(array $body): array
+    {
+        self::assertIsArray($body['errors']);
+        self::assertIsArray($body['errors'][0]);
+
+        return $body['errors'][0];
+    }
+
+    /**
+     * @return array<mixed>
      */
     private function render(Throwable $exception, int $status, bool $development = false, string|null $traceId = null): array
     {

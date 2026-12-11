@@ -53,9 +53,16 @@ final class MemorySessionStore implements McpSessionStoreInterface
         return $found;
     }
 
+    /**
+     * @param iterable<mixed, mixed> $values
+     */
     public function setMultiple(iterable $values, null|int|\DateInterval $ttl = null): bool
     {
         foreach ($values as $key => $value) {
+            if (!is_int($key) && !is_string($key)) {
+                throw new \InvalidArgumentException('A cache key must be a string.');
+            }
+
             $this->set((string) $key, $value, $ttl);
         }
 

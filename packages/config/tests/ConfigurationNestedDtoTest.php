@@ -78,9 +78,9 @@ final class ConfigurationNestedDtoTest extends TestCase
     {
         $http = $this->config->dto('http', HttpConfigStub::class);
 
-        self::assertIsBool($http->cookie->secure);
-        self::assertIsString($http->cookie->sameSite);
-        self::assertIsInt($http->trustedHeaders);
+        self::assertFalse($http->cookie->secure);
+        self::assertSame('Strict', $http->cookie->sameSite);
+        self::assertSame(31, $http->trustedHeaders);
     }
 
     #[Test]

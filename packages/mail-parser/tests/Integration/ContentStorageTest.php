@@ -71,6 +71,8 @@ final class ContentStorageTest extends TestCase
     }
 
     /**
+     * @param positive-int $megabytes
+     *
      * @return array{resource, string}
      */
     private static function messageWithAttachment(int $megabytes): array

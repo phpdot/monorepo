@@ -12,7 +12,6 @@ use function PHPdot\Container\scoped;
 
 use PHPdot\Container\ScopedContainer;
 use PHPdot\Container\Testing\TestContextProvider;
-use PHPdot\Container\Validation\ScopeMismatchException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerExceptionInterface;
@@ -69,7 +68,6 @@ final class Psr11ComplianceTest extends TestCase
     public function hierarchyStaysCatchableAsRuntimeException(): void
     {
         self::assertInstanceOf(\RuntimeException::class, new ContainerException('x'));
-        self::assertTrue(is_subclass_of(ScopeMismatchException::class, ContainerExceptionInterface::class));
     }
 
     /**

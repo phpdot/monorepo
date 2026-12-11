@@ -113,10 +113,22 @@ final class UsernamesTest extends TestCase
     #[Test]
     public function settingsThatCannotGiveAUsableNameAreRefused(): void
     {
-        foreach ([['usernameShortest' => 1], ['usernameShortest' => 10, 'usernameLongest' => 9], ['usernamePrefix' => 'U-'], ['usernamePrefix' => '-u'], ['usernamePrefix' => ''], ['usernameRandomLength' => 3], ['usernameLongest' => 9], ['reservedUsernames' => ['']], ['reservedUsernames' => [5]]] as $wrong) {
+        $unusable = [
+            '{"usernameShortest":1}' => static fn(): IamConfig => new IamConfig(usernameShortest: 1),
+            '{"usernameShortest":10,"usernameLongest":9}' => static fn(): IamConfig => new IamConfig(usernameShortest: 10, usernameLongest: 9),
+            '{"usernamePrefix":"U-"}' => static fn(): IamConfig => new IamConfig(usernamePrefix: 'U-'),
+            '{"usernamePrefix":"-u"}' => static fn(): IamConfig => new IamConfig(usernamePrefix: '-u'),
+            '{"usernamePrefix":""}' => static fn(): IamConfig => new IamConfig(usernamePrefix: ''),
+            '{"usernameRandomLength":3}' => static fn(): IamConfig => new IamConfig(usernameRandomLength: 3),
+            '{"usernameLongest":9}' => static fn(): IamConfig => new IamConfig(usernameLongest: 9),
+            '{"reservedUsernames":[""]}' => static fn(): IamConfig => new IamConfig(reservedUsernames: ['']),
+            '{"reservedUsernames":[5]}' => static fn(): IamConfig => new IamConfig(reservedUsernames: [5]),
+        ];
+
+        foreach ($unusable as $wrong => $build) {
             try {
-                new IamConfig(...$wrong);
-                self::fail('an unusable setting was accepted: ' . json_encode($wrong));
+                $build();
+                self::fail('an unusable setting was accepted: ' . $wrong);
             } catch (InvalidArgumentException $refused) {
                 self::assertStringStartsWith('iam: ', $refused->getMessage());
             }

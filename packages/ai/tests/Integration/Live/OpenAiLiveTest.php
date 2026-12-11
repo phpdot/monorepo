@@ -37,7 +37,11 @@ final class OpenAiLiveTest extends TestCase
             self::markTestSkipped('OPENAI_API_KEY is not set; the live suite is opt-in.');
         }
 
-        $model = (string) (getenv('OPENAI_LIVE_MODEL') ?: 'gpt-4o-mini');
+        $model = getenv('OPENAI_LIVE_MODEL');
+
+        if ($model === false || $model === '') {
+            $model = 'gpt-4o-mini';
+        }
 
         $text = '';
         $usage = null;

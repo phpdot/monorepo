@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace PHPdot\Attribute\Tests\Unit\Discovery;
 
 use PHPdot\Attribute\Discovery\ComposerDiscovery;
+use PHPdot\Attribute\Enum\StructureType;
+use PHPdot\Attribute\Tests\Fixtures\Attributes\Route;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedController;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedEnum;
+use PHPdot\Attribute\Tests\Fixtures\Classes\PlainClass;
+use PHPdot\Attribute\Tests\Fixtures\Unmapped\UnmappedClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -17,7 +23,7 @@ final class ComposerDiscoveryTest extends TestCase
     protected function setUp(): void
     {
         $this->discovery = new ComposerDiscovery();
-        $this->projectRoot = dirname(__DIR__, 3);
+        $this->projectRoot = dirname(__DIR__, 2) . '/Fixtures/ComposerProject';
     }
 
     #[Test]
@@ -25,25 +31,30 @@ final class ComposerDiscoveryTest extends TestCase
     {
         $classes = $this->discovery->discover($this->projectRoot);
 
-        // The project classmap should contain at least our source classes
-        // This depends on composer dump-autoload having been run
-        self::assertIsArray($classes);
+        self::assertSame([
+            ComposerDiscovery::class,
+            StructureType::class,
+            Route::class,
+            AnnotatedController::class,
+            AnnotatedEnum::class,
+            PlainClass::class,
+            UnmappedClass::class,
+        ], $classes);
     }
 
     #[Test]
     public function filtersByDirectory(): void
     {
-        $srcDir = $this->projectRoot . '/src';
+        $srcDir = dirname(__DIR__, 3) . '/src';
         $classes = $this->discovery->discover(
             $this->projectRoot,
             directories: [$srcDir],
         );
 
-        self::assertIsArray($classes);
-
-        foreach ($classes as $class) {
-            self::assertStringStartsWith('PHPdot\\Attribute\\', $class);
-        }
+        self::assertSame([
+            ComposerDiscovery::class,
+            StructureType::class,
+        ], $classes);
     }
 
     #[Test]
@@ -51,14 +62,14 @@ final class ComposerDiscoveryTest extends TestCase
     {
         $classes = $this->discovery->discover(
             $this->projectRoot,
-            namespaces: ['PHPdot\\Attribute\\'],
+            namespaces: ['PHPdot\\Attribute\\Tests\\Fixtures\\Classes\\'],
         );
 
-        self::assertIsArray($classes);
-
-        foreach ($classes as $class) {
-            self::assertStringStartsWith('PHPdot\\Attribute\\', $class);
-        }
+        self::assertSame([
+            AnnotatedController::class,
+            AnnotatedEnum::class,
+            PlainClass::class,
+        ], $classes);
     }
 
     #[Test]
@@ -70,11 +81,13 @@ final class ComposerDiscoveryTest extends TestCase
             excludePatterns: ['*Enum*'],
         );
 
-        self::assertIsArray($classes);
-
-        foreach ($classes as $class) {
-            self::assertStringNotContainsString('Enum', $class);
-        }
+        self::assertSame([
+            ComposerDiscovery::class,
+            Route::class,
+            AnnotatedController::class,
+            PlainClass::class,
+            UnmappedClass::class,
+        ], $classes);
     }
 
     #[Test]

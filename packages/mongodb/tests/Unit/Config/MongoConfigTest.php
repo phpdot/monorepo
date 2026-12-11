@@ -80,15 +80,15 @@ final class MongoConfigTest extends TestCase
 
         $options = $config->buildUriOptions();
 
-        self::assertSame('admin', $options['authSource']);
-        self::assertSame('rs0', $options['replicaSet']);
-        self::assertSame(5000, $options['connectTimeoutMS']);
-        self::assertSame('secondary', $options['readPreference']);
-        self::assertSame(1, $options['w']);
-        self::assertSame('majority', $options['readConcernLevel']);
-        self::assertTrue($options['retryWrites']);
-        self::assertTrue($options['retryReads']);
-        self::assertSame(120, $options['maxStalenessSeconds']);
+        self::assertSame('admin', $options['authSource'] ?? null);
+        self::assertSame('rs0', $options['replicaSet'] ?? null);
+        self::assertSame(5000, $options['connectTimeoutMS'] ?? null);
+        self::assertSame('secondary', $options['readPreference'] ?? null);
+        self::assertSame(1, $options['w'] ?? null);
+        self::assertSame('majority', $options['readConcernLevel'] ?? null);
+        self::assertTrue($options['retryWrites'] ?? null);
+        self::assertTrue($options['retryReads'] ?? null);
+        self::assertSame(120, $options['maxStalenessSeconds'] ?? null);
     }
 
     #[Test]
@@ -127,8 +127,8 @@ final class MongoConfigTest extends TestCase
 
         $options = $config->buildUriOptions();
 
-        self::assertSame('myapp', $options['appname']);
-        self::assertSame('zstd', $options['compressors']);
+        self::assertSame('myapp', $options['appname'] ?? null);
+        self::assertSame('zstd', $options['compressors'] ?? null);
     }
 
     #[Test]

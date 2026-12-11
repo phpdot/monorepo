@@ -98,7 +98,7 @@ final class DefaultAuthorizerTest extends TestCase
 
             public function rolesFor(IdentityInterface $identity): array
             {
-                return ['hr-editor'];
+                return [1];
             }
         };
 

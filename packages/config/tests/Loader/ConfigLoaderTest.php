@@ -95,7 +95,9 @@ final class ConfigLoaderTest extends TestCase
         self::assertArrayHasKey('database.mysql', $config);
         self::assertArrayHasKey('database.sqlite', $config);
 
+        self::assertIsArray($config['database.mysql']);
         self::assertSame(3306, $config['database.mysql']['port'] ?? null);
+        self::assertIsArray($config['database.sqlite']);
         self::assertSame('/var/db/app.sqlite', $config['database.sqlite']['path'] ?? null);
     }
 
@@ -105,6 +107,7 @@ final class ConfigLoaderTest extends TestCase
         $config = $this->loader->load(__DIR__ . '/../Fixtures/config-nested');
 
         self::assertArrayHasKey('a.b.c.d', $config);
+        self::assertIsArray($config['a.b.c.d']);
         self::assertSame('deep', $config['a.b.c.d']['value'] ?? null);
     }
 

@@ -62,6 +62,8 @@ final class McpGatewayTest extends TestCase
 
         $result = $this->decode($response);
 
+        self::assertIsArray($result['result']);
+        self::assertIsArray($result['result']['serverInfo']);
         self::assertSame('package-test-server', $result['result']['serverInfo']['name']);
         self::assertSame('9.9.9', $result['result']['serverInfo']['version']);
         self::assertNotSame('', $response->getHeaderLine('Mcp-Session-Id'));
@@ -78,14 +80,17 @@ final class McpGatewayTest extends TestCase
             'method'  => 'tools/list',
         ], $session, new Actor(['catalog.view']));
 
-        $tools = $this->decode($response)['result']['tools'];
+        $tools = $this->resultOf($response)['tools'];
+        self::assertIsArray($tools);
         $names = array_column($tools, 'name');
 
         self::assertSame(['catalog_broken', 'catalog_search'], $names, 'the purge tool is invisible to this actor');
 
         $byName = array_column($tools, null, 'name');
 
+        self::assertIsArray($byName['catalog_search']);
         self::assertSame('catalog_search', $byName['catalog_search']['title']);
+        self::assertIsArray($byName['catalog_search']['annotations']);
         self::assertTrue($byName['catalog_search']['annotations']['readOnlyHint']);
         self::assertTrue($byName['catalog_search']['annotations']['idempotentHint']);
         self::assertFalse($byName['catalog_search']['annotations']['destructiveHint']);
@@ -103,9 +108,13 @@ final class McpGatewayTest extends TestCase
             'method'  => 'tools/list',
         ], $session, $operator);
 
-        $byName = array_column($this->decode($response)['result']['tools'], null, 'name');
+        $tools = $this->resultOf($response)['tools'];
+        self::assertIsArray($tools);
+        $byName = array_column($tools, null, 'name');
 
         self::assertArrayHasKey('catalog_purge', $byName);
+        self::assertIsArray($byName['catalog_purge']);
+        self::assertIsArray($byName['catalog_purge']['annotations']);
         self::assertTrue($byName['catalog_purge']['annotations']['destructiveHint']);
     }
 
@@ -122,11 +131,14 @@ final class McpGatewayTest extends TestCase
             'params'  => ['name' => 'catalog_search', 'arguments' => ['query' => 'kettle']],
         ], $session, $actor);
 
-        $result = $this->decode($response)['result'];
+        $result = $this->resultOf($response);
 
         self::assertFalse($result['isError'] ?? false);
+        self::assertIsArray($result['content']);
+        self::assertIsArray($result['content'][0]);
+        self::assertIsString($result['content'][0]['text']);
 
-        $payload = json_decode((string) ($result['content'][0]['text'] ?? ''), true, 8);
+        $payload = json_decode($result['content'][0]['text'], true, 8);
 
         self::assertSame(['query' => 'kettle', 'via' => 'test-marker'], $payload);
     }
@@ -146,6 +158,7 @@ final class McpGatewayTest extends TestCase
 
         $decoded = $this->decode($response);
 
+        self::assertIsArray($decoded['error']);
         self::assertSame(-32602, $decoded['error']['code']);
         self::assertSame('Tool not found: "catalog_purge".', $decoded['error']['message']);
         self::assertStringNotContainsString(
@@ -191,7 +204,7 @@ final class McpGatewayTest extends TestCase
     #[Test]
     public function aBodyAlreadyReadToEofStillInitializes(): void
     {
-        $message = (string) json_encode($this->initializeMessage(), JSON_THROW_ON_ERROR);
+        $message = json_encode($this->initializeMessage(), JSON_THROW_ON_ERROR);
 
         $request = new ServerRequest('POST', '/mcp')
             ->withHeader('Content-Type', 'application/json')
@@ -208,6 +221,8 @@ final class McpGatewayTest extends TestCase
 
         $decoded = $this->decode($response);
 
+        self::assertIsArray($decoded['result']);
+        self::assertIsArray($decoded['result']['serverInfo']);
         self::assertSame('package-test-server', $decoded['result']['serverInfo']['name']);
     }
 
@@ -224,7 +239,7 @@ final class McpGatewayTest extends TestCase
             ->withHeader('Content-Type', 'application/json')
             ->withHeader('Accept', 'application/json, text/event-stream')
             ->withBody($this->factory->createStream(
-                (string) json_encode($this->initializeMessage(), JSON_THROW_ON_ERROR),
+                json_encode($this->initializeMessage(), JSON_THROW_ON_ERROR),
             ));
 
         return $gateway->handle($request, new Actor([]));
@@ -266,7 +281,7 @@ final class McpGatewayTest extends TestCase
             ->withHeader('Content-Type', 'application/json')
             ->withHeader('Accept', 'application/json, text/event-stream')
             ->withBody($this->factory->createStream(
-                (string) json_encode($message, JSON_THROW_ON_ERROR),
+                json_encode($message, JSON_THROW_ON_ERROR),
             ));
 
         if ($session !== null && $session !== '') {
@@ -281,7 +296,7 @@ final class McpGatewayTest extends TestCase
      *
      * @param ResponseInterface $response What the gateway answered
      *
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function decode(ResponseInterface $response): array
     {
@@ -295,10 +310,21 @@ final class McpGatewayTest extends TestCase
 
         self::assertNotSame('', $body, 'the gateway answered an empty body');
 
-        /** @var array<string, mixed> $decoded */
         $decoded = json_decode($body, true, 32, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         return $decoded;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function resultOf(ResponseInterface $response): array
+    {
+        $result = $this->decode($response)['result'];
+        self::assertIsArray($result);
+
+        return $result;
     }
 
     /**

@@ -141,10 +141,10 @@ final class SignInTest extends TestCase
         self::assertTrue($this->session->lastRegenerateDestroyed());
         self::assertNotSame($csrf, $this->session->token());
         self::assertSame(hash('sha256', $this->session->id()), $record?->tokenHash, 'the hash of the new session id, never the id');
-        self::assertSame(['ada', 'user', 'password', $this->clock->at + 7200, $this->clock->at + 30 * 86400], [$record?->identityId, $record?->identityType, $record?->signedInWith, $record?->expiresAt, $record?->endsAt]);
+        self::assertSame(['ada', 'user', 'password', $this->clock->at + 7200, $this->clock->at + 30 * 86400], [$record->identityId, $record->identityType, $record->signedInWith, $record->expiresAt, $record->endsAt]);
         self::assertSame([$registered, $registered], [$this->signIn->current(), $this->scope->session()]);
         self::assertNotSame(self::BROWSER, $device, 'an id planted in the browser before the sign-in never becomes the trusted one');
-        self::assertSame([$device, true], [$record?->deviceId, $this->scope->freshened()]);
+        self::assertSame([$device, true], [$record->deviceId, $this->scope->freshened()]);
         self::assertSame([true, false], [$this->known->knows('ada', 'user', $device), $this->known->knows('ada', 'user', self::BROWSER)]);
         self::assertSame('ada', $this->authenticator->current()?->id());
         self::assertSame([['info', 'signin.succeeded', ['identity_id' => 'ada', 'via' => 'password']]], array_map(static fn(array $log): array => [$log['level'], $log['message'], $log['context']], $this->tracer->logs));
@@ -197,7 +197,7 @@ final class SignInTest extends TestCase
         self::assertSame(['11111111-1111-4111-8111-111111111111', false], [$this->scope->current()?->id, $this->scope->freshened()], 'the browser keeps the id it came with');
         self::assertFalse($this->known->knows('ada', 'user', '11111111-1111-4111-8111-111111111111'));
         self::assertSame([], $this->registry->devices('ada', 'user', self::BROWSER), 'the session it opened is ended, and the one it replaced stays ended: ' . $earlier);
-        self::assertSame(['signin.refused', ['reason' => 'ended_meanwhile', 'identity_id' => 'ada']], [$this->tracer->logs[0]['message'], $this->tracer->logs[0]['context']]);
+        self::assertSame(['signin.refused', ['reason' => 'ended_meanwhile', 'identity_id' => 'ada']], [$this->tracer->logged()[0]['message'], $this->tracer->logged()[0]['context']]);
         self::assertNotNull($this->signIn->enter(new UserIdentity('ada'), 'password', stillStands: static fn(): bool => true));
     }
 

@@ -58,36 +58,36 @@ final class ContainerTest extends TestCase
             ->scanAttributesIn(\dirname(__DIR__, 2) . '/src')
             ->addDefinitions([
                 AuthorizerInterface::class => scoped(
-                    static fn(ContainerInterface $c): DefaultAuthorizer => $c->get(DefaultAuthorizer::class),
+                    static fn(ContainerInterface $c): DefaultAuthorizer => self::entry($c, DefaultAuthorizer::class, DefaultAuthorizer::class),
                 ),
                 RoleManagerInterface::class => scoped(
-                    static fn(ContainerInterface $c): DefaultRoleManager => $c->get(DefaultRoleManager::class),
+                    static fn(ContainerInterface $c): DefaultRoleManager => self::entry($c, DefaultRoleManager::class, DefaultRoleManager::class),
                 ),
                 PermissionCatalogInterface::class => scoped(static fn(): MemoryPermissionCatalog => new MemoryPermissionCatalog([
                     new DiscoveredPermission('hr.employee.edit', 'Edit employees', '', false, 'Fixture::class'),
                 ])),
                 RoleRepositoryInterface::class => scoped(
                     static fn(ContainerInterface $c): SeedRoleRepository => new SeedRoleRepository(
-                        $c->get(PermissionCatalogInterface::class),
+                        self::entry($c, PermissionCatalogInterface::class, PermissionCatalogInterface::class),
                         [],
                         ['guest' => []],
                     ),
                 ),
                 AssignmentRepositoryInterface::class => scoped(
                     static fn(ContainerInterface $c): SeedAssignmentRepository => new SeedAssignmentRepository(
-                        $c->get(RoleRepositoryInterface::class),
+                        self::entry($c, RoleRepositoryInterface::class, SeedRoleRepository::class),
                         ['user:42' => ['root']],
                     ),
                 ),
                 PermissionRepositoryInterface::class => scoped(
                     static fn(ContainerInterface $c): SeedPermissionRepository => new SeedPermissionRepository(
-                        $c->get(PermissionCatalogInterface::class),
+                        self::entry($c, PermissionCatalogInterface::class, PermissionCatalogInterface::class),
                     ),
                 ),
                 PermissionProviderInterface::class => scoped(
                     static fn(ContainerInterface $c): RepositoryPermissionProvider => new RepositoryPermissionProvider(
-                        $c->get(AssignmentRepositoryInterface::class),
-                        $c->get(RoleRepositoryInterface::class),
+                        self::entry($c, AssignmentRepositoryInterface::class, AssignmentRepositoryInterface::class),
+                        self::entry($c, RoleRepositoryInterface::class, RoleRepositoryInterface::class),
                     ),
                 ),
             ])
@@ -98,6 +98,7 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(DefaultAuthorizer::class, $authorizer);
 
         $context = $container->get(IdentityContext::class);
+        self::assertInstanceOf(IdentityContext::class, $context);
         $context->setCurrent(new UserIdentity(42));
 
         self::assertTrue($authorizer->has('hr.employee.edit'), 'root is data: the assignment resolves to the full catalog');
@@ -135,5 +136,20 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(PasskeyRecords::class, $records);
         self::assertSame($records, $container->get(CredentialRecordRepositoryInterface::class), 'a passkey is kept only while the service says one is being added, so both must hold the same records: the alias a host makes from #[Binds] gives the one object of the request');
         self::assertInstanceOf(DatabasePasskeyStore::class, $container->get(PasskeyStoreInterface::class));
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $type
+     *
+     * @return T
+     */
+    private static function entry(ContainerInterface $c, string $id, string $type): object
+    {
+        $entry = $c->get($id);
+        self::assertInstanceOf($type, $entry);
+
+        return $entry;
     }
 }

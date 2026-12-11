@@ -42,6 +42,7 @@ final class ConfigMergerTest extends TestCase
 
         $result = $this->merger->merge($config, 'production', $this->environments);
 
+        self::assertIsArray($result['app']);
         self::assertFalse($result['app']['debug']);
     }
 
@@ -62,6 +63,7 @@ final class ConfigMergerTest extends TestCase
 
         $result = $this->merger->merge($config, 'production', $this->environments);
 
+        self::assertIsArray($result['app']);
         self::assertSame('MyApp', $result['app']['name']);
     }
 
@@ -79,6 +81,7 @@ final class ConfigMergerTest extends TestCase
 
         $result = $this->merger->merge($config, 'production', $this->environments);
 
+        self::assertIsArray($result['app']);
         self::assertArrayNotHasKey('production', $result['app']);
         self::assertArrayNotHasKey('staging', $result['app']);
         self::assertArrayNotHasKey('development', $result['app']);
@@ -102,6 +105,7 @@ final class ConfigMergerTest extends TestCase
 
         $result = $this->merger->merge($config, 'production', $this->environments);
 
+        self::assertIsArray($result['database']);
         self::assertSame('prod-db.internal', $result['database']['host']);
         self::assertSame(5432, $result['database']['port']);
     }
@@ -121,6 +125,7 @@ final class ConfigMergerTest extends TestCase
 
         $result = $this->merger->merge($config, 'development', $this->environments);
 
+        self::assertIsArray($result['app']);
         self::assertTrue($result['app']['debug']);
         self::assertSame('MyApp', $result['app']['name']);
     }
@@ -137,6 +142,7 @@ final class ConfigMergerTest extends TestCase
 
         $result = $this->merger->merge($config, 'production', []);
 
+        self::assertIsArray($result['app']);
         self::assertSame('MyApp', $result['app']['name']);
         self::assertTrue($result['app']['debug']);
     }
@@ -153,6 +159,7 @@ final class ConfigMergerTest extends TestCase
 
         $result = $this->merger->merge($config, 'production', $this->environments);
 
+        self::assertIsArray($result['cache']);
         self::assertSame('file', $result['cache']['driver']);
         self::assertSame(3600, $result['cache']['ttl']);
     }

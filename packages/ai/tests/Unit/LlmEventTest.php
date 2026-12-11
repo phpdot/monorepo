@@ -31,8 +31,9 @@ final class LlmEventTest extends TestCase
         $done = LlmEvent::done(new LlmUsage(11, 22));
 
         self::assertSame(LlmEventType::DONE, $done->type);
-        self::assertSame(11, $done->usage?->inputTokens);
-        self::assertSame(22, $done->usage?->outputTokens);
+        self::assertNotNull($done->usage);
+        self::assertSame(11, $done->usage->inputTokens);
+        self::assertSame(22, $done->usage->outputTokens);
 
         $error = LlmEvent::error('overloaded');
 

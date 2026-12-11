@@ -15,6 +15,7 @@ use PHPdot\ErrorHandler\Renderer\HtmlDevRenderer;
 use PHPdot\ErrorHandler\Renderer\HtmlProdRenderer;
 use PHPdot\ErrorHandler\Renderer\JsonRenderer;
 use PHPdot\ErrorHandler\Solution\Solution;
+use PHPdot\ErrorHandler\Tests\Unit\Fixture\CapturingWriter;
 use PHPdot\Http\Message\ServerRequest;
 use PHPdot\Logs\CoreTracer;
 use PHPdot\Logs\ScopeManager;
@@ -293,7 +294,7 @@ final class ExceptionHandlerTest extends TestCase
             $capturedContext = null;
             $renderer = new class ($capturedContext) implements RendererInterface {
                 /** @param ErrorContext|null &$ref */
-                public function __construct(private mixed &$ref) {}
+                public function __construct(public mixed &$ref) {}
                 public function render(ErrorContext $context): string
                 {
                     $this->ref = $context;
@@ -327,7 +328,7 @@ final class ExceptionHandlerTest extends TestCase
             $capturedContext = null;
             $renderer = new class ($capturedContext) implements RendererInterface {
                 /** @param ErrorContext|null &$ref */
-                public function __construct(private mixed &$ref) {}
+                public function __construct(public mixed &$ref) {}
                 public function render(ErrorContext $context): string
                 {
                     $this->ref = $context;
@@ -367,7 +368,7 @@ final class ExceptionHandlerTest extends TestCase
         $capturedContext = null;
         $renderer = new class ($capturedContext) implements RendererInterface {
             /** @param ErrorContext|null &$ref */
-            public function __construct(private mixed &$ref) {}
+            public function __construct(public mixed &$ref) {}
             public function render(ErrorContext $context): string
             {
                 $this->ref = $context;
@@ -404,7 +405,7 @@ final class ExceptionHandlerTest extends TestCase
         $capturedContext = null;
         $renderer = new class ($capturedContext) implements RendererInterface {
             /** @param ErrorContext|null &$ref */
-            public function __construct(private mixed &$ref) {}
+            public function __construct(public mixed &$ref) {}
             public function render(ErrorContext $context): string
             {
                 $this->ref = $context;
@@ -463,7 +464,7 @@ final class ExceptionHandlerTest extends TestCase
         $capturedContext = null;
         $renderer = new class ($capturedContext) implements RendererInterface {
             /** @param ErrorContext|null &$ref */
-            public function __construct(private mixed &$ref) {}
+            public function __construct(public mixed &$ref) {}
             public function render(ErrorContext $context): string
             {
                 $this->ref = $context;
@@ -499,7 +500,7 @@ final class ExceptionHandlerTest extends TestCase
         $capturedContext = null;
         $renderer = new class ($capturedContext) implements RendererInterface {
             /** @param ErrorContext|null &$ref */
-            public function __construct(private mixed &$ref) {}
+            public function __construct(public mixed &$ref) {}
             public function render(ErrorContext $context): string
             {
                 $this->ref = $context;
@@ -547,7 +548,9 @@ final class ExceptionHandlerTest extends TestCase
         $log = $this->singleLog($writer);
         self::assertSame('error', $log['level']);
         self::assertSame('request.failed', $log['message']);
+        self::assertIsArray($log['context']);
         self::assertSame(500, $log['context']['status_code']);
+        self::assertIsArray($log['context']['exception']);
         self::assertSame(\RuntimeException::class, $log['context']['exception']['class']);
         self::assertSame('Server error', $log['context']['exception']['message']);
         self::assertArrayHasKey('file', $log['context']['exception']);
@@ -566,6 +569,7 @@ final class ExceptionHandlerTest extends TestCase
         $log = $this->singleLog($writer);
         self::assertSame('warning', $log['level']);
         self::assertSame('request.failed', $log['message']);
+        self::assertIsArray($log['context']);
         self::assertSame(400, $log['context']['status_code']);
     }
 
@@ -734,7 +738,7 @@ final class ExceptionHandlerTest extends TestCase
         $capturedContext = null;
         $renderer = new class ($capturedContext) implements RendererInterface {
             /** @param ErrorContext|null &$ref */
-            public function __construct(private mixed &$ref) {}
+            public function __construct(public mixed &$ref) {}
             public function render(ErrorContext $context): string
             {
                 $this->ref = $context;
@@ -781,7 +785,7 @@ final class ExceptionHandlerTest extends TestCase
         $capturedContext = null;
         $renderer = new class ($capturedContext) implements RendererInterface {
             /** @param ErrorContext|null &$ref */
-            public function __construct(private mixed &$ref) {}
+            public function __construct(public mixed &$ref) {}
             public function render(ErrorContext $context): string
             {
                 $this->ref = $context;
@@ -835,7 +839,7 @@ final class ExceptionHandlerTest extends TestCase
         $capturedContext = null;
         $renderer = new class ($capturedContext) implements RendererInterface {
             /** @param ErrorContext|null &$ref */
-            public function __construct(private mixed &$ref) {}
+            public function __construct(public mixed &$ref) {}
             public function render(ErrorContext $context): string
             {
                 $this->ref = $context;
@@ -857,7 +861,7 @@ final class ExceptionHandlerTest extends TestCase
         $capturedContext = null;
         $renderer = new class ($capturedContext) implements RendererInterface {
             /** @param ErrorContext|null &$ref */
-            public function __construct(private mixed &$ref) {}
+            public function __construct(public mixed &$ref) {}
             public function render(ErrorContext $context): string
             {
                 $this->ref = $context;
@@ -882,6 +886,8 @@ final class ExceptionHandlerTest extends TestCase
 
         $log = $this->singleLog($writer);
         self::assertSame('request.failed', $log['message']);
+        self::assertIsArray($log['context']);
+        self::assertIsArray($log['context']['exception']);
         self::assertSame('Exact error message here', $log['context']['exception']['message']);
     }
 
@@ -898,7 +904,7 @@ final class ExceptionHandlerTest extends TestCase
             $capturedContext = null;
             $renderer = new class ($capturedContext) implements RendererInterface {
                 /** @param ErrorContext|null &$ref */
-                public function __construct(private mixed &$ref) {}
+                public function __construct(public mixed &$ref) {}
                 public function render(ErrorContext $context): string
                 {
                     $this->ref = $context;
@@ -929,7 +935,7 @@ final class ExceptionHandlerTest extends TestCase
             $capturedContext = null;
             $renderer = new class ($capturedContext) implements RendererInterface {
                 /** @param ErrorContext|null &$ref */
-                public function __construct(private mixed &$ref) {}
+                public function __construct(public mixed &$ref) {}
                 public function render(ErrorContext $context): string
                 {
                     $this->ref = $context;
@@ -952,19 +958,11 @@ final class ExceptionHandlerTest extends TestCase
      * A real engine pair: the tracer the handler logs through, and the writer
      * that captures what it emitted.
      *
-     * @return array{PHPdot\Logs\CoreTracer, object}
+     * @return array{CoreTracer, CapturingWriter}
      */
     private function tracer(): array
     {
-        $writer = new class implements WriterInterface {
-            /** @var list<array<string, mixed>> */
-            public array $records = [];
-
-            public function write(array $record): void
-            {
-                $this->records[] = $record;
-            }
-        };
+        $writer = new CapturingWriter();
 
         return [new CoreTracer(new ScopeManager(new ArrayContextProvider()), $writer), $writer];
     }
@@ -972,11 +970,11 @@ final class ExceptionHandlerTest extends TestCase
     /**
      * The single log record the handler emitted through the tracer.
      *
-     * @param object $writer The capturing writer from tracer().
+     * @param CapturingWriter $writer The capturing writer from tracer().
      *
      * @return array<string, mixed>
      */
-    private function singleLog(object $writer): array
+    private function singleLog(CapturingWriter $writer): array
     {
         $logs = array_values(array_filter(
             $writer->records,

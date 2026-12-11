@@ -8,6 +8,14 @@ use PHPdot\Container\Scope;
 use PHPdot\Package\Generator\DefinitionGenerator;
 use PHPdot\Package\Scanner\PackageMeta;
 use PHPdot\Package\Scanner\ScannedClass;
+use PHPdot\Package\Tests\Fixtures\BuiltinFirstService;
+use PHPdot\Package\Tests\Fixtures\InheritedService;
+use PHPdot\Package\Tests\Fixtures\IntersectionService;
+use PHPdot\Package\Tests\Fixtures\SampleConfig;
+use PHPdot\Package\Tests\Fixtures\SampleInstallHook;
+use PHPdot\Package\Tests\Fixtures\SampleInterface;
+use PHPdot\Package\Tests\Fixtures\SecondInterface;
+use PHPdot\Package\Tests\Fixtures\SimpleService;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -24,12 +32,12 @@ final class DefinitionGeneratorTest extends TestCase
     public function it_generates_simple_definition(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\SimpleService', Scope::SINGLETON, [], [], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'app/pkg'),
         ]);
 
         self::assertStringContainsString('Scope::SINGLETON', $output);
         self::assertMatchesRegularExpression(
-            '/\\\\App\\\\SimpleService::class\s*=>\s*new ScopedDefinition\(\s*scope:\s*Scope::SINGLETON,\s*\),/',
+            '/\\\\PHPdot\\\\Package\\\\Tests\\\\Fixtures\\\\SimpleService::class\s*=>\s*new ScopedDefinition\(\s*scope:\s*Scope::SINGLETON,\s*\),/',
             $output,
         );
     }
@@ -38,15 +46,15 @@ final class DefinitionGeneratorTest extends TestCase
     public function marksAnInheritedClassAndItsBindingsInherited(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Holder', Scope::SCOPED, [], ['App\\HolderInterface'], null, 'app/pkg', inherit: true),
+            new ScannedClass(InheritedService::class, Scope::SCOPED, [], [SampleInterface::class], null, 'app/pkg', inherit: true),
         ]);
 
         self::assertMatchesRegularExpression(
-            '/\\\\App\\\\Holder::class\s*=>\s*new ScopedDefinition\(\s*scope:\s*Scope::SCOPED, inherit: true,\s*\),/',
+            '/\\\\PHPdot\\\\Package\\\\Tests\\\\Fixtures\\\\InheritedService::class\s*=>\s*new ScopedDefinition\(\s*scope:\s*Scope::SCOPED, inherit: true,\s*\),/',
             $output,
         );
         self::assertMatchesRegularExpression(
-            '/\\\\App\\\\HolderInterface::class\s*=>\s*new ScopedDefinition\(\s*scope:\s*Scope::SCOPED, inherit: true,/',
+            '/\\\\PHPdot\\\\Package\\\\Tests\\\\Fixtures\\\\SampleInterface::class\s*=>\s*new ScopedDefinition\(\s*scope:\s*Scope::SCOPED, inherit: true,/',
             $output,
         );
     }
@@ -55,7 +63,7 @@ final class DefinitionGeneratorTest extends TestCase
     public function leavesInheritOutOfAnOrdinaryScopedClass(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Plain', Scope::SCOPED, [], [], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SCOPED, [], [], null, 'app/pkg'),
         ]);
 
         self::assertStringNotContainsString('inherit', $output);
@@ -65,23 +73,23 @@ final class DefinitionGeneratorTest extends TestCase
     public function it_generates_factory_with_params(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\MyService', Scope::SCOPED, ['depA' => 'App\\DepA', 'depB' => 'App\\DepB'], [], null, 'app/pkg'),
+            new ScannedClass(IntersectionService::class, Scope::SCOPED, ['depA' => SampleInterface::class, 'depB' => SecondInterface::class], [], null, 'app/pkg'),
         ]);
 
         self::assertStringContainsString('Scope::SCOPED', $output);
-        self::assertStringContainsString('depA: $c->get(\\App\\DepA::class)', $output);
-        self::assertStringContainsString('depB: $c->get(\\App\\DepB::class)', $output);
-        self::assertStringContainsString('new \\App\\MyService(', $output);
+        self::assertStringContainsString('depA: $c->get(\\' . SampleInterface::class . '::class)', $output);
+        self::assertStringContainsString('depB: $c->get(\\' . SecondInterface::class . '::class)', $output);
+        self::assertStringContainsString('new \\' . IntersectionService::class . '(', $output);
     }
 
     #[Test]
     public function it_generates_config_dto(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\AppConfig', Scope::SINGLETON, [], [], 'app', 'app/pkg'),
+            new ScannedClass(SampleConfig::class, Scope::SINGLETON, [], [], 'sample', 'app/pkg'),
         ]);
 
-        self::assertStringContainsString("->dto('app', \\App\\AppConfig::class)", $output);
+        self::assertStringContainsString("->dto('sample', \\" . SampleConfig::class . '::class)', $output);
         self::assertStringContainsString('\\PHPdot\\Config\\Configuration::class', $output);
     }
 
@@ -90,29 +98,29 @@ final class DefinitionGeneratorTest extends TestCase
     {
         // An install-hook-only class carries no scope and gets no definition.
         $output = $this->generator->generate([
-            new ScannedClass('App\\Installer', null, [], [], null, 'app/pkg', [], true),
+            new ScannedClass(SampleInstallHook::class, null, [], [], null, 'app/pkg', [], true),
         ]);
 
-        self::assertStringNotContainsString('App\\Installer', $output);
+        self::assertStringNotContainsString(SampleInstallHook::class, $output);
     }
 
     #[Test]
     public function it_generates_interface_binding(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\MyImpl', Scope::SINGLETON, [], ['App\\MyInterface'], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [SampleInterface::class], null, 'app/pkg'),
         ]);
 
-        self::assertStringContainsString('\\App\\MyInterface::class', $output);
-        self::assertStringContainsString('$c->get(\\App\\MyImpl::class)', $output);
+        self::assertStringContainsString('\\' . SampleInterface::class . '::class', $output);
+        self::assertStringContainsString('$c->get(\\' . SimpleService::class . '::class)', $output);
     }
 
     #[Test]
     public function it_groups_by_package(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('Vendor\\A', Scope::SINGLETON, [], [], null, 'vendor/alpha'),
-            new ScannedClass('Vendor\\B', Scope::SINGLETON, [], [], null, 'vendor/beta'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'vendor/alpha'),
+            new ScannedClass(InheritedService::class, Scope::SINGLETON, [], [], null, 'vendor/beta'),
         ]);
 
         self::assertStringContainsString('vendor/alpha', $output);
@@ -123,7 +131,7 @@ final class DefinitionGeneratorTest extends TestCase
     public function it_generates_valid_php(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Svc', Scope::SINGLETON, ['dep' => 'App\\Dep'], ['App\\Iface'], 'svc', 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, ['dep' => InheritedService::class], [SampleInterface::class], 'svc', 'app/pkg'),
         ]);
 
         $tokens = token_get_all($output);
@@ -134,20 +142,20 @@ final class DefinitionGeneratorTest extends TestCase
     public function it_generates_multiple_binds(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Store', Scope::SINGLETON, [], ['App\\CacheIface', 'App\\StoreIface'], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [SampleInterface::class, SecondInterface::class], null, 'app/pkg'),
         ]);
 
-        self::assertStringContainsString('\\App\\CacheIface::class', $output);
-        self::assertStringContainsString('\\App\\StoreIface::class', $output);
+        self::assertStringContainsString('\\' . SampleInterface::class . '::class', $output);
+        self::assertStringContainsString('\\' . SecondInterface::class . '::class', $output);
     }
 
     #[Test]
     public function it_uses_correct_scope_strings(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('A\\S', Scope::SINGLETON, [], [], null, 'a'),
-            new ScannedClass('A\\C', Scope::SCOPED, [], [], null, 'a'),
-            new ScannedClass('A\\T', Scope::TRANSIENT, [], [], null, 'a'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'a'),
+            new ScannedClass(InheritedService::class, Scope::SCOPED, [], [], null, 'a'),
+            new ScannedClass(BuiltinFirstService::class, Scope::TRANSIENT, [], [], null, 'a'),
         ]);
 
         self::assertStringContainsString('Scope::SINGLETON', $output);
@@ -159,11 +167,11 @@ final class DefinitionGeneratorTest extends TestCase
     public function it_uses_leading_backslash(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\MyClass', Scope::SINGLETON, ['dep' => 'App\\Dep'], [], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, ['dep' => InheritedService::class], [], null, 'app/pkg'),
         ]);
 
-        self::assertStringContainsString('\\App\\MyClass::class', $output);
-        self::assertStringContainsString('\\App\\Dep::class', $output);
+        self::assertStringContainsString('\\' . SimpleService::class . '::class', $output);
+        self::assertStringContainsString('\\' . InheritedService::class . '::class', $output);
     }
 
     #[Test]
@@ -192,7 +200,7 @@ final class DefinitionGeneratorTest extends TestCase
     public function self_bindings_appear_even_with_scanned_classes(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Svc', Scope::SINGLETON, [], [], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'app/pkg'),
         ]);
 
         self::assertStringContainsString('\\PHPdot\\Package\\Manifest::class', $output);
@@ -203,7 +211,7 @@ final class DefinitionGeneratorTest extends TestCase
     public function it_has_professional_header(): void
     {
         $output = $this->generator->generate([
-            new ScannedClass('App\\Svc', Scope::SINGLETON, [], [], null, 'app/pkg'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'app/pkg'),
         ]);
 
         self::assertStringContainsString('PHPdot Container Definitions', $output);
@@ -224,7 +232,7 @@ final class DefinitionGeneratorTest extends TestCase
         ];
 
         $output = $this->generator->generate([
-            new ScannedClass('Vendor\\A', Scope::SINGLETON, [], [], null, 'vendor/alpha'),
+            new ScannedClass(SimpleService::class, Scope::SINGLETON, [], [], null, 'vendor/alpha'),
         ], $packages);
 
         self::assertStringContainsString('/**', $output);

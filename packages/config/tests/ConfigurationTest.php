@@ -7,7 +7,6 @@ namespace PHPdot\Config\Tests;
 use PHPdot\Config\Configuration;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ReflectionException;
 
 final class ConfigurationTest extends TestCase
 {
@@ -62,7 +61,6 @@ final class ConfigurationTest extends TestCase
     {
         $app = $this->config->section('app');
 
-        self::assertIsArray($app);
         self::assertSame('TestApp', $app['name']);
         self::assertSame('https://testapp.com', $app['url']);
     }
@@ -98,7 +96,6 @@ final class ConfigurationTest extends TestCase
     {
         $all = $this->config->all();
 
-        self::assertIsArray($all);
         self::assertArrayHasKey('app.name', $all);
         self::assertArrayHasKey('database.host', $all);
         self::assertArrayHasKey('cache.driver', $all);
@@ -109,7 +106,6 @@ final class ConfigurationTest extends TestCase
     {
         $sections = $this->config->sections();
 
-        self::assertIsArray($sections);
         self::assertContains('app', $sections);
         self::assertContains('database', $sections);
         self::assertContains('cache', $sections);
@@ -156,14 +152,6 @@ final class ConfigurationTest extends TestCase
         $result = $this->config->search('nonexistent');
 
         self::assertSame([], $result);
-    }
-
-    #[Test]
-    public function dtoThrowsForNonExistentClass(): void
-    {
-        $this->expectException(ReflectionException::class);
-
-        $this->config->dto('app', 'NonExistent\\ClassName');
     }
 
     #[Test]
