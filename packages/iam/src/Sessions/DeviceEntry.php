@@ -11,11 +11,30 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Sessions;
 
+use PHPdot\Iam\Devices\DeviceLabels;
+
 final readonly class DeviceEntry
 {
     /**
+     * The browser's product name, read from the agent; null when it is not one known.
+     */
+    public string|null $browser;
+
+    /**
+     * The system's product name, read from the agent; null when it is not one known.
+     */
+    public string|null $system;
+
+    /**
+     * Whether the device is held in the hand, read from the agent.
+     */
+    public bool $handheld;
+
+    /**
+     * The browser, the system and whether it is handheld are read from the agent here, never
+     * stored: the application words them ("Chrome on macOS") through its own translation.
+     *
      * @param string $deviceId
-     * @param string $label The name the application gave the device when the session opened
      * @param string $agent What the browser said it is
      * @param string $signedInWith
      * @param string|null $city
@@ -26,7 +45,6 @@ final readonly class DeviceEntry
      */
     public function __construct(
         public string $deviceId,
-        public string $label,
         public string $agent,
         public string $signedInWith,
         public string|null $city,
@@ -34,5 +52,9 @@ final readonly class DeviceEntry
         public string|null $ip,
         public int $idle,
         public bool $current,
-    ) {}
+    ) {
+        $this->browser = DeviceLabels::browser($agent);
+        $this->system = DeviceLabels::system($agent);
+        $this->handheld = DeviceLabels::handheld($agent);
+    }
 }

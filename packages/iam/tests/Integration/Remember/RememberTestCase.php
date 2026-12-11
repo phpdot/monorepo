@@ -240,9 +240,9 @@ abstract class RememberTestCase extends TestCase
     #[Test]
     public function aPersonSeesARememberedDeviceWhoseSessionRanOutAndSignsOneOutOrAllButThisOne(): void
     {
-        $here = $this->sessions->open('ada', 'user', new Device(self::LAPTOP, '198.51.100.7', 'A laptop browser'), 'token-1', 'password', 86400 * 30, 'A laptop');
-        $away = $this->sessions->open('ada', 'user', new Device(self::PHONE), 'token-2', 'password', 600, 'A phone');
-        $gone = $this->sessions->open('ada', 'user', new Device(self::FRESH), 'token-3', 'password', 600, 'A tablet');
+        $here = $this->sessions->open('ada', 'user', new Device(self::LAPTOP, '198.51.100.7', 'A laptop browser'), 'token-1', 'password', 86400 * 30);
+        $away = $this->sessions->open('ada', 'user', new Device(self::PHONE), 'token-2', 'password', 600);
+        $gone = $this->sessions->open('ada', 'user', new Device(self::FRESH), 'token-3', 'password', 600);
         $mine = (string) $this->remember->issue('ada', 'user', self::LAPTOP, $here);
         $kept = (string) $this->remember->issue('ada', 'user', self::PHONE, $away);
         $this->known->remember('ada', 'user', self::LAPTOP);

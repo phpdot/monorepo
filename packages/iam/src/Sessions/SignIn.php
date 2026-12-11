@@ -87,7 +87,6 @@ final readonly class SignIn implements RememberedSignInInterface
      *
      * @param IdentityInterface $identity
      * @param string $via How the person proved themselves
-     * @param string $label The name to show for the device
      * @param int|null $endsAt The absolute end of the sign-in; the configured lifetime from now when null
      * @param (Closure(): bool)|null $stillStands Asked once the session is registered: whether what proved the sign-in still stands. When it does not, everything is undone
      *
@@ -95,7 +94,7 @@ final readonly class SignIn implements RememberedSignInInterface
      *
      * @return string|null The registered session's id; null when the sign-in was undone
      */
-    public function enter(IdentityInterface $identity, string $via, string $label = '', int|null $endsAt = null, Closure|null $stillStands = null): string|null
+    public function enter(IdentityInterface $identity, string $via, int|null $endsAt = null, Closure|null $stillStands = null): string|null
     {
         if ($this->revalidator instanceof TrustingRevalidator) {
             throw new SessionsNotChecked();
@@ -121,7 +120,7 @@ final readonly class SignIn implements RememberedSignInInterface
         $this->session->regenerateToken();
 
         $device = $this->scope->current() ?? new Device(DeviceScope::uuid());
-        $registered = $this->registry->open($id, $type, $device, $this->session->id(), $via, $this->config->sessionSeconds, $label, $endsAt);
+        $registered = $this->registry->open($id, $type, $device, $this->session->id(), $via, $this->config->sessionSeconds, $endsAt);
 
         if ($stillStands !== null && !$stillStands()) {
             $this->registry->end($registered, 'ended_meanwhile');
@@ -161,7 +160,6 @@ final readonly class SignIn implements RememberedSignInInterface
         return $this->enter(
             $identity,
             self::VIA_REMEMBERED,
-            '',
             $remembered->expiresAt > 0 ? $remembered->expiresAt : null,
             fn(): bool => $this->tokens->stands($remembered->tokenId, $this->clock->now()->getTimestamp()),
         );

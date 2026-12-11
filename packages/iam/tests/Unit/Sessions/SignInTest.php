@@ -40,6 +40,7 @@ use PHPdot\Iam\Tests\Support\RecordingTracer;
 use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPdot\Iam\Tests\Unit\Authentication\ArraySession;
 use PHPdot\Iam\Tests\Unit\Authentication\MemoryPendingAuthStore;
+use PHPdot\Iam\Tests\Unit\Devices\DeviceLabelsTest;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -90,7 +91,7 @@ final class SignInTest extends TestCase
         $this->remember = new RememberMe($tokens, $this->registry, $this->clock, $config);
         $this->known = new KnownDevices($store, $this->clock);
         $this->scope = new DeviceScope();
-        $this->scope->set(new Device(self::BROWSER, '198.51.100.7', 'A browser', 'Amman', 'JO'));
+        $this->scope->set(new Device(self::BROWSER, '198.51.100.7', DeviceLabelsTest::EDGE_ON_WINDOWS, 'Amman', 'JO'));
         $this->tracer = new RecordingTracer();
         $refused = &$this->refused;
         $reconstructor = new class ($refused) implements IdentityReconstructorInterface {
@@ -133,7 +134,7 @@ final class SignInTest extends TestCase
         $before = $this->session->id();
         $csrf = $this->session->token();
 
-        $registered = (string) $this->signIn->enter(new UserIdentity('ada'), 'password', 'A laptop');
+        $registered = (string) $this->signIn->enter(new UserIdentity('ada'), 'password');
         $record = $this->registry->find($registered);
         $device = (string) $this->scope->current()?->id;
 
@@ -148,7 +149,9 @@ final class SignInTest extends TestCase
         self::assertSame([true, false], [$this->known->knows('ada', 'user', $device), $this->known->knows('ada', 'user', self::BROWSER)]);
         self::assertSame('ada', $this->authenticator->current()?->id());
         self::assertSame([['info', 'signin.succeeded', ['identity_id' => 'ada', 'via' => 'password']]], array_map(static fn(array $log): array => [$log['level'], $log['message'], $log['context']], $this->tracer->logs));
-        self::assertSame('A laptop', $this->registry->devices('ada', 'user', $device)[0]->label);
+        $entry = $this->registry->devices('ada', 'user', $device)[0];
+
+        self::assertSame(['Edge', 'Windows', false], [$entry->browser, $entry->system, $entry->handheld], 'the device is read from what its browser said');
     }
 
     #[Test]

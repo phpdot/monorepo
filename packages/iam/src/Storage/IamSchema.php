@@ -42,7 +42,6 @@ final readonly class IamSchema
                 $blueprint->string('city', 100)->nullable();
                 $blueprint->string('country', 2)->nullable();
                 $blueprint->text('agent');
-                $blueprint->string('device_label', 191);
                 $blueprint->bigInteger('created_at');
                 $blueprint->bigInteger('last_seen_at');
                 $blueprint->bigInteger('expires_at');

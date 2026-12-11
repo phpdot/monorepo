@@ -28,12 +28,11 @@ interface SessionRegistryInterface
      * @param string $sessionToken The session's own token; only its hash is kept
      * @param string $signedInWith How the person proved themselves
      * @param int $seconds
-     * @param string $label The name to show for the device
      * @param int|null $endsAt The absolute end; the configured lifetime from now when null
      *
      * @return string The registered session's id
      */
-    public function open(string $identityId, string $identityType, Device $device, #[SensitiveParameter] string $sessionToken, string $signedInWith, int $seconds, string $label = '', int|null $endsAt = null): string;
+    public function open(string $identityId, string $identityType, Device $device, #[SensitiveParameter] string $sessionToken, string $signedInWith, int $seconds, int|null $endsAt = null): string;
 
     public function find(string $sessionId): SessionRecord|null;
 

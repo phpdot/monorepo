@@ -22,7 +22,7 @@ use SensitiveParameter;
 final class InMemorySessionRegistry implements SessionRegistryInterface
 {
     /**
-     * @var array<string, array{record: SessionRecord, device: Device, label: string}>
+     * @var array<string, array{record: SessionRecord, device: Device}>
      */
     private array $sessions = [];
 
@@ -31,7 +31,7 @@ final class InMemorySessionRegistry implements SessionRegistryInterface
         private readonly IamConfig $config,
     ) {}
 
-    public function open(string $identityId, string $identityType, Device $device, #[SensitiveParameter] string $sessionToken, string $signedInWith, int $seconds, string $label = '', int|null $endsAt = null): string
+    public function open(string $identityId, string $identityType, Device $device, #[SensitiveParameter] string $sessionToken, string $signedInWith, int $seconds, int|null $endsAt = null): string
     {
         $now = $this->now();
         $ends = $endsAt ?? $now + $this->config->sessionLifetimeDays * 86400;
@@ -40,7 +40,6 @@ final class InMemorySessionRegistry implements SessionRegistryInterface
         $this->sessions[$id] = [
             'record' => new SessionRecord($id, $identityId, $identityType, $device->id, hash('sha256', $sessionToken), $signedInWith, $now, min($now + $seconds, $ends), $ends),
             'device' => $device,
-            'label' => $label,
         ];
 
         return $id;
@@ -117,7 +116,7 @@ final class InMemorySessionRegistry implements SessionRegistryInterface
 
         foreach ($latest as $session) {
             $device = $session['device'];
-            $entries[] = new DeviceEntry($device->id, $session['label'], $device->agent, $session['record']->signedInWith, $device->city, $device->country, $device->ip === '' ? null : $device->ip, max(0, $now - $session['record']->lastSeenAt), $device->id === $thisDevice);
+            $entries[] = new DeviceEntry($device->id, $device->agent, $session['record']->signedInWith, $device->city, $device->country, $device->ip === '' ? null : $device->ip, max(0, $now - $session['record']->lastSeenAt), $device->id === $thisDevice);
         }
 
         usort($entries, static fn(DeviceEntry $a, DeviceEntry $b): int => [$b->current, $a->idle, $a->deviceId] <=> [$a->current, $b->idle, $b->deviceId]);

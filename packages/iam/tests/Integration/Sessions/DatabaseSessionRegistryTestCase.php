@@ -86,6 +86,11 @@ abstract class DatabaseSessionRegistryTestCase extends SessionRegistryContract
         self::assertSame(0, $app->run(new StringInput('iam:install'), new BufferedOutput()));
         self::assertTrue($schema->installed());
 
+        $columns = $database->schema()->getColumnListing(self::config()->tablePrefix . 'sessions');
+
+        self::assertContains('agent', $columns);
+        self::assertNotContains('device_label', $columns, 'a device is read from its agent, never stored as a sentence');
+
         $id = $this->registry()->open('ada', 'user', self::laptop(), 'token-1', 'password', 3600);
 
         self::assertSame(0, $app->run(new StringInput('iam:install'), new BufferedOutput()));

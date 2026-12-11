@@ -243,13 +243,21 @@ if ($due === true) {
     $registry->seen($sessionId, 86400);
 }
 
-// "my devices"
-$signedInDevices->list($id, $type, $thisDevice);
+// "my devices": one DeviceEntry per device, this one first
+foreach ($signedInDevices->list($id, $type, $thisDevice) as $entry) {
+    $entry->browser;    // 'Chrome', or null when not known
+    $entry->system;     // 'macOS', or null when not known
+    $entry->handheld;   // true for a phone or a tablet
+}
 $signedInDevices->signOut($id, $type, $deviceId, 'signed_out_by_person');
 $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed');
 ```
 
 - The registry and the token store keep only hashes: a session token and a remember secret are never stored.
+- A device is never stored as a sentence. The registry keeps what the browser said (`agent`), and
+  `Devices\DeviceLabels` reads its parts from it: `browser()`, `system()` (product names, never translated; null when
+  not known) and `handheld()`. The application builds the sentence when it shows one ("Chrome on macOS", or its own
+  words for an unknown device) through its translation. `DeviceEntry` carries the three parts already read.
 - A remember cookie is spent on every use and replaced. One that comes back after `rememberGraceSeconds` is a copy:
   `RememberMeMiddleware` signs its device out and dispatches `Remember\Event\RememberTokenReused`.
 - `RememberMeMiddleware` runs after the request's device is on `DeviceScope` and before `IdentityMiddleware`. It signs

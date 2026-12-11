@@ -34,16 +34,16 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
         $this->table = $config->tablePrefix . 'sessions';
     }
 
-    public function open(string $identityId, string $identityType, Device $device, #[SensitiveParameter] string $sessionToken, string $signedInWith, int $seconds, string $label = '', int|null $endsAt = null): string
+    public function open(string $identityId, string $identityType, Device $device, #[SensitiveParameter] string $sessionToken, string $signedInWith, int $seconds, int|null $endsAt = null): string
     {
         $now = $this->now();
         $ends = $endsAt ?? $now + $this->config->sessionLifetimeDays * 86400;
         $id = bin2hex(random_bytes(16));
 
         $this->connection->affectingStatement(
-            "INSERT INTO {$this->table} (id, token_hash, identity_id, identity_type, device_id, signed_in_with, ip, city, country, agent, device_label, created_at, last_seen_at, expires_at, ends_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [$id, hash('sha256', $sessionToken), $identityId, $identityType, $device->id, $signedInWith, $device->ip === '' ? null : $device->ip, $device->city, $device->country, mb_substr($device->agent, 0, 500), mb_substr($label, 0, 191), $now, $now, min($now + $seconds, $ends), $ends],
+            "INSERT INTO {$this->table} (id, token_hash, identity_id, identity_type, device_id, signed_in_with, ip, city, country, agent, created_at, last_seen_at, expires_at, ends_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [$id, hash('sha256', $sessionToken), $identityId, $identityType, $device->id, $signedInWith, $device->ip === '' ? null : $device->ip, $device->city, $device->country, mb_substr($device->agent, 0, 500), $now, $now, min($now + $seconds, $ends), $ends],
         );
 
         return $id;
@@ -116,7 +116,7 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
     {
         $now = $this->now();
         $rows = self::exactly($this->connection->select(
-            "SELECT identity_id, identity_type, device_id, device_label, agent, signed_in_with, city, country, ip, last_seen_at, expires_at FROM {$this->table}
+            "SELECT identity_id, identity_type, device_id, agent, signed_in_with, city, country, ip, last_seen_at, expires_at FROM {$this->table}
              WHERE identity_id = ? AND identity_type = ? AND revoked_at IS NULL ORDER BY last_seen_at DESC, id",
             [$identityId, $identityType],
         )->all(), ['identity_id' => $identityId, 'identity_type' => $identityType]);
@@ -131,7 +131,6 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
 
             $entries[$device] = new DeviceEntry(
                 deviceId: $device,
-                label: self::text($row, 'device_label'),
                 agent: self::text($row, 'agent'),
                 signedInWith: self::text($row, 'signed_in_with'),
                 city: is_string($row['city'] ?? null) ? $row['city'] : null,

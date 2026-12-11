@@ -16,6 +16,7 @@ use PHPdot\Iam\Devices\Device;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
 use PHPdot\Iam\Sessions\DeviceEntry;
 use PHPdot\Iam\Sessions\SessionStanding;
+use PHPdot\Iam\Tests\Unit\Devices\DeviceLabelsTest;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ abstract class SessionRegistryContract extends TestCase
     public function aSignInIsRegisteredWithTheHashOfItsTokenAndNeverTheToken(): void
     {
         $registry = $this->registry();
-        $id = $registry->open('ada', 'user', self::laptop(), 'the-raw-session-token', 'password', 3600, 'A laptop');
+        $id = $registry->open('ada', 'user', self::laptop(), 'the-raw-session-token', 'password', 3600);
         $record = $registry->find($id);
 
         self::assertNotNull($record);
@@ -167,18 +168,19 @@ abstract class SessionRegistryContract extends TestCase
     public function aPersonSeesTheirDevicesAndSignsOneOutOrAllButThisOne(): void
     {
         $registry = $this->registry();
-        $here = $registry->open('ada', 'user', self::laptop(), 'token-1', 'password', 3600, 'A laptop');
+        $here = $registry->open('ada', 'user', self::laptop(), 'token-1', 'password', 3600);
         $this->clock->pass(10);
-        $old = $registry->open('ada', 'user', self::phone(), 'token-2', 'passkey', 3600, 'A phone');
+        $old = $registry->open('ada', 'user', self::phone(), 'token-2', 'passkey', 3600);
         $this->clock->pass(10);
-        $new = $registry->open('ada', 'user', self::phone(), 'token-3', 'password', 3600, 'A phone, again');
-        $others = $registry->open('bob', 'user', self::phone(), 'token-4', 'password', 3600, 'Somebody else');
+        $new = $registry->open('ada', 'user', self::phone(), 'token-3', 'password', 3600);
+        $others = $registry->open('bob', 'user', self::phone(), 'token-4', 'password', 3600);
         $this->clock->pass(40);
 
         $devices = $registry->devices('ada', 'user', self::LAPTOP);
 
-        self::assertSame([[self::LAPTOP, 'A laptop', true, 60], [self::PHONE, 'A phone, again', false, 40]], array_map(static fn(DeviceEntry $one): array => [$one->deviceId, $one->label, $one->current, $one->idle], $devices), 'this device first, then one line per device from its latest session');
-        self::assertSame(['password', 'Amman', 'JO', '198.51.100.7', 'A browser on a laptop'], [$devices[0]->signedInWith, $devices[0]->city, $devices[0]->country, $devices[0]->ip, $devices[0]->agent]);
+        self::assertSame([[self::LAPTOP, true, 60], [self::PHONE, false, 40]], array_map(static fn(DeviceEntry $one): array => [$one->deviceId, $one->current, $one->idle], $devices), 'this device first, then one line per device from its latest session');
+        self::assertSame([['Chrome', 'macOS', false], ['Safari', 'iPhone', true]], array_map(static fn(DeviceEntry $one): array => [$one->browser, $one->system, $one->handheld], $devices), 'the parts are read from the stored agent; no sentence is stored');
+        self::assertSame(['password', 'Amman', 'JO', '198.51.100.7', DeviceLabelsTest::CHROME_ON_MACOS], [$devices[0]->signedInWith, $devices[0]->city, $devices[0]->country, $devices[0]->ip, $devices[0]->agent]);
         self::assertSame([null, null, null], [$devices[1]->city, $devices[1]->country, $devices[1]->ip]);
 
         $ended = $registry->endDevice('ada', 'user', self::PHONE, 'device_signed_out');
@@ -231,11 +233,11 @@ abstract class SessionRegistryContract extends TestCase
 
     protected static function laptop(): Device
     {
-        return new Device(self::LAPTOP, '198.51.100.7', 'A browser on a laptop', 'Amman', 'JO');
+        return new Device(self::LAPTOP, '198.51.100.7', DeviceLabelsTest::CHROME_ON_MACOS, 'Amman', 'JO');
     }
 
     protected static function phone(): Device
     {
-        return new Device(self::PHONE);
+        return new Device(self::PHONE, '', DeviceLabelsTest::SAFARI_ON_IPHONE);
     }
 }
