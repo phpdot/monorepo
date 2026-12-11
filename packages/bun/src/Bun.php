@@ -127,6 +127,21 @@ final class Bun
     }
 
     /**
+     * Run the test runner: `bun test --tsconfig-override=<tsconfig> [args...]`. The tsconfig is what
+     * maps bare imports to home/node_modules; the args are bun test's own (paths, --filter, ...).
+     *
+     * @param list<string> $args
+     * @param string $tsconfig Absolute path to the tsconfig.json the tests resolve imports through
+     * @param ?string $cwd
+     *
+     * @return int
+     */
+    public function test(array $args, string $tsconfig, null|string $cwd = null): int
+    {
+        return $this->passthrough(['test', '--tsconfig-override=' . $tsconfig, ...$args], $this->workingDir($cwd));
+    }
+
+    /**
      * Bundle entrypoint(s) with production defaults — minify, code splitting, content-hashed names —
      * and distil a deploy-safe `manifest.json` into the output dir. Pass a closure to adjust the
      * {@see BuildSpec}. The manifest (and throwaway-metafile cleanup) is handled by {@see buildWith()}.

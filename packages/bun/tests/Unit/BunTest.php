@@ -87,6 +87,12 @@ final class BunTest extends TestCase
         self::assertSame(['x', 'prettier', '--write', '.'], $this->fake->lastArgs());
     }
 
+    public function testTestMapsToBunTestWithTheTsconfigFirst(): void
+    {
+        $this->fake->bun->test(['plugins', '--bail'], '/abs/home/tsconfig.json');
+        self::assertSame(['test', '--tsconfig-override=/abs/home/tsconfig.json', 'plugins', '--bail'], $this->fake->lastArgs());
+    }
+
     public function testBuildAppliesProductionDefaults(): void
     {
         $this->fake->bun->build('app.ts');

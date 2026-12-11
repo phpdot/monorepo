@@ -15,6 +15,7 @@ JavaScript ever lands in the project root.
   - [Console commands](#console-commands)
   - [Building assets: TypeScript + Tailwind CSS](#building-assets-typescript--tailwind-css)
   - [Using the built assets in templates](#using-the-built-assets-in-templates)
+  - [Testing TypeScript](#testing-typescript)
   - [The `Bun` service](#the-bun-service)
 - [Configuration](#configuration)
 - [Architecture](#architecture)
@@ -90,6 +91,8 @@ php dot bun:x prettier -- --write .                      # any installed CLI too
 
 php dot bun:resources:build                              # build the assets
 php dot bun:resources:build --watch                      # rebuild on change — Ctrl+C to stop
+
+php dot bun:test resources                               # the TypeScript tests (bun test)
 ```
 
 `bun:build` exposes bun's raw bundler flags for one-off builds; the pipeline above is the everyday path.
@@ -237,6 +240,23 @@ final class FakeAssetUrls implements AssetUrlsInterface
 $container->phpdi()->set(AssetUrlsInterface::class, new FakeAssetUrls());
 ```
 
+### Testing TypeScript
+
+`bun:test` runs `bun test` through the pinned binary, handing it the same
+`resources/.bun/tsconfig.json` the asset build uses (written on first use when absent). Bun resolves
+bare imports by walking up from the importing file, and `resources/.bun/node_modules` is on no
+source file's path; the tsconfig's `paths` mapping is what lets a test import an installed package
+exactly as the bundle does.
+
+```bash
+php dot bun:install -D @happy-dom/global-registrator @types/bun   # a DOM for tests, and bun:test's types
+php dot bun:test resources/plugins                                # every *.test.ts under that path
+php dot bun:test resources/plugins/statedb -- --bail              # bun test's flags after --
+```
+
+The command runs from the directory you call it in, so paths are the project's, and it exits with
+bun test's exit code.
+
 ### The `Bun` service
 
 Everything the commands do is available as an injected service:
@@ -246,6 +266,7 @@ use PHPdot\Bun\Bun;
 
 $bun->install(['react'], dev: false);
 $bun->x('prettier', ['--write', '.']);
+$bun->test(['resources'], $pipeline->tsconfig(), getcwd());
 $bun->build(['/abs/resources/platform.ts'], fn (BuildSpec $b) => $b->outDir('/abs/public/build'));
 $bun->binary();   // the resolved, verified binary path
 ```

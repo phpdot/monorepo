@@ -70,7 +70,7 @@ final class AssetPipeline
         }
 
         $this->clean();
-        $tsconfig = $this->ensureTsconfig();
+        $tsconfig = $this->tsconfig();
 
         $exit = $this->ensureDependencies();
 
@@ -132,9 +132,12 @@ final class AssetPipeline
      * from home/build without naming the home path. Once written the file is
      * the developer's: they add targets, libs, strictness.
      *
+     * The same file is what `bun:test` hands to bun test, so a test resolves
+     * its imports exactly as the build does.
+     *
      * @return string The absolute path passed as --tsconfig-override
      */
-    private function ensureTsconfig(): string
+    public function tsconfig(): string
     {
         $dir = $this->config->homeDir;
 
