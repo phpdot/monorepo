@@ -49,9 +49,9 @@ final readonly class TraceLogConfig
      * @param int $maxChannels Maximum number of cached channel handlers; the least
      *                         recently used channel is evicted beyond it.
      * @param string|null $encryptionKey Base64-encoded 256-bit key for the fail-closed
-     *                                   encryption of `->secure()` records; null (or an
-     *                                   empty string) disables encryption — secure
-     *                                   records are then dropped. Read from `TRACELOG_KEY`.
+     *                                   encryption of `->secure()` records, as the config
+     *                                   gives it; null (or an empty string) disables
+     *                                   encryption — secure records are then dropped.
      * @param bool $enabled Master switch: false discards every record at the writer
      *                      (the binding stays, tracing stays on, output goes off).
      */
