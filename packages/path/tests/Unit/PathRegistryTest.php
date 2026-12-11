@@ -12,6 +12,45 @@ use PHPUnit\Framework\TestCase;
 
 final class PathRegistryTest extends TestCase
 {
+    #[Test]
+    public function a_default_the_file_lacks_falls_back_to_the_package_default(): void
+    {
+        $registry = $this->registry();
+
+        self::assertTrue($registry->has('database'), 'the fixture path.php has no database entry');
+        self::assertSame($registry->base() . '/database', $registry->get('database'));
+    }
+
+    #[Test]
+    public function the_fallback_uses_a_prefilled_base_too(): void
+    {
+        $registry = new PathRegistry(new Configuration(__DIR__ . '/../Fixtures/config-prefilled'));
+
+        self::assertSame(dirname(__DIR__, 2) . '/database', $registry->get('database'));
+        self::assertSame(dirname(__DIR__, 2) . '/protected/uploads', $registry->get('uploads'), 'names only the file knows stay');
+    }
+
+    #[Test]
+    public function the_file_wins_over_the_package_default(): void
+    {
+        $dir = sys_get_temp_dir() . '/phpdot-path-override-' . bin2hex(random_bytes(4));
+        mkdir($dir, 0o755, true);
+        $real = realpath($dir);
+        self::assertIsString($real);
+        $dir = $real;
+        file_put_contents($dir . '/path.php', "<?php return ['base' => " . var_export($dir, true) . ", 'database' => '{path.base}/db'];");
+
+        try {
+            $registry = new PathRegistry(new Configuration($dir));
+
+            self::assertSame($registry->base() . '/db', $registry->get('database'));
+            self::assertSame($registry->base() . '/public', $registry->public(), 'a default the file lacks still resolves against its base');
+        } finally {
+            unlink($dir . '/path.php');
+            rmdir($dir);
+        }
+    }
+
     private function registry(): PathRegistry
     {
         // Empty base in the fixture → the root is auto-detected from Composer.

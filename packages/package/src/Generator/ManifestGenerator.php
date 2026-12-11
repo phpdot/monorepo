@@ -192,6 +192,14 @@ final class ManifestGenerator
 
         $lines .= "            'translations' => " . var_export($translations, true) . ",\n";
 
+        $lines .= "            'definitions' => [\n";
+        foreach ($group as $scanned) {
+            if ($scanned->definitions) {
+                $lines .= '                ' . var_export($scanned->class, true) . ",\n";
+            }
+        }
+        $lines .= "            ],\n";
+
         $lines .= "        ],\n";
 
         return $lines;

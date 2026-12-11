@@ -19,6 +19,7 @@ final class PathsConfigTest extends TestCase
         self::assertSame('', $config->base);
         self::assertSame('{path.base}/public', $config->public);
         self::assertSame('{path.base}/protected', $config->protected);
+        self::assertSame('{path.base}/database', $config->database);
     }
 
     #[Test]

@@ -36,10 +36,12 @@ final readonly class PathsConfig
      * @param string $base Project root; empty to auto-detect, or an absolute path.
      * @param string $public Web server document root (publicly served).
      * @param string $protected Non-public application directory (where code lives).
+     * @param string $database Database files: migrations under it (phpdot/database's database:migrate).
      */
     public function __construct(
         public string $base = '',
         public string $public = '{path.base}/public',
         public string $protected = '{path.base}/protected',
+        public string $database = '{path.base}/database',
     ) {}
 }

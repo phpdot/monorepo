@@ -47,12 +47,18 @@ $path->config();        // /var/www/app/config
 $path->vendor();        // /var/www/app/vendor
 $path->public();        // /var/www/app/public
 $path->protected();     // /var/www/app/protected
+$path->get('database'); // /var/www/app/database — migrations live under it
 $path->get('uploads');  // /var/www/app/storage/uploads
 $path->has('uploads');  // true
 ```
 
 Every returned path is absolute. An unmapped name throws `PathNotMapped` — paths are explicit, never
 guessed.
+
+The named paths are read through `PathsConfig`: a name `config/path.php` sets wins, and a name it lacks
+falls back to the package default (`public`, `protected`, `database`, each under `{path.base}`). So a
+default added in a later release reaches a project whose generated `config/path.php` predates it.
+Names only the file declares (`uploads` above) are kept as they are.
 
 ## Architecture
 

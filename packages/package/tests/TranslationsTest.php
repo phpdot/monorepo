@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Package\Tests;
 
+use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
 
 use function PHPdot\Container\singleton;
@@ -134,7 +135,7 @@ final class TranslationsTest extends TestCase
         file_put_contents($this->basePath . '/lang/en/words.php', "<?php\n\nreturn ['hello' => 'Hi there'];\n");
 
         $manager = $this->rebuilt();
-        $builder = $manager->load(new ContainerBuilder());
+        $builder = $manager->load(new ContainerBuilder(), $this->config());
         $builder->addDefinitions([
             PackageManager::class => singleton(static fn(): PackageManager => $manager),
             I18nConfig::class => singleton(fn(): I18nConfig => new I18nConfig(paths: [$this->basePath . '/lang'])),
@@ -239,5 +240,14 @@ final class TranslationsTest extends TestCase
             'require-dev' => ['phpdot/container' => '^0.7'],
             'autoload' => ['psr-4' => ['PHPdot\\I18n\\' => 'src']],
         ];
+    }
+
+    private function config(): Configuration
+    {
+        if (!is_dir($this->basePath . '/config')) {
+            mkdir($this->basePath . '/config', 0o755, true);
+        }
+
+        return new Configuration($this->basePath . '/config');
     }
 }

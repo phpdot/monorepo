@@ -27,6 +27,7 @@ final readonly class ScannedClass
      * @param array<string, string> $paramDescriptions Parameter name => PHPDoc description
      * @param bool $installHook Whether the class is an #[InstallHook] handler
      * @param bool $inherit Whether #[Scoped] asks child execution units to read the ancestor's instance
+     * @param bool $definitions Whether the class is a #[Definitions] provider
      */
     public function __construct(
         public string $class,
@@ -38,5 +39,6 @@ final readonly class ScannedClass
         public array $paramDescriptions = [],
         public bool $installHook = false,
         public bool $inherit = false,
+        public bool $definitions = false,
     ) {}
 }

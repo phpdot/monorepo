@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace PHPdot\Package\Tests;
 
 use ArrayObject;
+use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
 
 use function PHPdot\Container\singleton;
@@ -55,7 +56,7 @@ final class DiFileTest extends TestCase
         $manager = $this->rebuilt();
 
         self::assertNull($manager->manifest()?->packages['acme/plain'] ?? null);
-        self::assertSame([], $manager->load(new ContainerBuilder())->build()->has('acme.plain') ? ['bound'] : []);
+        self::assertSame([], $manager->load(new ContainerBuilder(), $this->config())->build()->has('acme.plain') ? ['bound'] : []);
     }
 
     #[Test]
@@ -63,7 +64,7 @@ final class DiFileTest extends TestCase
     {
         $this->package('acme/beta', "return ['acme.beta' => singleton(static fn(): ArrayObject => new ArrayObject(['beta']))];");
 
-        $container = $this->rebuilt()->load(new ContainerBuilder())->build();
+        $container = $this->rebuilt()->load(new ContainerBuilder(), $this->config())->build();
 
         self::assertSame(['beta'], $this->resolved($container->get('acme.beta')));
     }
@@ -73,7 +74,7 @@ final class DiFileTest extends TestCase
     {
         $this->fixturePackage();
 
-        $container = $this->rebuilt()->load(new ContainerBuilder())->build();
+        $container = $this->rebuilt()->load(new ContainerBuilder(), $this->config())->build();
         $greeter = $container->get(Greeter::class);
 
         self::assertInstanceOf(Greeter::class, $greeter);
@@ -85,7 +86,7 @@ final class DiFileTest extends TestCase
     {
         $this->fixturePackage();
 
-        $builder = $this->rebuilt()->load(new ContainerBuilder());
+        $builder = $this->rebuilt()->load(new ContainerBuilder(), $this->config());
         $builder->addDefinitions([Greeter::class => singleton(static fn(): Greeter => new Greeter('from the app'))]);
         $greeter = $builder->build()->get(Greeter::class);
 
@@ -99,7 +100,7 @@ final class DiFileTest extends TestCase
         $this->package('acme/zulu', "return ['shared' => singleton(static fn(): ArrayObject => new ArrayObject(['zulu']))];");
         $this->package('acme/alpha', "return ['shared' => singleton(static fn(): ArrayObject => new ArrayObject(['alpha']))];");
 
-        $container = $this->rebuilt()->load(new ContainerBuilder())->build();
+        $container = $this->rebuilt()->load(new ContainerBuilder(), $this->config())->build();
 
         self::assertSame(['zulu'], $this->resolved($container->get('shared')));
     }
@@ -140,7 +141,7 @@ final class DiFileTest extends TestCase
 
         $manager = $this->rebuilt();
 
-        self::assertFalse($manager->load(new ContainerBuilder())->build()->has('acme.standalone'));
+        self::assertFalse($manager->load(new ContainerBuilder(), $this->config())->build()->has('acme.standalone'));
     }
 
     #[Test]
@@ -149,7 +150,7 @@ final class DiFileTest extends TestCase
         $this->package('acme/excluded', "return ['acme.excluded' => singleton(static fn(): ArrayObject => new ArrayObject())];");
         file_put_contents($this->basePath . '/composer.json', json_encode(['extra' => ['phpdot' => ['exclude' => ['acme/excluded']]]], JSON_THROW_ON_ERROR));
 
-        self::assertFalse($this->rebuilt()->load(new ContainerBuilder())->build()->has('acme.excluded'));
+        self::assertFalse($this->rebuilt()->load(new ContainerBuilder(), $this->config())->build()->has('acme.excluded'));
     }
 
     #[Test]
@@ -157,7 +158,7 @@ final class DiFileTest extends TestCase
     {
         $this->package('acme/dangling', "return ['acme.dangling' => singleton(static fn(): object => new \\Acme\\NoSuchClass())];");
 
-        $container = $this->rebuilt()->load(new ContainerBuilder())->build();
+        $container = $this->rebuilt()->load(new ContainerBuilder(), $this->config())->build();
 
         $this->expectException(Throwable::class);
 
@@ -176,7 +177,7 @@ final class DiFileTest extends TestCase
         rename($this->basePath, $moved);
         $this->basePath = $moved;
 
-        $container = new PackageManager($moved)->load(new ContainerBuilder())->build();
+        $container = new PackageManager($moved)->load(new ContainerBuilder(), $this->config())->build();
 
         self::assertSame(['beta'], $this->resolved($container->get('acme.beta')));
     }
@@ -189,7 +190,7 @@ final class DiFileTest extends TestCase
         unlink($this->basePath . '/vendor/acme/beta/di.php');
 
         try {
-            $manager->load(new ContainerBuilder());
+            $manager->load(new ContainerBuilder(), $this->config());
             self::fail('A missing di.php was skipped silently.');
         } catch (RuntimeException $failure) {
             self::assertStringContainsString('acme/beta', $failure->getMessage());
@@ -284,5 +285,14 @@ final class DiFileTest extends TestCase
         self::assertInstanceOf(ArrayObject::class, $service);
 
         return $service->getArrayCopy();
+    }
+
+    private function config(): Configuration
+    {
+        if (!is_dir($this->basePath . '/config')) {
+            mkdir($this->basePath . '/config', 0o755, true);
+        }
+
+        return new Configuration($this->basePath . '/config');
     }
 }

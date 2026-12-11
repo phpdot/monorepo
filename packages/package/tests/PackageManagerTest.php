@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Package\Tests;
 
+use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Package\Manifest;
 use PHPdot\Package\PackageManager;
@@ -190,7 +191,7 @@ final class PackageManagerTest extends TestCase
         $manager->rebuild();
 
         $builder = new ContainerBuilder();
-        $result = $manager->load($builder);
+        $result = $manager->load($builder, $this->config());
 
         self::assertSame($builder, $result);
     }
@@ -203,7 +204,7 @@ final class PackageManagerTest extends TestCase
         self::assertFileDoesNotExist($manager->definitionsPath());
 
         $builder = new ContainerBuilder();
-        $result = $manager->load($builder);
+        $result = $manager->load($builder, $this->config());
 
         self::assertSame($builder, $result);
     }
@@ -328,5 +329,14 @@ final class PackageManagerTest extends TestCase
         }
 
         rmdir($dir);
+    }
+
+    private function config(): Configuration
+    {
+        if (!is_dir($this->basePath . '/config')) {
+            mkdir($this->basePath . '/config', 0o755, true);
+        }
+
+        return new Configuration($this->basePath . '/config');
     }
 }

@@ -13,7 +13,9 @@ namespace PHPdot\Package;
 
 use Composer\Autoload\ClassLoader;
 use Composer\InstalledVersions;
+use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
+use PHPdot\Package\Contract\DefinitionsProvider;
 use PHPdot\Package\Contract\InstallHandler;
 use PHPdot\Package\Generator\ConfigFileGenerator;
 use PHPdot\Package\Generator\DefinitionGenerator;
@@ -178,19 +180,23 @@ final class PackageManager
     }
 
     /**
-     * Load cached package definitions into the builder: the definitions generated from
-     * attributes, then each package's di.php in package-name order. A later definition wins, so
-     * a package's di.php overrides its attributes, and what the application adds after this call
-     * overrides both.
+     * Load cached package definitions into the builder: the configuration itself, the
+     * definitions generated from attributes, each package's di.php, then each package's
+     * #[Definitions] providers called with the configuration, the last two in package-name
+     * order. A later definition wins, so what the application adds after this call overrides
+     * them all.
      *
      * @param ContainerBuilder $builder The container builder
+     * @param Configuration $config The application's configuration, bound as itself
      *
-     * @throws RuntimeException When a di.php named by the manifest is gone or returns no array
+     * @throws RuntimeException When a di.php or provider named by the manifest is gone or returns no array
      *
      * @return ContainerBuilder The same builder with definitions added
      */
-    public function load(ContainerBuilder $builder): ContainerBuilder
+    public function load(ContainerBuilder $builder, Configuration $config): ContainerBuilder
     {
+        $builder->addDefinitions([Configuration::class => $config]);
+
         $path = $this->definitionsPath();
 
         if (!is_file($path)) {
@@ -211,6 +217,12 @@ final class PackageManager
             }
 
             $builder->addDefinitions(self::definitionsOf($package, $file));
+        }
+
+        foreach ($this->manifestProviders() as $package => $providers) {
+            foreach ($providers as $provider) {
+                $builder->addDefinitions(self::providedBy($package, $provider, $config));
+            }
         }
 
         return $builder;
@@ -596,6 +608,57 @@ final class PackageManager
         }
 
         return $byId;
+    }
+
+    /**
+     * What a package's #[Definitions] provider returns for this configuration.
+     *
+     * @param string $package The package that ships the provider, for the error
+     * @param string $provider The provider class the manifest names
+     * @param Configuration $config The application's configuration
+     *
+     * @throws RuntimeException When the class is gone or is no provider
+     *
+     * @return array<string, mixed>
+     */
+    private static function providedBy(string $package, string $provider, Configuration $config): array
+    {
+        if (!class_exists($provider) || !is_subclass_of($provider, DefinitionsProvider::class)) {
+            throw new RuntimeException("Package '{$package}' named the definitions provider '{$provider}' when the manifest was built and it is gone or no longer implements " . DefinitionsProvider::class . '. Rebuild the manifest.');
+        }
+
+        return $provider::definitions($config);
+    }
+
+    /**
+     * The #[Definitions] providers the manifest names, by package, in package-name order.
+     *
+     * @return array<string, list<string>>
+     */
+    private function manifestProviders(): array
+    {
+        $path = $this->manifestPath();
+
+        if (!is_file($path)) {
+            return [];
+        }
+
+        $data = require $path;
+        $packages = is_array($data) && is_array($data['packages'] ?? null) ? $data['packages'] : [];
+        $providers = [];
+
+        foreach ($packages as $name => $info) {
+            $classes = is_array($info) && is_array($info['definitions'] ?? null) ? $info['definitions'] : [];
+            $named = array_values(array_filter($classes, is_string(...)));
+
+            if (is_string($name) && $named !== []) {
+                $providers[$name] = $named;
+            }
+        }
+
+        ksort($providers);
+
+        return $providers;
     }
 
     /**

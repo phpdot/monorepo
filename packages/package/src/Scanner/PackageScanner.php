@@ -17,7 +17,9 @@ use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Container\Attribute\Transient;
 use PHPdot\Container\Scope;
+use PHPdot\Package\Attribute\Definitions;
 use PHPdot\Package\Attribute\InstallHook;
+use PHPdot\Package\Contract\DefinitionsProvider;
 use PHPdot\Package\Contract\InstallHandler;
 use ReflectionClass;
 use ReflectionIntersectionType;
@@ -206,7 +208,10 @@ final class PackageScanner
         $installHook = $ref->getAttributes(InstallHook::class) !== []
             && $ref->implementsInterface(InstallHandler::class);
 
-        if ($scope === null && !$installHook) {
+        $definitions = $ref->getAttributes(Definitions::class) !== []
+            && $ref->implementsInterface(DefinitionsProvider::class);
+
+        if ($scope === null && !$installHook && !$definitions) {
             return null;
         }
 
@@ -232,6 +237,7 @@ final class PackageScanner
             installHook: $installHook,
             paramDescriptions: $paramDescriptions,
             inherit: $scope === Scope::SCOPED && $this->inherits($ref),
+            definitions: $definitions,
         );
     }
 

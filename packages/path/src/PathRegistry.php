@@ -13,6 +13,10 @@ declare(strict_types=1);
  * to a root-relative path, so this prepends the auto-detected project root. Either
  * way every resolved path is absolute.
  *
+ * The named paths are read through PathsConfig: a name the file sets wins, a name it
+ * lacks falls back to the package default, so a default added later reaches a project
+ * whose generated file predates it. Names only the file knows are kept as well.
+ *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
  */
@@ -52,7 +56,7 @@ final class PathRegistry implements PathRegistryInterface
             ? ProjectRoot::fromPath($configBase)->path
             : ProjectRoot::discover()->path;
 
-        $this->resolved = $this->build($this->base, $section, $prefilled);
+        $this->resolved = $this->build($this->base, $this->named($config, $section, $configBase), $prefilled);
     }
 
     public function base(): string
@@ -119,6 +123,34 @@ final class PathRegistry implements PathRegistryInterface
         }
 
         return $resolved;
+    }
+
+    /**
+     * Every named path: the PathsConfig fields, the file's value over the package default,
+     * then the names only the file declares. A default never passed through the config
+     * loader, so its `{path.base}` is substituted here as the loader does for the file.
+     *
+     * @param Configuration $config The application configuration
+     * @param array<string, mixed> $section The 'path' config section as the file gives it
+     * @param string $configBase The configured base, empty when auto-detected
+     *
+     * @return array<string, mixed>
+     */
+    private function named(Configuration $config, array $section, string $configBase): array
+    {
+        $named = [];
+
+        foreach (get_object_vars($config->dto('path', PathsConfig::class)) as $name => $value) {
+            if (!is_string($name)) {
+                continue;
+            }
+
+            $named[$name] = array_key_exists($name, $section) || !is_string($value)
+                ? $value
+                : str_replace('{path.base}', $configBase, $value);
+        }
+
+        return $named + $section;
     }
 
     /**

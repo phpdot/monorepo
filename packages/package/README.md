@@ -16,6 +16,7 @@ Scans vendor packages for container attributes (`#[Singleton]`, `#[Scoped]`, `#[
   - [Generated Definitions](#generated-definitions)
   - [Generated Manifest](#generated-manifest)
   - [Package Definitions: di.php](#package-definitions-diphp)
+  - [Definitions from Configuration](#definitions-from-configuration)
   - [Package Translations](#package-translations)
   - [Overriding Defaults](#overriding-defaults)
   - [CLI Inspector](#cli-inspector)
@@ -35,6 +36,7 @@ Scans vendor packages for container attributes (`#[Singleton]`, `#[Scoped]`, `#[
 |---|---|
 | PHP | `>= 8.5` |
 | `composer-runtime-api` | `^2.2` |
+| `phpdot/config` | `^0.7` |
 | `phpdot/container` | `^0.7` |
 | `symfony/console` | `^8.0` |
 
@@ -84,9 +86,11 @@ At boot time:
 
 ```php
 $manager = new PackageManager(__DIR__);
-$manager->load($builder);
+$manager->load($builder, $config);
+// → binds Configuration::class to $config
 // → requires vendor/phpdot/definitions.php
 // → $builder->addDefinitions($definitions)
+// → each package's di.php, then each #[Definitions] provider with $config
 ```
 
 Zero reflection at runtime. One `require`. OPcached.
@@ -322,7 +326,8 @@ in this order — **a later one wins**:
 
 1. the definitions generated from attributes, for every package;
 2. each package's `di.php`, in package-name order;
-3. whatever the application adds to the builder after `load()`.
+3. each package's `#[Definitions]` providers, in package-name order (below);
+4. whatever the application adds to the builder after `load()`.
 
 So a package's `di.php` may rebind one of its own attributed classes, and an application
 overrides any package by binding the same id.
@@ -343,6 +348,38 @@ in `require`: without a container the file is never read.
 
 The manifest records each file relative to the vendor directory, with the ids it binds;
 `package:list` shows how many in its `di` column and `package:show <name>` lists them.
+
+### Definitions from Configuration
+
+A `di.php` is a fixed array. When the ids themselves come from the application's configuration
+— one entry per connection named in `config/database.php` — a package ships a provider instead:
+a class marked `#[Definitions]` that implements `DefinitionsProvider`, one static method given the
+configuration `load()` received.
+
+```php
+use PHPdot\Config\Configuration;
+use PHPdot\Package\Attribute\Definitions;
+use PHPdot\Package\Contract\DefinitionsProvider;
+
+#[Definitions]
+final class DatabaseDefinitions implements DefinitionsProvider
+{
+    public static function definitions(Configuration $config): array
+    {
+        // one definition per name in $config->section('database')['connections']
+    }
+}
+```
+
+The scan lists the provider in the manifest; `load()` calls it on every boot, so a name added to
+the configuration is bound without a rebuild. Its definitions come after the attributes and every
+`di.php`, and the application's own still win.
+
+| Condition | What happens |
+|---|---|
+| marked `#[Definitions]` without implementing `DefinitionsProvider` | not listed, never called |
+| the class is gone since the rebuild | `RuntimeException` at `load()`, naming the package: rebuild the manifest |
+| the application binds an id the provider returns | the application wins |
 
 ### Package Translations
 
@@ -472,7 +509,7 @@ $manager = new PackageManager(__DIR__);
 
 $manager->rebuild();              // scan + generate
 $manager->clear();                // delete cached files
-$manager->load($builder);         // load definitions into builder
+$manager->load($builder, $config); // bind $config, load definitions into builder
 $manager->manifest();             // read package metadata
 
 $manager->basePath();             // /app
@@ -486,7 +523,8 @@ $manager->manifestPath();         // /app/vendor/phpdot/manifest.php
 
 ```php
 $manager   = new PackageManager(__DIR__);
-$builder   = $manager->load(new ContainerBuilder());
+$config    = new Configuration(__DIR__ . '/config', $environment, $environments);
+$builder   = $manager->load(new ContainerBuilder(), $config);
 $container = $builder->build();
 ```
 
@@ -559,6 +597,7 @@ For `#[Config]` classes, the scanner parses `@param` PHPDoc descriptions from th
 | `#[Config('name')]` | class | Singleton, hydrated from `config/{name}.php` via `Configuration::dto()` |
 | `#[Binds(Interface::class)]` | class | Registers as default for interface (repeatable). Bakes into `definitions.php` — no separate scaffold file. |
 | `#[InstallHook]` | class | Discovered and run once at install (after configs are generated). The class must implement `InstallHandler`. Not a container service. |
+| `#[Definitions]` | class | Called by `load()` with the configuration; returns definitions by id. The class must implement `DefinitionsProvider`. Not a container service. |
 
 ---
 
@@ -603,7 +642,7 @@ Config files are owned by the developer. They are generated once and never overw
 
 ```
 __construct(string $basePath, array $environments = ['development', 'production', 'staging'])
-load(ContainerBuilder $builder): ContainerBuilder
+load(ContainerBuilder $builder, Configuration $config): ContainerBuilder
 rebuild(): RebuildResult
 clear(): void
 manifest(): ?Manifest
@@ -641,6 +680,7 @@ string $package
 array<string, string> $paramDescriptions
 bool $installHook
 bool $inherit
+bool $definitions
 ```
 
 ### PackageMeta
