@@ -12,6 +12,7 @@ $h = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBS
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
+<script>(function(){var t=null;try{t=localStorage.getItem('phpdot-error-theme')}catch(e){}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark')})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= $h($e::class) ?></title>
 <style>
@@ -201,8 +202,7 @@ body{font-family:var(--f);background:var(--bg);color:var(--t1);font-size:14px;li
 <script>
 document.getElementById('tabs').onclick=function(e){var b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tabs button').forEach(function(x){x.classList.remove('on')});document.querySelectorAll('.pane').forEach(function(x){x.classList.remove('on')});b.classList.add('on');var p=document.getElementById('p-'+b.dataset.t);if(p)p.classList.add('on')};
 function tf(i){var c=document.getElementById('cd'+i),f=document.getElementById('f'+i);if(!c||!f)return;c.hidden=!c.hidden;f.classList.toggle('on',!c.hidden)}
-function toggleTheme(){var h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'}
-if(window.matchMedia('(prefers-color-scheme:light)').matches)document.documentElement.dataset.theme='light';
+function toggleTheme(){var h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('phpdot-error-theme',h.dataset.theme)}catch(e){}}
 </script>
 </body>
 </html>
