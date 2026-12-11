@@ -90,6 +90,11 @@ class Router implements RequestHandlerInterface
      */
     private Closure|null $fallback = null;
 
+    /**
+     * @var Closure(ServerRequestInterface, array<string>): ResponseInterface|null
+     */
+    private Closure|null $methodNotAllowed = null;
+
     private string $basePath = '';
 
     private string $baseUrl = '';
@@ -234,6 +239,22 @@ class Router implements RequestHandlerInterface
     public function fallback(Closure $handler): self
     {
         $this->fallback = $handler;
+
+        return $this;
+    }
+
+    /**
+     * Register a handler for a path that exists under other methods (405).
+     *
+     * The router sets the Allow header on whatever the handler returns.
+     *
+     * @param Closure(ServerRequestInterface, array<string>): ResponseInterface $handler Receives the request and the methods the path allows
+     *
+     * @return Router
+     */
+    public function methodNotAllowed(Closure $handler): self
+    {
+        $this->methodNotAllowed = $handler;
 
         return $this;
     }
@@ -442,8 +463,11 @@ class Router implements RequestHandlerInterface
         }
 
         if ($result instanceof MethodNotAllowed) {
-            return $this->responseFactory->createResponse(405)
-                ->withHeader('Allow', implode(', ', $result->allowedMethods));
+            $response = $this->methodNotAllowed !== null
+                ? ($this->methodNotAllowed)($request, $result->allowedMethods)
+                : $this->responseFactory->createResponse(405);
+
+            return $response->withHeader('Allow', implode(', ', $result->allowedMethods));
         }
 
         if ($this->fallback !== null) {

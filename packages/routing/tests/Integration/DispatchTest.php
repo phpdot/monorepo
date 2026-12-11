@@ -153,6 +153,46 @@ final class DispatchTest extends TestCase
         self::assertSame('custom 404', (string) $response->getBody());
     }
 
+    #[Test]
+    public function methodNotAllowedHandlerReceivesTheAllowedMethods(): void
+    {
+        $this->router->get('/users', fn() => new Response(200));
+        $this->router->post('/users', fn() => new Response(201));
+        $this->router->methodNotAllowed(fn(ServerRequestInterface $req, array $allowed): ResponseInterface => new Response(405, [], 'custom 405: ' . implode(' ', $allowed)));
+        $this->router->compile();
+
+        $response = $this->router->handle($this->request('DELETE', '/users'));
+
+        self::assertSame(405, $response->getStatusCode());
+        self::assertSame('custom 405: GET POST', (string) $response->getBody());
+        self::assertSame('GET, POST', $response->getHeaderLine('Allow'));
+    }
+
+    #[Test]
+    public function methodNotAllowedHandlerCannotDropTheAllowHeader(): void
+    {
+        $this->router->get('/users', fn() => new Response(200));
+        $this->router->methodNotAllowed(fn(ServerRequestInterface $req, array $allowed): ResponseInterface => new Response(405, ['Allow' => 'PUT']));
+        $this->router->compile();
+
+        $response = $this->router->handle($this->request('DELETE', '/users'));
+
+        self::assertSame('GET', $response->getHeaderLine('Allow'));
+    }
+
+    #[Test]
+    public function fallbackIsNotUsedForAMethodNotAllowed(): void
+    {
+        $this->router->get('/users', fn() => new Response(200));
+        $this->router->fallback(fn(ServerRequestInterface $req): ResponseInterface => new Response(404, [], 'custom 404'));
+        $this->router->compile();
+
+        $response = $this->router->handle($this->request('DELETE', '/users'));
+
+        self::assertSame(405, $response->getStatusCode());
+        self::assertSame('', (string) $response->getBody());
+    }
+
     // ── Middleware ──
 
     #[Test]
