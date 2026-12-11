@@ -19,8 +19,8 @@ use PHPdot\Contracts\Logs\WriterInterface;
 use PHPdot\Logs\NullWriter;
 use PHPdot\TraceLog\Cli\CheckCommand;
 use PHPdot\TraceLog\Encryption\ChaChaEncryptor;
+use PHPdot\TraceLog\Tests\Stubs\ServiceContainer;
 use PHPdot\TraceLog\TraceLogConfig;
-use PHPdot\TraceLog\Writer\TraceLogWriter;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -128,36 +128,12 @@ final class CheckCommandTest extends TestCase
      * A minimal PSR-11 stand-in carrying exactly the services the check resolves.
      *
      * @param TraceLogConfig|null $config When null, a healthy default is bound.
-     *
-     * @return object&ContainerInterface
      */
-    private function container(null|TraceLogConfig $config): ContainerInterface
+    private function container(null|TraceLogConfig $config): ServiceContainer
     {
         $config = $config ?? new TraceLogConfig(basePath: sys_get_temp_dir() . '/tracelog_check_default_' . bin2hex(random_bytes(4)));
 
-        $container = new class ($config) implements ContainerInterface {
-            /** @var array<string, mixed> */
-            public array $services = [];
-
-            public function __construct(TraceLogConfig $config)
-            {
-                $this->services[TraceLogConfig::class] = $config;
-                $this->services[WriterInterface::class] = new TraceLogWriter($config);
-            }
-
-            public function get(string $id): mixed
-            {
-                return $this->services[$id]
-                    ?? throw new \RuntimeException("unknown service {$id}");
-            }
-
-            public function has(string $id): bool
-            {
-                return array_key_exists($id, $this->services);
-            }
-        };
-
-        return $container;
+        return new ServiceContainer($config);
     }
 
     /**

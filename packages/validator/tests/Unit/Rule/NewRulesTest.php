@@ -24,9 +24,11 @@ use PHPUnit\Framework\TestCase;
 
 final class NewRulesTest extends TestCase
 {
+    /**
+     * @param array<string, mixed> $data
+     */
     private function ctx(string $field, array $data): ValidationContext
     {
-        /** @var array<string, mixed> $data */
         return new ValidationContext($field, $data);
     }
 

@@ -181,6 +181,7 @@ final class DrainTest extends TestCase
 
         self::assertSame(['cdc public.posts update', 'cdc public.posts update'], array_column($spans, 'name'));
         self::assertSame(['ok', 'ok'], array_column($spans, 'status'));
+        self::assertIsString($spans[0]['trace_id']);
         self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $spans[0]['trace_id']);
         self::assertNotSame($spans[0]['trace_id'], $spans[1]['trace_id']);
     }
@@ -252,15 +253,21 @@ final class DrainTest extends TestCase
         ], $replace), JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function log(string $message, array $context): PendingLogInterface
+    {
+        $this->logged[] = [$message, $context];
+
+        return self::createStub(PendingLogInterface::class);
+    }
+
     private function drain(): Drain
     {
-        $tracer = $this->createStub(TracerInterface::class);
+        $tracer = self::createStub(TracerInterface::class);
         $tracer->method('channel')->willReturnSelf();
-        $tracer->method('error')->willReturnCallback(function (string $message, array $context): PendingLogInterface {
-            $this->logged[] = [$message, $context];
-
-            return $this->createStub(PendingLogInterface::class);
-        });
+        $tracer->method('error')->willReturnCallback($this->log(...));
 
         return new Drain(
             new ChangeListeners([dirname(__DIR__) . '/Support/Listeners']),

@@ -18,10 +18,10 @@ namespace PHPdot\HttpMiddleware\Tests\Unit;
 
 use Closure;
 use PHPdot\Container\Context\ArrayContextProvider;
-use PHPdot\Contracts\Logs\WriterInterface;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\HttpMiddleware\AccessLogMiddleware;
 use PHPdot\HttpMiddleware\Refused;
+use PHPdot\HttpMiddleware\Tests\Support\RecordingWriter;
 use PHPdot\Logs\CoreTracer;
 use PHPdot\Logs\ScopeManager;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -47,6 +47,7 @@ final class AccessLogMiddlewareTest extends TestCase
         self::assertSame($status, $response->getStatusCode());
 
         $log = $this->singleLog($writer);
+        self::assertIsArray($log['context']);
         self::assertSame($level, $log['level']);
         self::assertSame('http', $log['channel']);
         self::assertSame('request.handled', $log['message']);
@@ -96,6 +97,7 @@ final class AccessLogMiddlewareTest extends TestCase
         $span->end();
 
         $attributes = $this->singleSpan($writer)['attributes'];
+        self::assertIsArray($attributes);
         self::assertSame('POST', $attributes['http.method']);
         self::assertSame('/orders', $attributes['url.path']);
         self::assertSame('flag=1', $attributes['url.query']);
@@ -118,6 +120,8 @@ final class AccessLogMiddlewareTest extends TestCase
 
         $context = $this->singleLog($writer)['context'];
         $attributes = $this->singleSpan($writer)['attributes'];
+        self::assertIsArray($context);
+        self::assertIsArray($attributes);
 
         self::assertSame(['shop:orders.view', 'shop'], [$context['route'], $context['app']]);
         self::assertSame(['shop:orders.view', 'shop'], [$attributes['route'], $attributes['app']]);
@@ -133,6 +137,7 @@ final class AccessLogMiddlewareTest extends TestCase
         $span->end();
 
         $context = $this->singleLog($writer)['context'];
+        self::assertIsArray($context);
 
         self::assertSame('health', $context['route']);
         self::assertArrayNotHasKey('app', $context);
@@ -149,6 +154,7 @@ final class AccessLogMiddlewareTest extends TestCase
             $span->end();
 
             $context = $this->singleLog($writer)['context'];
+            self::assertIsArray($context);
 
             self::assertArrayNotHasKey('route', $context);
             self::assertArrayNotHasKey('app', $context);
@@ -165,9 +171,12 @@ final class AccessLogMiddlewareTest extends TestCase
         $span->end();
 
         $log = $this->singleLog($writer);
+        $attributes = $this->singleSpan($writer)['attributes'];
+        self::assertIsArray($log['context']);
+        self::assertIsArray($attributes);
 
         self::assertSame(['EE01001', 'EE01002'], $log['context']['refused']);
-        self::assertSame('EE01001,EE01002', $this->singleSpan($writer)['attributes']['refused']);
+        self::assertSame('EE01001,EE01002', $attributes['refused']);
         self::assertSame('info', $log['level'], 'the level still follows the status');
         self::assertFalse($response->hasHeader(Refused::HEADER));
     }
@@ -181,8 +190,13 @@ final class AccessLogMiddlewareTest extends TestCase
         $this->runMiddleware($tracer, '/orders', status: 200);
         $span->end();
 
-        self::assertArrayNotHasKey('refused', $this->singleLog($writer)['context']);
-        self::assertArrayNotHasKey('refused', $this->singleSpan($writer)['attributes']);
+        $context = $this->singleLog($writer)['context'];
+        $attributes = $this->singleSpan($writer)['attributes'];
+        self::assertIsArray($context);
+        self::assertIsArray($attributes);
+
+        self::assertArrayNotHasKey('refused', $context);
+        self::assertArrayNotHasKey('refused', $attributes);
     }
 
     #[Test]
@@ -205,6 +219,7 @@ final class AccessLogMiddlewareTest extends TestCase
         $span->end();
 
         $context = $this->singleLog($writer)['context'];
+        self::assertIsArray($context);
         foreach (['url.query', 'client.address', 'user.agent', 'http.referer'] as $absent) {
             self::assertArrayNotHasKey($absent, $context);
         }
@@ -240,6 +255,7 @@ final class AccessLogMiddlewareTest extends TestCase
         self::assertNotNull($caught, 'the throwable must escape, never be swallowed');
 
         $log = $this->singleLog($writer);
+        self::assertIsArray($log['context']);
         self::assertSame('error', $log['level']);
         self::assertSame(['request.handled', 'GET', '/boom', 500], [$log['message'], $log['context']['http.method'], $log['context']['url.path'], $log['context']['http.status_code']], 'every request that entered gets exactly one line');
         self::assertSame(500, $log['context']['http.status_code']);
@@ -262,19 +278,11 @@ final class AccessLogMiddlewareTest extends TestCase
     }
 
     /**
-     * @return array{PHPdot\Logs\CoreTracer, object}
+     * @return array{CoreTracer, RecordingWriter}
      */
     private function tracer(): array
     {
-        $writer = new class implements WriterInterface {
-            /** @var list<array<string, mixed>> */
-            public array $records = [];
-
-            public function write(array $record): void
-            {
-                $this->records[] = $record;
-            }
-        };
+        $writer = new RecordingWriter();
 
         return [new CoreTracer(new ScopeManager(new ArrayContextProvider()), $writer), $writer];
     }
@@ -300,11 +308,11 @@ final class AccessLogMiddlewareTest extends TestCase
     }
 
     /**
-     * @param object $writer The capturing writer from tracer().
+     * @param RecordingWriter $writer The capturing writer from tracer().
      *
      * @return array<string, mixed>
      */
-    private function singleLog(object $writer): array
+    private function singleLog(RecordingWriter $writer): array
     {
         $logs = array_values(array_filter(
             $writer->records,
@@ -317,11 +325,11 @@ final class AccessLogMiddlewareTest extends TestCase
     }
 
     /**
-     * @param object $writer The capturing writer from tracer().
+     * @param RecordingWriter $writer The capturing writer from tracer().
      *
      * @return array<string, mixed>
      */
-    private function singleSpan(object $writer): array
+    private function singleSpan(RecordingWriter $writer): array
     {
         $spans = array_values(array_filter(
             $writer->records,

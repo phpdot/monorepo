@@ -225,6 +225,7 @@ final class RouteGuardsTest extends TestCase
         $container = new class ($entries, $late) implements \Psr\Container\ContainerInterface {
             /**
              * @param array<string, object> $entries
+             * @param object{router: Router|null} $late
              */
             public function __construct(
                 private array $entries,

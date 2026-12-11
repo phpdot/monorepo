@@ -198,14 +198,14 @@ final class SessionMiddlewareTest extends TestCase
         $this->manager->save($session1);
 
         // Request 2: flash should be available during handler execution
-        $flashValue2 = null;
-        $sessionId2 = null;
         $factory = new ResponseFactory();
-        $handler2 = new class ($factory->createResponse(200), $flashValue2, $sessionId2) implements \Psr\Http\Server\RequestHandlerInterface {
+        $handler2 = new class ($factory->createResponse(200)) implements \Psr\Http\Server\RequestHandlerInterface {
+            public mixed $flashCapture = null;
+
+            public string|null $idCapture = null;
+
             public function __construct(
                 private readonly \Psr\Http\Message\ResponseInterface $response,
-                private mixed &$flashCapture,
-                private mixed &$idCapture,
             ) {}
 
             public function handle(\Psr\Http\Message\ServerRequestInterface $request): \Psr\Http\Message\ResponseInterface
@@ -222,16 +222,18 @@ final class SessionMiddlewareTest extends TestCase
         };
 
         $this->middleware->process($this->createRequest($session1->id()), $handler2);
+        $flashValue2 = $handler2->flashCapture;
+        $sessionId2 = $handler2->idCapture;
 
         self::assertSame('hello', $flashValue2);
         self::assertNotNull($sessionId2);
 
         // Request 3: flash should be gone
-        $flashValue3 = 'not-null-sentinel';
-        $handler3 = new class ($factory->createResponse(200), $flashValue3) implements \Psr\Http\Server\RequestHandlerInterface {
+        $handler3 = new class ($factory->createResponse(200)) implements \Psr\Http\Server\RequestHandlerInterface {
+            public mixed $flashCapture = 'not-null-sentinel';
+
             public function __construct(
                 private readonly \Psr\Http\Message\ResponseInterface $response,
-                private mixed &$flashCapture,
             ) {}
 
             public function handle(\Psr\Http\Message\ServerRequestInterface $request): \Psr\Http\Message\ResponseInterface
@@ -247,6 +249,7 @@ final class SessionMiddlewareTest extends TestCase
         };
 
         $this->middleware->process($this->createRequest($sessionId2), $handler3);
+        $flashValue3 = $handler3->flashCapture;
 
         self::assertNull($flashValue3);
     }
@@ -322,9 +325,8 @@ final class SessionMiddlewareTest extends TestCase
         $this->manager->save($initial);
         $originalId = $initial->id();
 
-        $capturedSession = null;
-        $handler = new class ($capturedSession) implements \Psr\Http\Server\RequestHandlerInterface {
-            public function __construct(private mixed &$sessionCapture) {}
+        $handler = new class implements \Psr\Http\Server\RequestHandlerInterface {
+            public Session|null $sessionCapture = null;
 
             public function handle(\Psr\Http\Message\ServerRequestInterface $request): \Psr\Http\Message\ResponseInterface
             {
@@ -345,6 +347,7 @@ final class SessionMiddlewareTest extends TestCase
         } catch (\RuntimeException) {
         }
 
+        $capturedSession = $handler->sessionCapture;
         self::assertTrue($this->handler->exists($originalId));
         self::assertInstanceOf(Session::class, $capturedSession);
         self::assertFalse($this->handler->exists($capturedSession->id()));

@@ -54,7 +54,7 @@ final class SessionCeremonyStoreTest extends TestCase
         self::assertTrue($session->has('_webauthn.ceremony.new'));
     }
 
-    private function store(FrozenClock $clock, null|ArraySession $session = new ArraySession()): SessionCeremonyStore
+    private function store(FrozenClock $clock, ArraySession $session = new ArraySession()): SessionCeremonyStore
     {
         $config = new WebauthnConfig(rpId: 'example.test', allowedOrigins: ['https://example.test']);
 

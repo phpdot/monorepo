@@ -10,7 +10,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 final class NoAttributeCommand extends Command
 {
-    protected static $defaultName = 'no-attr';
+    protected static string $defaultName = 'no-attr';
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {

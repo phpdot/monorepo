@@ -115,6 +115,14 @@ final class FakeProvider implements TransportInterface, KeySourcesInterface
         return $code;
     }
 
+    /**
+     * @return list<array<string, string>>
+     */
+    public function posted(): array
+    {
+        return $this->posted;
+    }
+
     public function goAway(): void
     {
         $this->away = true;

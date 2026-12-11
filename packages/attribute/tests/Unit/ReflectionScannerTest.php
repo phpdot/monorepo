@@ -64,6 +64,7 @@ final class ReflectionScannerTest extends TestCase
             ['/users', 'methods' => ['GET'], 'name' => 'users.index'],
             $route->arguments,
         );
+        self::assertInstanceOf(Route::class, $route->instance);
         self::assertSame('users.index', $route->instance->name);
     }
 
@@ -569,7 +570,6 @@ final class ReflectionScannerTest extends TestCase
     #[Test]
     public function unloadableClassIsSkippedNotThrown(): void
     {
-        /** @var class-string $missing */
         $missing = 'PHPdot\\Attribute\\Tests\\Fixtures\\NoSuchClass';
 
         $map = $this->scanner->scan([$missing, AnnotatedController::class]);

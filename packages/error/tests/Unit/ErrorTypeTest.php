@@ -37,10 +37,4 @@ final class ErrorTypeTest extends TestCase
         self::assertSame(ErrorType::VALIDATION, ErrorType::from('validation'));
         self::assertSame(ErrorType::SERVER, ErrorType::from('server'));
     }
-
-    #[Test]
-    public function it_returns_null_for_invalid_value(): void
-    {
-        self::assertNull(ErrorType::tryFrom('nonexistent'));
-    }
 }

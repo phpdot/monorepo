@@ -60,7 +60,7 @@ $handler->onMessage(static function (MessageEvent $event): void {
 $server = new PHPdot\Mail\Gateway\Server\StreamServer(
     $handler,
     '127.0.0.1',
-    (int) $port,
+    $port,
     tlsRequired: true,
     authRequired: true,
 );

@@ -66,7 +66,7 @@ final class SoftPasskey
 
         return $this->answer([
             'clientDataJSON' => Base64Url::encode($client),
-            'attestationObject' => Base64Url::encode((string) new Encoder()->encode([
+            'attestationObject' => Base64Url::encode(new Encoder()->encode([
                 'fmt' => 'packed',
                 'attStmt' => ['alg' => -7, 'sig' => $this->sign($data . hash('sha256', $client, true))],
                 'authData' => $data,
@@ -116,7 +116,7 @@ final class SoftPasskey
             return $data;
         }
 
-        return $data . str_repeat("\0", 16) . pack('n', strlen($this->id)) . $this->id . (string) new Encoder()->encode([
+        return $data . str_repeat("\0", 16) . pack('n', strlen($this->id)) . $this->id . new Encoder()->encode([
             1 => 2,
             3 => -7,
             -1 => 1,

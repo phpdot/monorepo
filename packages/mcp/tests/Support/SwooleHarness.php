@@ -62,12 +62,14 @@ abstract class SwooleHarness extends TestCase
 
     protected function tearDown(): void
     {
-        if (is_resource($this->process)) {
-            proc_terminate($this->process, SIGTERM);
+        $process = $this->process;
+
+        if (is_resource($process)) {
+            proc_terminate($process, SIGTERM);
 
             $deadline = microtime(true) + 3.0;
             while (microtime(true) < $deadline) {
-                if (proc_get_status($this->process)['running'] === false) {
+                if (proc_get_status($process)['running'] === false) {
                     break;
                 }
                 usleep(50_000);
@@ -75,11 +77,11 @@ abstract class SwooleHarness extends TestCase
 
             // Backstop: SIGKILL the WHOLE process tree — killing only the master
             // would orphan the manager/workers (macOS has no PR_SET_PDEATHSIG).
-            if (proc_get_status($this->process)['running'] === true) {
-                $this->killProcessTree((int) proc_get_status($this->process)['pid']);
+            if (proc_get_status($process)['running'] === true) {
+                $this->killProcessTree(proc_get_status($process)['pid']);
             }
 
-            proc_close($this->process);
+            proc_close($process);
             $this->process = null;
         }
 
@@ -150,7 +152,7 @@ abstract class SwooleHarness extends TestCase
 
         foreach (explode("\r\n", $response) as $line) {
             if (stripos($line, $name . ':') === 0) {
-                $found = trim((string) substr($line, strlen($name) + 1));
+                $found = trim(substr($line, strlen($name) + 1));
             }
         }
 
@@ -177,7 +179,7 @@ abstract class SwooleHarness extends TestCase
      *
      * @param string $response The raw response
      *
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     protected function jsonOf(string $response): array
     {
@@ -191,8 +193,8 @@ abstract class SwooleHarness extends TestCase
 
         self::assertNotSame('', $body, 'the server answered an empty body: ' . $response);
 
-        /** @var array<string, mixed> $decoded */
         $decoded = json_decode($body, true, 32, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
 
         return $decoded;
     }
@@ -226,7 +228,7 @@ abstract class SwooleHarness extends TestCase
         $pids = [$pid];
         $children = (string) shell_exec('pgrep -P ' . $pid . ' 2>/dev/null');
 
-        foreach (array_filter(array_map('intval', explode("\n", trim($children)))) as $child) {
+        foreach (array_filter(array_map('intval', explode("\n", trim($children))), static fn(int $child): bool => $child !== 0) as $child) {
             foreach ($this->processTree($child) as $descendant) {
                 $pids[] = $descendant;
             }

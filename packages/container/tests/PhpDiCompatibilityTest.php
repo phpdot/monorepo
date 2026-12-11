@@ -36,28 +36,28 @@ final class PhpDiCompatibilityTest extends TestCase
     public function diValueString(): void
     {
         $c = $this->build(['name' => \DI\value('PHPdot')]);
-        $this->assertSame('PHPdot', $c->get('name'));
+        self::assertSame('PHPdot', $c->get('name'));
     }
 
     #[Test]
     public function diValueInt(): void
     {
         $c = $this->build(['port' => \DI\value(8080)]);
-        $this->assertSame(8080, $c->get('port'));
+        self::assertSame(8080, $c->get('port'));
     }
 
     #[Test]
     public function diValueArray(): void
     {
         $c = $this->build(['list' => \DI\value([1, 2, 3])]);
-        $this->assertSame([1, 2, 3], $c->get('list'));
+        self::assertSame([1, 2, 3], $c->get('list'));
     }
 
     #[Test]
     public function diValueNull(): void
     {
         $c = $this->build(['nothing' => \DI\value(null)]);
-        $this->assertNull($c->get('nothing'));
+        self::assertNull($c->get('nothing'));
     }
 
     // ─── DI\factory() ───
@@ -73,8 +73,8 @@ final class PhpDiCompatibilityTest extends TestCase
 
         $a = $c->get('service');
         $b = $c->get('service');
-        $this->assertInstanceOf(stdClass::class, $a);
-        $this->assertSame($a, $b, 'PHP-DI factory is singleton by default');
+        self::assertInstanceOf(stdClass::class, $a);
+        self::assertSame($a, $b, 'PHP-DI factory is singleton by default');
     }
 
     #[Test]
@@ -92,7 +92,7 @@ final class PhpDiCompatibilityTest extends TestCase
 
         /** @var stdClass $service */
         $service = $c->get('service');
-        $this->assertSame('hello', $service->dep);
+        self::assertSame('hello', $service->dep);
     }
 
     // ─── DI\autowire() ───
@@ -105,7 +105,7 @@ final class PhpDiCompatibilityTest extends TestCase
         ]);
 
         $service = $c->get(AutowiredService::class);
-        $this->assertInstanceOf(AutowiredService::class, $service);
+        self::assertInstanceOf(AutowiredService::class, $service);
     }
 
     #[Test]
@@ -118,7 +118,7 @@ final class PhpDiCompatibilityTest extends TestCase
 
         /** @var NamedService $service */
         $service = $c->get(NamedService::class);
-        $this->assertSame('PHPdot', $service->name);
+        self::assertSame('PHPdot', $service->name);
     }
 
     // ─── DI\create() ───
@@ -130,7 +130,7 @@ final class PhpDiCompatibilityTest extends TestCase
             stdClass::class => \DI\create(),
         ]);
 
-        $this->assertInstanceOf(stdClass::class, $c->get(stdClass::class));
+        self::assertInstanceOf(stdClass::class, $c->get(stdClass::class));
     }
 
     // ─── DI\get() (reference) ───
@@ -143,7 +143,7 @@ final class PhpDiCompatibilityTest extends TestCase
             'alias' => \DI\get('original'),
         ]);
 
-        $this->assertSame('the-value', $c->get('alias'));
+        self::assertSame('the-value', $c->get('alias'));
     }
 
     // ─── DI\env() ───
@@ -157,7 +157,7 @@ final class PhpDiCompatibilityTest extends TestCase
             'env_val' => \DI\env('TEST_CONTAINER_VAR', 'default'),
         ]);
 
-        $this->assertSame('from-env', $c->get('env_val'));
+        self::assertSame('from-env', $c->get('env_val'));
 
         unset($_ENV['TEST_CONTAINER_VAR']);
     }
@@ -169,7 +169,7 @@ final class PhpDiCompatibilityTest extends TestCase
             'env_val' => \DI\env('NONEXISTENT_VAR_12345', 'fallback'),
         ]);
 
-        $this->assertSame('fallback', $c->get('env_val'));
+        self::assertSame('fallback', $c->get('env_val'));
     }
 
     // ─── DI\string() ───
@@ -182,7 +182,7 @@ final class PhpDiCompatibilityTest extends TestCase
             'greeting' => \DI\string('Hello {app.name}!'),
         ]);
 
-        $this->assertSame('Hello PHPdot!', $c->get('greeting'));
+        self::assertSame('Hello PHPdot!', $c->get('greeting'));
     }
 
     // ─── DI\decorate() ───
@@ -215,7 +215,7 @@ final class PhpDiCompatibilityTest extends TestCase
 
         /** @var stdClass $service */
         $service = $c->get('service');
-        $this->assertSame('decorated', $service->value);
+        self::assertSame('decorated', $service->value);
     }
 
     // ─── Autowiring (implicit) ───
@@ -227,7 +227,7 @@ final class PhpDiCompatibilityTest extends TestCase
 
         // PHP-DI autowires any existing class even without explicit definition
         $obj = $c->get(stdClass::class);
-        $this->assertInstanceOf(stdClass::class, $obj);
+        self::assertInstanceOf(stdClass::class, $obj);
     }
 
     #[Test]
@@ -239,7 +239,7 @@ final class PhpDiCompatibilityTest extends TestCase
 
         /** @var ServiceWithDep $service */
         $service = $c->get(ServiceWithDep::class);
-        $this->assertInstanceOf(SimpleDep::class, $service->dep);
+        self::assertInstanceOf(SimpleDep::class, $service->dep);
     }
 
     // ─── Interface → Implementation binding ───
@@ -252,7 +252,7 @@ final class PhpDiCompatibilityTest extends TestCase
         ]);
 
         $service = $c->get(SimpleInterface::class);
-        $this->assertInstanceOf(SimpleImplementation::class, $service);
+        self::assertInstanceOf(SimpleImplementation::class, $service);
     }
 
     // ─── $container->call() ───
@@ -269,7 +269,7 @@ final class PhpDiCompatibilityTest extends TestCase
             return $greeting . ' World';
         }, ['greeting' => 'Hello']);
 
-        $this->assertSame('Hello World', $result);
+        self::assertSame('Hello World', $result);
     }
 
     // ─── $container->make() ───
@@ -284,7 +284,7 @@ final class PhpDiCompatibilityTest extends TestCase
         $a = $c->get(stdClass::class);
         $b = $c->make(stdClass::class);
 
-        $this->assertNotSame($a, $b);
+        self::assertNotSame($a, $b);
     }
 
     // ─── PSR-11 compliance ───
@@ -303,7 +303,7 @@ final class PhpDiCompatibilityTest extends TestCase
     {
         $c = $this->build([]);
 
-        $this->assertFalse($c->has('nonexistent.service.12345'));
+        self::assertFalse($c->has('nonexistent.service.12345'));
     }
 
     #[Test]
@@ -313,7 +313,7 @@ final class PhpDiCompatibilityTest extends TestCase
             'exists' => \DI\value(true),
         ]);
 
-        $this->assertTrue($c->has('exists'));
+        self::assertTrue($c->has('exists'));
     }
 
     // ─── Scoped + PHP-DI features combined ───
@@ -335,10 +335,10 @@ final class PhpDiCompatibilityTest extends TestCase
         $b = $c->get(ServiceWithDep::class);
 
         // Different instances across contexts
-        $this->assertNotSame($a, $b);
+        self::assertNotSame($a, $b);
 
         // But same singleton dependency
-        $this->assertSame($a->dep, $b->dep);
+        self::assertSame($a->dep, $b->dep);
     }
 
     #[Test]
@@ -358,7 +358,7 @@ final class PhpDiCompatibilityTest extends TestCase
         $this->provider->newContext();
         $c->get('counted');
 
-        $this->assertSame(1, $counter, 'Singleton factory should only run once');
+        self::assertSame(1, $counter, 'Singleton factory should only run once');
     }
 
     #[Test]
@@ -377,7 +377,7 @@ final class PhpDiCompatibilityTest extends TestCase
         $c->get('counted');
         $c->get('counted');
 
-        $this->assertSame(3, $counter, 'Transient factory should run every time');
+        self::assertSame(3, $counter, 'Transient factory should run every time');
     }
 
     // ─── Helper ───

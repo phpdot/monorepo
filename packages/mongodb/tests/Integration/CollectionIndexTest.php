@@ -137,9 +137,9 @@ final class CollectionIndexTest extends TestCase
     #[Test]
     public function it_creates_text_index(): void
     {
-        $name = $this->collection->createIndex(['content' => 'text']);
+        $this->expectNotToPerformAssertions();
 
-        self::assertIsString($name);
+        $this->collection->createIndex(['content' => 'text']);
     }
 
     #[Test]

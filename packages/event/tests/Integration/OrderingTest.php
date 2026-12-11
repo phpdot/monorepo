@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Integration;
 
+use Closure;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\ListenerProvider;
@@ -65,13 +66,15 @@ final class OrderingTest extends TestCase
             $name = "handler_{$i}";
             $entries[] = new ListenerEntry(TaskEvent::class, $name, order: $i);
             $capturedI = $i;
-            $services[$name] = new class ($order, $capturedI) {
-                /** @param list<int> $order */
-                public function __construct(private array &$order, private readonly int $i) {}
+            $services[$name] = new class (static function (int $entry) use (&$order): void {
+                $order[] = $entry;
+            }, $capturedI) {
+                /** @param Closure(int): void $order */
+                public function __construct(private Closure $order, private readonly int $i) {}
 
                 public function __invoke(object $event): void
                 {
-                    $this->order[] = $this->i;
+                    ($this->order)($this->i);
                 }
             };
         }
@@ -97,13 +100,15 @@ final class OrderingTest extends TestCase
     {
         $services = [];
         foreach ($names as $name) {
-            $services[$name] = new class ($order, $name) {
-                /** @param list<string> $order */
-                public function __construct(private array &$order, private readonly string $name) {}
+            $services[$name] = new class (static function (string $entry) use (&$order): void {
+                $order[] = $entry;
+            }, $name) {
+                /** @param Closure(string): void $order */
+                public function __construct(private Closure $order, private readonly string $name) {}
 
                 public function __invoke(object $event): void
                 {
-                    $this->order[] = $this->name;
+                    ($this->order)($this->name);
                 }
             };
         }

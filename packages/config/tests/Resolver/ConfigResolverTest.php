@@ -29,6 +29,7 @@ final class ConfigResolverTest extends TestCase
 
         $result = $this->resolver->resolve($config);
 
+        self::assertIsArray($result['app']);
         self::assertSame('resolved_value', $result['app']['computed']);
     }
 
@@ -46,6 +47,7 @@ final class ConfigResolverTest extends TestCase
 
         $result = $this->resolver->resolve($config);
 
+        self::assertIsArray($result['mail']);
         self::assertSame('TestApp', $result['mail']['from_name']);
     }
 
@@ -65,6 +67,7 @@ final class ConfigResolverTest extends TestCase
 
         $result = $this->resolver->resolve($config);
 
+        self::assertIsArray($result['app']);
         self::assertSame('localhost', $result['app']['db_host']);
     }
 
@@ -83,6 +86,7 @@ final class ConfigResolverTest extends TestCase
 
         $result = $this->resolver->resolve($config);
 
+        self::assertIsArray($result['mail']);
         self::assertSame('https://testapp.com/unsubscribe', $result['mail']['from_url']);
     }
 
@@ -97,6 +101,7 @@ final class ConfigResolverTest extends TestCase
 
         $result = $this->resolver->resolve($config);
 
+        self::assertIsArray($result['app']);
         self::assertSame('{missing.key}', $result['app']['title']);
     }
 
@@ -113,6 +118,7 @@ final class ConfigResolverTest extends TestCase
 
         $result = $this->resolver->resolve($config);
 
+        self::assertIsArray($result['app']);
         self::assertSame(8080, $result['app']['port']);
         self::assertTrue($result['app']['debug']);
         self::assertNull($result['app']['name']);

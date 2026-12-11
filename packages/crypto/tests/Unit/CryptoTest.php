@@ -229,7 +229,8 @@ final class CryptoTest extends TestCase
     {
         $crypto = self::crypto(self::FIRST);
         $mac = $crypto->macFor('user=123', 'link.reset', 600, now: 1_000_000);
-        $later = '9999999999' . substr($mac, strpos($mac, '.') ?: 0);
+        $dot = strpos($mac, '.');
+        $later = '9999999999' . substr($mac, $dot === false ? 0 : $dot);
 
         self::assertFalse($crypto->verifiesStill($later, 'user=123', 'link.reset', now: 1_000_700));
         self::assertFalse($crypto->verifiesStill('', 'user=123', 'link.reset'));

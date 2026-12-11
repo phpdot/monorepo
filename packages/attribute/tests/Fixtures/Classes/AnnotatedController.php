@@ -18,6 +18,9 @@ final class AnnotatedController
     #[Route('/users/{id}', methods: ['GET'], name: 'users.show')]
     public function show(int $id): void {}
 
+    /**
+     * @param array<string, mixed> $data
+     */
     #[Route('/users', methods: ['POST'], name: 'users.store')]
     public function store(#[Validated] array $data): void {}
 }

@@ -87,6 +87,8 @@ final class OptionalPrefixTest extends TestCase
         $this->router->get('/{lang:locale?}/users/{id:int}', function (ServerRequestInterface $req): ResponseInterface {
             $lang = $req->getAttribute('lang', 'en');
             $id = $req->getAttribute('id');
+            self::assertIsString($lang);
+            self::assertIsInt($id);
 
             return new Response(200, [], "lang:{$lang},id:{$id}");
         });

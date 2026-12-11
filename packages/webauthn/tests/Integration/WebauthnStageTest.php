@@ -109,6 +109,10 @@ final class WebauthnStageTest extends TestCase
 
     private function challengeOf(string $optionsJson): string
     {
-        return Base64Url::decode(json_decode($optionsJson, true)['challenge']);
+        $decoded = json_decode($optionsJson, true);
+        self::assertIsArray($decoded);
+        self::assertIsString($decoded['challenge']);
+
+        return Base64Url::decode($decoded['challenge']);
     }
 }

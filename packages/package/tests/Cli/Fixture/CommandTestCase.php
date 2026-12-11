@@ -9,6 +9,7 @@ use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use SplFileInfo;
 
 abstract class CommandTestCase extends TestCase
 {
@@ -101,6 +102,10 @@ abstract class CommandTestCase extends TestCase
         );
 
         foreach ($files as $file) {
+            if (!$file instanceof SplFileInfo) {
+                continue;
+            }
+
             if ($file->isDir()) {
                 rmdir($file->getPathname());
             } else {

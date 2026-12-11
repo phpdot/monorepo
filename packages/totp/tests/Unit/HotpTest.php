@@ -73,7 +73,7 @@ final class HotpTest extends TestCase
 
         self::assertTrue($first->passed);
         self::assertSame(5, $first->timestep);
-        self::assertFalse($this->hotp->verify($code, (int) $first->timestep + 1, 3)->passed);
+        self::assertFalse($this->hotp->verify($code, $first->timestep + 1, 3)->passed);
     }
 
 }

@@ -20,7 +20,7 @@ trait RequiresMailpit
     {
         $socket = @fsockopen('tcp://' . self::mailpitHost(), self::mailpitSmtpPort(), $code, $reason, 1.0);
         if ($socket === false) {
-            $this->markTestSkipped("Mailpit is not available: {$reason}");
+            self::markTestSkipped("Mailpit is not available: {$reason}");
         }
         fclose($socket);
     }
@@ -41,7 +41,9 @@ trait RequiresMailpit
      */
     private static function mailpitHost(): string
     {
-        return getenv('MAILPIT_HOST') ?: '127.0.0.1';
+        $host = getenv('MAILPIT_HOST');
+
+        return $host === false || $host === '' ? '127.0.0.1' : $host;
     }
 
     /**
@@ -49,6 +51,8 @@ trait RequiresMailpit
      */
     private static function mailpitSmtpPort(): int
     {
-        return (int) (getenv('MAILPIT_SMTP_PORT') ?: 1025);
+        $port = (int) getenv('MAILPIT_SMTP_PORT');
+
+        return $port === 0 ? 1025 : $port;
     }
 }

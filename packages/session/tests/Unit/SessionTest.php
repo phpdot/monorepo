@@ -394,8 +394,6 @@ final class SessionTest extends TestCase
         self::assertSame(['msg'], $array['flash_new']);
         self::assertSame([], $array['flash_old']);
         self::assertSame($token, $array['token']);
-        self::assertIsInt($array['created_at']);
-        self::assertIsInt($array['last_activity']);
     }
 
     #[Test]

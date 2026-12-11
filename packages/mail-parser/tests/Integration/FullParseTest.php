@@ -21,67 +21,73 @@ final class FullParseTest extends TestCase
 {
     private function fixture(string $name): string
     {
-        return file_get_contents(__DIR__ . '/../Fixtures/' . $name);
+        $contents = file_get_contents(__DIR__ . '/../Fixtures/' . $name);
+        self::assertIsString($contents);
+
+        return $contents;
     }
 
     public function testSimpleTextEmail(): void
     {
         $email = MailParser::parse($this->fixture('simple-text.eml'));
 
-        $this->assertSame('Simple text email', $email->subject);
-        $this->assertNotNull($email->from);
-        $this->assertInstanceOf(Address::class, $email->from);
-        $this->assertSame('john@example.com', $email->from->address);
-        $this->assertSame('John Doe', $email->from->name);
-        $this->assertCount(1, $email->to);
-        $this->assertSame('jane@example.com', $email->to[0]->address);
-        $this->assertSame('abc123@example.com', $email->messageId);
-        $this->assertNotNull($email->date);
-        $this->assertSame('2020-02-13', $email->date->format('Y-m-d'));
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('simple text email', $email->text);
-        $this->assertNull($email->html);
-        $this->assertTrue($email->attachments->isEmpty());
+        self::assertSame('Simple text email', $email->subject);
+        self::assertNotNull($email->from);
+        self::assertInstanceOf(Address::class, $email->from);
+        self::assertSame('john@example.com', $email->from->address);
+        self::assertSame('John Doe', $email->from->name);
+        self::assertCount(1, $email->to);
+        self::assertInstanceOf(Address::class, $email->to[0]);
+        self::assertSame('jane@example.com', $email->to[0]->address);
+        self::assertSame('abc123@example.com', $email->messageId);
+        self::assertNotNull($email->date);
+        self::assertSame('2020-02-13', $email->date->format('Y-m-d'));
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('simple text email', $email->text);
+        self::assertNull($email->html);
+        self::assertTrue($email->attachments->isEmpty());
     }
 
     public function testMultipartAlternative(): void
     {
         $email = MailParser::parse($this->fixture('multipart-alternative.eml'));
 
-        $this->assertSame('Multipart alternative email', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('plain text version', $email->text);
-        $this->assertNotNull($email->html);
-        $this->assertStringContainsString('<strong>HTML</strong>', $email->html);
-        $this->assertTrue($email->attachments->isEmpty());
+        self::assertSame('Multipart alternative email', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('plain text version', $email->text);
+        self::assertNotNull($email->html);
+        self::assertStringContainsString('<strong>HTML</strong>', $email->html);
+        self::assertTrue($email->attachments->isEmpty());
     }
 
     public function testMultipartMixedWithAttachment(): void
     {
         $email = MailParser::parse($this->fixture('multipart-mixed.eml'));
 
-        $this->assertSame('Email with attachment', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('attached file', $email->text);
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('report.pdf', $email->attachments[0]->filename);
-        $this->assertSame('application/pdf', $email->attachments[0]->mimeType);
-        $this->assertSame('attachment', $email->attachments[0]->disposition);
-        $this->assertNotNull($email->attachments[0]->content());
-        $this->assertGreaterThan(0, $email->attachments[0]->size);
+        self::assertSame('Email with attachment', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('attached file', $email->text);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('report.pdf', $email->attachments[0]->filename);
+        self::assertSame('application/pdf', $email->attachments[0]->mimeType);
+        self::assertSame('attachment', $email->attachments[0]->disposition);
+        self::assertNotNull($email->attachments[0]->content());
+        self::assertGreaterThan(0, $email->attachments[0]->size);
     }
 
     public function testMultipartRelatedWithInlineImage(): void
     {
         $email = MailParser::parse($this->fixture('multipart-related.eml'));
 
-        $this->assertSame('Email with inline image', $email->subject);
-        $this->assertNotNull($email->html);
-        $this->assertStringContainsString('cid:image001@example.com', $email->html);
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('test.png', $email->attachments[0]->filename);
-        $this->assertSame('image001@example.com', $email->attachments[0]->contentId);
-        $this->assertSame('inline', $email->attachments[0]->disposition);
+        self::assertSame('Email with inline image', $email->subject);
+        self::assertNotNull($email->html);
+        self::assertStringContainsString('cid:image001@example.com', $email->html);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('test.png', $email->attachments[0]->filename);
+        self::assertSame('image001@example.com', $email->attachments[0]->contentId);
+        self::assertSame('inline', $email->attachments[0]->disposition);
     }
 
     public function testEncodedWordHeaders(): void
@@ -89,46 +95,49 @@ final class FullParseTest extends TestCase
         $email = MailParser::parse($this->fixture('encoded-words.eml'));
 
         // From: 山田太郎
-        $this->assertNotNull($email->from);
-        $this->assertSame('山田太郎', $email->from->name);
-        $this->assertSame('yamada@example.jp', $email->from->address);
+        self::assertNotNull($email->from);
+        self::assertSame('山田太郎', $email->from->name);
+        self::assertSame('yamada@example.jp', $email->from->address);
 
         // To: René Dupont
-        $this->assertCount(1, $email->to);
-        $this->assertSame('René Dupont', $email->to[0]->name);
+        self::assertCount(1, $email->to);
+        self::assertInstanceOf(Address::class, $email->to[0]);
+        self::assertSame('René Dupont', $email->to[0]->name);
 
         // Subject: こんにちは世界
-        $this->assertSame('こんにちは世界', $email->subject);
+        self::assertSame('こんにちは世界', $email->subject);
     }
 
     public function testNestedMultipart(): void
     {
         $email = MailParser::parse($this->fixture('nested-multipart.eml'));
 
-        $this->assertSame('Nested multipart email', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('plain text version', $email->text);
-        $this->assertNotNull($email->html);
-        $this->assertStringContainsString('<b>HTML</b>', $email->html);
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('data.bin', $email->attachments[0]->filename);
+        self::assertSame('Nested multipart email', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('plain text version', $email->text);
+        self::assertNotNull($email->html);
+        self::assertStringContainsString('<b>HTML</b>', $email->html);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('data.bin', $email->attachments[0]->filename);
     }
 
     public function testRfc2231Continuations(): void
     {
         $email = MailParser::parse($this->fixture('rfc2231-continuations.eml'));
 
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('élèves rapport final.pdf', $email->attachments[0]->filename);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('élèves rapport final.pdf', $email->attachments[0]->filename);
     }
 
     public function testFormatFlowed(): void
     {
         $email = MailParser::parse($this->fixture('format-flowed.eml'));
 
-        $this->assertNotNull($email->text);
+        self::assertNotNull($email->text);
         // Flowed lines should be joined
-        $this->assertStringContainsString(
+        self::assertStringContainsString(
             'This is a long paragraph that has been wrapped using format=flowed.',
             $email->text,
         );
@@ -138,9 +147,9 @@ final class FullParseTest extends TestCase
     {
         $email = MailParser::parse($this->fixture('quoted-printable.eml'));
 
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('Café', $email->text);
-        $this->assertStringContainsString('Résumé', $email->text);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('Café', $email->text);
+        self::assertStringContainsString('Résumé', $email->text);
     }
 
     public function testMissingHeaders(): void
@@ -148,11 +157,11 @@ final class FullParseTest extends TestCase
         $email = MailParser::parse($this->fixture('missing-headers.eml'));
 
         // Should parse without errors using defaults
-        $this->assertSame('Minimal email', $email->subject);
-        $this->assertNull($email->from);
-        $this->assertNull($email->date);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('minimal headers', $email->text);
+        self::assertSame('Minimal email', $email->subject);
+        self::assertNull($email->from);
+        self::assertNull($email->date);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('minimal headers', $email->text);
     }
 
     public function testWithStrictConfig(): void
@@ -160,7 +169,7 @@ final class FullParseTest extends TestCase
         $config = new ParserConfig(strict: true);
         $email = MailParser::parse($this->fixture('simple-text.eml'), $config);
 
-        $this->assertSame('Simple text email', $email->subject);
+        self::assertSame('Simple text email', $email->subject);
     }
 
     public function testWithSourceStorage(): void
@@ -168,10 +177,12 @@ final class FullParseTest extends TestCase
         $memory = MailParser::parse($this->fixture('multipart-mixed.eml'));
         $source = MailParser::parse($this->fixture('multipart-mixed.eml'), new ParserConfig(storage: ContentStorage::SOURCE));
 
-        $this->assertCount(1, $source->attachments);
-        $this->assertTrue($source->attachments[0]->hasContent());
-        $this->assertSame($memory->attachments[0]->size, $source->attachments[0]->size);
-        $this->assertSame($memory->attachments[0]->content(), $source->attachments[0]->content());
+        self::assertCount(1, $source->attachments);
+        self::assertNotNull($source->attachments[0]);
+        self::assertTrue($source->attachments[0]->hasContent());
+        self::assertNotNull($memory->attachments[0]);
+        self::assertSame($memory->attachments[0]->size, $source->attachments[0]->size);
+        self::assertSame($memory->attachments[0]->content(), $source->attachments[0]->content());
     }
 
     public function testWithNoAttachmentContent(): void
@@ -179,61 +190,63 @@ final class FullParseTest extends TestCase
         $config = new ParserConfig(storage: ContentStorage::NONE);
         $email = MailParser::parse($this->fixture('multipart-mixed.eml'), $config);
 
-        $this->assertCount(1, $email->attachments);
-        $this->assertNull($email->attachments[0]->content());
-        $this->assertSame('report.pdf', $email->attachments[0]->filename);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertNull($email->attachments[0]->content());
+        self::assertSame('report.pdf', $email->attachments[0]->filename);
     }
 
     public function testParseStream(): void
     {
         $stream = fopen(__DIR__ . '/../Fixtures/simple-text.eml', 'r');
-        $this->assertNotFalse($stream);
+        self::assertNotFalse($stream);
 
         $parser = new MailParser();
         $email = $parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertSame('Simple text email', $email->subject);
+        self::assertSame('Simple text email', $email->subject);
     }
 
     public function testHeaderCollectionAccess(): void
     {
         $email = MailParser::parse($this->fixture('simple-text.eml'));
 
-        $this->assertTrue($email->hasHeader('MIME-Version'));
+        self::assertTrue($email->hasHeader('MIME-Version'));
         $mimeVersion = $email->header('MIME-Version');
-        $this->assertNotNull($mimeVersion);
-        $this->assertSame('1.0', $mimeVersion);
+        self::assertNotNull($mimeVersion);
+        self::assertSame('1.0', $mimeVersion);
     }
 
     public function testHeaderAccessMethods(): void
     {
         $email = MailParser::parse($this->fixture('simple-text.eml'));
 
-        $this->assertTrue($email->hasHeader('Subject'));
-        $this->assertSame('Simple text email', $email->header('Subject'));
-        $this->assertNotEmpty($email->headerAll('Subject'));
+        self::assertTrue($email->hasHeader('Subject'));
+        self::assertSame('Simple text email', $email->header('Subject'));
+        self::assertNotEmpty($email->headerAll('Subject'));
     }
 
     public function testRfc822NestedEmailAttachment(): void
     {
         $email = MailParser::parse($this->fixture('rfc822-nested.eml'));
 
-        $this->assertSame('Forwarded message', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('forwarded message', $email->text);
+        self::assertSame('Forwarded message', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('forwarded message', $email->text);
 
         // Should have a message/rfc822 attachment with nested email
         $rfc822Attachments = array_filter(
             iterator_to_array($email->attachments),
             fn($a) => $a->mimeType === 'message/rfc822',
         );
-        $this->assertNotEmpty($rfc822Attachments);
+        self::assertNotEmpty($rfc822Attachments);
 
         $nested = array_values($rfc822Attachments)[0];
-        $this->assertNotNull($nested->nestedEmail);
-        $this->assertSame('Original message', $nested->nestedEmail->subject);
-        $this->assertStringContainsString('original message body', $nested->nestedEmail->text);
+        self::assertNotNull($nested->nestedEmail);
+        self::assertSame('Original message', $nested->nestedEmail->subject);
+        self::assertNotNull($nested->nestedEmail->text);
+        self::assertStringContainsString('original message body', $nested->nestedEmail->text);
     }
 
     public function testMultipleTextPlainInAlternativeLastWins(): void
@@ -252,8 +265,8 @@ final class FullParseTest extends TestCase
         $email = MailParser::parse($raw);
 
         // RFC 2046 §5.1.4: last alternative is preferred
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('Second text version', $email->text);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('Second text version', $email->text);
     }
 
     public function testTextCalendarExtraction(): void
@@ -270,10 +283,10 @@ final class FullParseTest extends TestCase
 
         $email = MailParser::parse($raw);
 
-        $this->assertNotNull($email->text);
-        $this->assertNotNull($email->calendar);
-        $this->assertStringContainsString('VCALENDAR', $email->calendar);
-        $this->assertStringContainsString('Meeting', $email->calendar);
+        self::assertNotNull($email->text);
+        self::assertNotNull($email->calendar);
+        self::assertStringContainsString('VCALENDAR', $email->calendar);
+        self::assertStringContainsString('Meeting', $email->calendar);
     }
 
     public function testNonTextPartWithoutFilenameOrCidBecomesAttachment(): void
@@ -292,10 +305,11 @@ final class FullParseTest extends TestCase
         $email = MailParser::parse($raw);
 
         // Non-text part without filename or CID should still be an attachment
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('application/octet-stream', $email->attachments[0]->mimeType);
-        $this->assertNull($email->attachments[0]->filename);
-        $this->assertNull($email->attachments[0]->contentId);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('application/octet-stream', $email->attachments[0]->mimeType);
+        self::assertNull($email->attachments[0]->filename);
+        self::assertNull($email->attachments[0]->contentId);
     }
 
     public function testInlineImageWithFilenameButNoCid(): void
@@ -315,25 +329,25 @@ final class FullParseTest extends TestCase
         $email = MailParser::parse($raw);
 
         // RFC 8621 §4.1.4: an inline image in a mixed body is shown in both body lists, not attached
-        $this->assertCount(0, $email->attachments);
-        $this->assertSame('image/png', $email->htmlBody[1]->mimeType);
-        $this->assertSame('photo.png', $email->htmlBody[1]->part->filename);
-        $this->assertSame('inline', $email->htmlBody[1]->part->disposition);
-        $this->assertNull($email->htmlBody[1]->part->contentId);
-        $this->assertSame(base64_decode('iVBORw0KGgo=', true), $email->htmlBody[1]->part->content());
+        self::assertCount(0, $email->attachments);
+        self::assertSame('image/png', $email->htmlBody[1]->mimeType);
+        self::assertSame('photo.png', $email->htmlBody[1]->part->filename);
+        self::assertSame('inline', $email->htmlBody[1]->part->disposition);
+        self::assertNull($email->htmlBody[1]->part->contentId);
+        self::assertSame(base64_decode('iVBORw0KGgo=', true), $email->htmlBody[1]->part->content());
     }
 
     public function testGmailNestedIntegration(): void
     {
         $email = MailParser::parse($this->fixture('gmail-nested.eml'));
 
-        $this->assertSame('Gmail-style nested email', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('plain text version', $email->text);
-        $this->assertNotNull($email->html);
-        $this->assertStringContainsString('HTML', $email->html);
+        self::assertSame('Gmail-style nested email', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('plain text version', $email->text);
+        self::assertNotNull($email->html);
+        self::assertStringContainsString('HTML', $email->html);
         // Should have inline image + text attachment
-        $this->assertGreaterThanOrEqual(1, count($email->attachments));
+        self::assertGreaterThanOrEqual(1, count($email->attachments));
     }
 
     public function testBinaryAttachmentRoundTripFidelity(): void
@@ -356,15 +370,16 @@ final class FullParseTest extends TestCase
 
         $email = MailParser::parse($raw);
 
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('test.png', $email->attachments[0]->filename);
-        $this->assertSame('image/png', $email->attachments[0]->mimeType);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('test.png', $email->attachments[0]->filename);
+        self::assertSame('image/png', $email->attachments[0]->mimeType);
 
         // Verify byte-for-byte fidelity
         $decoded = $email->attachments[0]->content();
-        $this->assertNotNull($decoded);
-        $this->assertSame(strlen($originalBinary), strlen($decoded));
-        $this->assertSame($originalBinary, $decoded, 'Decoded attachment must be byte-identical to original');
+        self::assertNotNull($decoded);
+        self::assertSame(strlen($originalBinary), strlen($decoded));
+        self::assertSame($originalBinary, $decoded, 'Decoded attachment must be byte-identical to original');
     }
 
     public function testBinaryAttachmentRoundTripViaStreaming(): void
@@ -386,6 +401,7 @@ final class FullParseTest extends TestCase
         $raw .= "--sbin--\r\n";
 
         $stream = fopen('php://memory', 'r+');
+        self::assertIsResource($stream);
         fwrite($stream, $raw);
         rewind($stream);
 
@@ -393,8 +409,9 @@ final class FullParseTest extends TestCase
         $email = $parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame($originalBinary, $email->attachments[0]->content(), 'Streamed decode must be byte-identical');
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame($originalBinary, $email->attachments[0]->content(), 'Streamed decode must be byte-identical');
     }
 
     public function testLargeEmailMemoryUsage(): void
@@ -427,6 +444,7 @@ final class FullParseTest extends TestCase
         unset($raw, $base64Data, $binaryData);
 
         $stream = fopen($tmpFile, 'r');
+        self::assertIsResource($stream);
         $memBefore = memory_get_usage(true);
 
         $parser = new MailParser();
@@ -437,16 +455,17 @@ final class FullParseTest extends TestCase
         unlink($tmpFile);
 
         // Verify parsing succeeded
-        $this->assertSame('Large email test', $email->subject);
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('big.bin', $email->attachments[0]->filename);
-        $this->assertSame($attachmentSize, $email->attachments[0]->size);
+        self::assertSame('Large email test', $email->subject);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('big.bin', $email->attachments[0]->filename);
+        self::assertSame($attachmentSize, $email->attachments[0]->size);
 
         // The streaming parser should NOT have loaded the entire raw email into memory
         // at once. The attachment content will be in memory (decoded), but the raw
         // base64 string (~2.7MB) should have been streamed through php://temp.
         // We just verify the parse completed successfully with correct results.
-        $this->assertNotNull($email->attachments[0]->content());
+        self::assertNotNull($email->attachments[0]->content());
     }
 
     public function testLongLineHandlingInStreaming(): void
@@ -457,6 +476,7 @@ final class FullParseTest extends TestCase
         $raw = "Subject: {$longValue}\r\n\r\nBody text.";
 
         $stream = fopen('php://memory', 'r+');
+        self::assertIsResource($stream);
         fwrite($stream, $raw);
         rewind($stream);
 
@@ -466,9 +486,9 @@ final class FullParseTest extends TestCase
 
         // fgets(8192) returns partial line; next fgets gets the rest.
         // The header parser should still reconstruct the full value.
-        $this->assertNotNull($email->subject);
+        self::assertNotNull($email->subject);
         // May be truncated at fgets boundary, but should not crash
-        $this->assertGreaterThan(100, strlen($email->subject));
+        self::assertGreaterThan(100, strlen($email->subject));
     }
 
     public function testAttachmentStreamAccess(): void
@@ -492,21 +512,22 @@ final class FullParseTest extends TestCase
         $att = $email->attachments[0];
 
         // content property works as before
-        $this->assertSame($originalBinary, $att->content());
+        self::assertNotNull($att);
+        self::assertSame($originalBinary, $att->content());
 
         // stream() returns a readable resource
         $stream = $att->stream();
-        $this->assertNotNull($stream);
-        $this->assertIsResource($stream);
+        self::assertNotNull($stream);
 
         // Reading the stream gives the same bytes
         $fromStream = stream_get_contents($stream);
-        $this->assertSame($originalBinary, $fromStream);
+        self::assertSame($originalBinary, $fromStream);
 
         // stream() can be called again (rewinds)
         $stream2 = $att->stream();
+        self::assertIsResource($stream2);
         $fromStream2 = stream_get_contents($stream2);
-        $this->assertSame($originalBinary, $fromStream2);
+        self::assertSame($originalBinary, $fromStream2);
     }
 
     public function testAttachmentStreamNullWhenNoContent(): void
@@ -515,8 +536,9 @@ final class FullParseTest extends TestCase
         $email = MailParser::parse($this->fixture('multipart-mixed.eml'), $config);
 
         $att = $email->attachments[0];
-        $this->assertNull($att->content());
-        $this->assertNull($att->stream());
+        self::assertNotNull($att);
+        self::assertNull($att->content());
+        self::assertNull($att->stream());
     }
 
     public function testAttachmentStreamPipingToFile(): void
@@ -541,15 +563,17 @@ final class FullParseTest extends TestCase
         // Pipe stream to a temp file (simulates S3 upload pattern)
         $tmpFile = tempnam(sys_get_temp_dir(), 'att_test_');
         $dest = fopen($tmpFile, 'w');
+        self::assertIsResource($dest);
+        self::assertNotNull($att);
         $source = $att->stream();
 
-        $this->assertNotNull($source);
+        self::assertNotNull($source);
         stream_copy_to_stream($source, $dest);
         fclose($dest);
 
         // Verify the file matches original binary
         $written = file_get_contents($tmpFile);
-        $this->assertSame($originalBinary, $written);
+        self::assertSame($originalBinary, $written);
 
         unlink($tmpFile);
     }

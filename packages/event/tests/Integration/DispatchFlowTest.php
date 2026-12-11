@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Integration;
 
+use Closure;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\ListenerProvider;
@@ -37,31 +38,37 @@ final class DispatchFlowTest extends TestCase
         ]);
 
         $services = [
-            'chargePayment' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'chargePayment' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(OrderPlaced $event): void
                 {
-                    $this->log[] = "charged:{$event->total}";
+                    ($this->log)("charged:{$event->total}");
                 }
             },
-            'reserveInventory' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'reserveInventory' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(OrderPlaced $event): void
                 {
-                    $this->log[] = "reserved:{$event->orderId}";
+                    ($this->log)("reserved:{$event->orderId}");
                 }
             },
-            'sendConfirmation' => new class ($log) {
-                /** @param list<string> $log */
-                public function __construct(private array &$log) {}
+            'sendConfirmation' => new class (static function (string $entry) use (&$log): void {
+                $log[] = $entry;
+            }) {
+                /** @param Closure(string): void $log */
+                public function __construct(private Closure $log) {}
 
                 public function __invoke(OrderPlaced $event): void
                 {
-                    $this->log[] = "emailed:{$event->userId}";
+                    ($this->log)("emailed:{$event->userId}");
                 }
             },
         ];
@@ -91,12 +98,15 @@ final class DispatchFlowTest extends TestCase
         $provider->loadFromRepository($repo);
 
         $services = [
-            'handler' => new class ($called) {
-                public function __construct(private bool &$called) {}
+            'handler' => new class (static function () use (&$called): void {
+                $called = true;
+            }) {
+                /** @param Closure(): void $called */
+                public function __construct(private Closure $called) {}
 
                 public function __invoke(object $event): void
                 {
-                    $this->called = true;
+                    ($this->called)();
                 }
             },
         ];
@@ -121,12 +131,15 @@ final class DispatchFlowTest extends TestCase
         $provider->loadFromRepository($repo);
 
         $services = [
-            'handler' => new class ($called) {
-                public function __construct(private bool &$called) {}
+            'handler' => new class (static function () use (&$called): void {
+                $called = true;
+            }) {
+                /** @param Closure(): void $called */
+                public function __construct(private Closure $called) {}
 
                 public function __invoke(object $event): void
                 {
-                    $this->called = true;
+                    ($this->called)();
                 }
             },
         ];
@@ -146,12 +159,15 @@ final class DispatchFlowTest extends TestCase
         $provider->addListener(BaseOrderEvent::class, 'handler');
 
         $services = [
-            'handler' => new class ($called) {
-                public function __construct(private bool &$called) {}
+            'handler' => new class (static function () use (&$called): void {
+                $called = true;
+            }) {
+                /** @param Closure(): void $called */
+                public function __construct(private Closure $called) {}
 
                 public function __invoke(object $event): void
                 {
-                    $this->called = true;
+                    ($this->called)();
                 }
             },
         ];

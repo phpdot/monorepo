@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Mail\Tests\Unit\Queue;
 
+use Closure;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Contracts\Event\AsyncEventInterface;
@@ -304,15 +305,19 @@ final class MailQueueTest extends TestCase
      */
     private function dispatcher(array &$dispatched): EventDispatcherInterface
     {
-        return new class ($dispatched) implements EventDispatcherInterface {
+        $record = static function (object $event) use (&$dispatched): void {
+            $dispatched[] = $event;
+        };
+
+        return new class ($record) implements EventDispatcherInterface {
             /**
-             * @param list<object> $dispatched
+             * @param \Closure(object): void $record
              */
-            public function __construct(private array &$dispatched) {}
+            public function __construct(private readonly Closure $record) {}
 
             public function dispatch(object $event): object
             {
-                $this->dispatched[] = $event;
+                ($this->record)($event);
 
                 return $event;
             }

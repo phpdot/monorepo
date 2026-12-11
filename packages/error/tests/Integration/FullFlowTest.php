@@ -65,10 +65,13 @@ final class FullFlowTest extends TestCase
         $json = json_encode(['errors' => $bag->toArray()], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
         $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
+        self::assertIsArray($decoded);
         self::assertArrayHasKey('errors', $decoded);
+        self::assertIsArray($decoded['errors']);
         self::assertCount(2, $decoded['errors']);
 
         $first = $decoded['errors'][0];
+        self::assertIsArray($first);
         self::assertSame('00010003', $first['code']);
         self::assertSame('Invalid email address', $first['message']);
         self::assertSame('errors.user.invalid_email', $first['description']);
@@ -78,6 +81,7 @@ final class FullFlowTest extends TestCase
         self::assertSame([], $first['params']);
 
         $second = $decoded['errors'][1];
+        self::assertIsArray($second);
         self::assertSame('00010004', $second['code']);
         self::assertSame(['min' => 8], $second['params']);
     }
@@ -169,6 +173,9 @@ final class FullFlowTest extends TestCase
         $json = json_encode($bag->toArray(), JSON_THROW_ON_ERROR);
         $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
+        self::assertIsArray($decoded);
+        self::assertIsArray($decoded[0]);
+        self::assertIsArray($decoded[0]['params']);
         self::assertSame(8, $decoded[0]['params']['min']);
         self::assertSame(128, $decoded[0]['params']['max']);
         self::assertTrue($decoded[0]['params']['require_upper']);

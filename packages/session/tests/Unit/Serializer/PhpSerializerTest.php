@@ -61,6 +61,8 @@ final class PhpSerializerTest extends TestCase
         $data = ['a' => ['b' => ['c' => 'deep']]];
 
         $decoded = $this->serializer->decode($this->serializer->encode($data));
+        self::assertIsArray($decoded['a']);
+        self::assertIsArray($decoded['a']['b']);
 
         self::assertSame('deep', $decoded['a']['b']['c']);
     }

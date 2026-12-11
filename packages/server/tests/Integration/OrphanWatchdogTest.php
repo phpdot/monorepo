@@ -45,8 +45,6 @@ final class OrphanWatchdogTest extends ServerTestCase
             }
 
             if ($this->allDead($tree)) {
-                self::assertTrue(true);
-
                 return;
             }
             usleep(200_000);
@@ -68,7 +66,7 @@ final class OrphanWatchdogTest extends ServerTestCase
         $pids = [];
         $children = (string) shell_exec('pgrep -P ' . $pid . ' 2>/dev/null');
 
-        foreach (array_filter(array_map('intval', explode("\n", trim($children)))) as $child) {
+        foreach (array_filter(array_map('intval', explode("\n", trim($children))), static fn(int $child): bool => $child !== 0) as $child) {
             $pids[] = $child;
             foreach ($this->descendantsOf($child) as $grandchild) {
                 $pids[] = $grandchild;

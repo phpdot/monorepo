@@ -266,7 +266,6 @@ final class ListenerProviderTest extends TestCase
         $provider->addListener(SimpleEvent::class, RecordingHandler::class);
 
         foreach ($provider->getListenersForEvent(new SimpleEvent()) as $listener) {
-            self::assertIsCallable($listener);
             $listener(new SimpleEvent());
         }
 

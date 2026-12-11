@@ -29,13 +29,13 @@ final class ContainerTest extends TestCase
             ->addDefinitions([
                 \PHPdot\Contracts\Logs\TracerInterface::class => new RecordingTracer(),
                 ListenerProviderInterface::class => \PHPdot\Container\singleton(
-                    static fn(\Psr\Container\ContainerInterface $c): ListenerProvider => $c->get(ListenerProvider::class),
+                    static fn(\Psr\Container\ContainerInterface $c): ListenerProvider => self::resolve($c, ListenerProvider::class),
                 ),
                 \PHPdot\Event\Contract\ListenerRepositoryInterface::class => \PHPdot\Container\singleton(
-                    static fn(\Psr\Container\ContainerInterface $c): \PHPdot\Event\Provider\InMemoryListenerRepository => $c->get(\PHPdot\Event\Provider\InMemoryListenerRepository::class),
+                    static fn(\Psr\Container\ContainerInterface $c): \PHPdot\Event\Provider\InMemoryListenerRepository => self::resolve($c, \PHPdot\Event\Provider\InMemoryListenerRepository::class),
                 ),
                 EventDispatcherInterface::class => \PHPdot\Container\singleton(
-                    static fn(\Psr\Container\ContainerInterface $c): EventDispatcher => $c->get(EventDispatcher::class),
+                    static fn(\Psr\Container\ContainerInterface $c): EventDispatcher => self::resolve($c, EventDispatcher::class),
                 ),
             ])
             ->build();
@@ -48,5 +48,20 @@ final class ContainerTest extends TestCase
         self::assertSame($dispatcher, $container->get(EventDispatcherInterface::class), 'a singleton, stable for the worker life');
 
         self::assertSame($dispatcher, $container->get(EventDispatcherInterface::class), 'the same instance again — the worker shares one dispatcher');
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    private static function resolve(\Psr\Container\ContainerInterface $container, string $class): object
+    {
+        $resolved = $container->get($class);
+        self::assertInstanceOf($class, $resolved);
+
+        return $resolved;
     }
 }

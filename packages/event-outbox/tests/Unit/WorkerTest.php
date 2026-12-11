@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\EventOutbox\Tests\Unit;
 
+use Closure;
 use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
@@ -371,20 +372,24 @@ final class WorkerTest extends TestCase
      */
     private function actors(array &$order): ActorRunnerInterface
     {
-        return new class ($order) implements ActorRunnerInterface {
+        $record = static function (string $line) use (&$order): void {
+            $order[] = $line;
+        };
+
+        return new class ($record) implements ActorRunnerInterface {
             /**
-             * @param list<string> $order
+             * @param Closure(string): void $record
              */
-            public function __construct(private array &$order) {}
+            public function __construct(private Closure $record) {}
 
             public function runAs(string $actor, callable $work): mixed
             {
-                $this->order[] = "runs as {$actor}";
+                ($this->record)("runs as {$actor}");
 
                 try {
                     return $work();
                 } finally {
-                    $this->order[] = "stops running as {$actor}";
+                    ($this->record)("stops running as {$actor}");
                 }
             }
         };
@@ -395,20 +400,24 @@ final class WorkerTest extends TestCase
      */
     private function traces(array &$order): TraceKernelInterface
     {
-        return new class ($order) implements TraceKernelInterface {
+        $record = static function (string $line) use (&$order): void {
+            $order[] = $line;
+        };
+
+        return new class ($record) implements TraceKernelInterface {
             /**
-             * @param list<string> $order
+             * @param Closure(string): void $record
              */
-            public function __construct(private array &$order) {}
+            public function __construct(private Closure $record) {}
 
             public function handle(string $name, callable $work, string|null $traceparent = null, string|null $tracestate = null): mixed
             {
-                $this->order[] = "trace opens: {$name} continuing " . ($traceparent ?? 'nothing');
+                ($this->record)("trace opens: {$name} continuing " . ($traceparent ?? 'nothing'));
 
                 try {
                     return $work();
                 } finally {
-                    $this->order[] = 'trace closes';
+                    ($this->record)('trace closes');
                 }
             }
         };

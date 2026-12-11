@@ -47,6 +47,7 @@ final class InjectAttributeTest extends TestCase
 
         $container = $builder->build();
         $consumer = $container->get(NamedInjectConsumer::class);
+        self::assertInstanceOf(NamedInjectConsumer::class, $consumer);
 
         self::assertInstanceOf(NamedThing::class, $consumer->thing);
         self::assertNotInstanceOf(DefaultThing::class, $consumer->thing);
@@ -65,6 +66,7 @@ final class InjectAttributeTest extends TestCase
 
         $container = $builder->build();
         $consumer = $container->get(TypedInjectConsumer::class);
+        self::assertInstanceOf(TypedInjectConsumer::class, $consumer);
 
         self::assertInstanceOf(DefaultThing::class, $consumer->thing);
     }

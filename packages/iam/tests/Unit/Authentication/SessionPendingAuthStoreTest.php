@@ -57,7 +57,7 @@ final class SessionPendingAuthStoreTest extends TestCase
 
         $session->remove('_pending_auth.tries');
 
-        self::assertSame(0, $store->get()?->tries, 'a sign-in begun before the count existed');
+        self::assertSame(0, self::pending($store)->tries, 'a sign-in begun before the count existed');
 
         $store->clear();
 
@@ -115,7 +115,7 @@ final class SessionPendingAuthStoreTest extends TestCase
 
         $session->remove('_pending_auth.account');
 
-        self::assertSame('', $store->get()?->account, 'a sign-in begun before the account was kept');
+        self::assertSame('', self::pending($store)->account, 'a sign-in begun before the account was kept');
 
         $store->clear();
 
@@ -139,7 +139,7 @@ final class SessionPendingAuthStoreTest extends TestCase
 
         $session->remove('_pending_auth.began');
 
-        self::assertSame(0.0, $store->get()?->began, 'a sign-in begun before the time was kept: any cut-off ends it');
+        self::assertSame(0.0, self::pending($store)->began, 'a sign-in begun before the time was kept: any cut-off ends it');
 
         $store->clear();
 
@@ -228,11 +228,11 @@ final class SessionPendingAuthStoreTest extends TestCase
         $back = $store->get();
 
         self::assertNotNull($back);
-        self::assertSame($expires->format(DateTimeInterface::ATOM), $back?->expiresAt?->format(DateTimeInterface::ATOM));
-        self::assertSame(['password'], $back?->provenFactors);
-        self::assertSame(['country' => 'home'], $back?->attributes);
-        self::assertSame('otp', $back?->current()->factor);
-        self::assertSame(['length' => 6], $back?->current()->params);
+        self::assertSame($expires->format(DateTimeInterface::ATOM), $back->expiresAt?->format(DateTimeInterface::ATOM));
+        self::assertSame(['password'], $back->provenFactors);
+        self::assertSame(['country' => 'home'], $back->attributes);
+        self::assertSame('otp', $back->current()->factor);
+        self::assertSame(['length' => 6], $back->current()->params);
     }
 
     #[Test]
@@ -246,5 +246,13 @@ final class SessionPendingAuthStoreTest extends TestCase
 
         self::assertFalse($session->has('_pending_auth.id'));
         self::assertFalse($session->has('_pending_auth.type'));
+    }
+
+    private static function pending(SessionPendingAuthStore $store): PendingAuth
+    {
+        $pending = $store->get();
+        self::assertNotNull($pending);
+
+        return $pending;
     }
 }

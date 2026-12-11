@@ -31,7 +31,7 @@ final class ParseStreamTest extends TestCase
     private function createStream(string $content)
     {
         $stream = fopen('php://memory', 'r+');
-        $this->assertNotFalse($stream);
+        self::assertNotFalse($stream);
         fwrite($stream, $content);
         rewind($stream);
 
@@ -46,8 +46,8 @@ final class ParseStreamTest extends TestCase
         $email = $this->parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertSame('Hello World', $email->subject);
-        $this->assertSame('This is the body text.', $email->text);
+        self::assertSame('Hello World', $email->subject);
+        self::assertSame('This is the body text.', $email->text);
     }
 
     public function testMultipartStateTransitions(): void
@@ -65,8 +65,8 @@ final class ParseStreamTest extends TestCase
         $email = $this->parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertSame('Plain text body', $email->text);
-        $this->assertSame('<p>HTML body</p>', $email->html);
+        self::assertSame('Plain text body', $email->text);
+        self::assertSame('<p>HTML body</p>', $email->html);
     }
 
     public function testNestedMultipartStateTransitions(): void
@@ -92,10 +92,11 @@ final class ParseStreamTest extends TestCase
         $email = $this->parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertSame('Nested plain text', $email->text);
-        $this->assertSame('<b>Nested HTML</b>', $email->html);
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('file.bin', $email->attachments[0]->filename);
+        self::assertSame('Nested plain text', $email->text);
+        self::assertSame('<b>Nested HTML</b>', $email->html);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('file.bin', $email->attachments[0]->filename);
     }
 
     public function testEofMidHeader(): void
@@ -108,9 +109,9 @@ final class ParseStreamTest extends TestCase
         fclose($stream);
 
         // Headers should still be parsed
-        $this->assertSame('Hello World', $email->subject);
-        $this->assertNotNull($email->from);
-        $this->assertSame('test@example.com', $email->from->address);
+        self::assertSame('Hello World', $email->subject);
+        self::assertNotNull($email->from);
+        self::assertSame('test@example.com', $email->from->address);
     }
 
     public function testEofMidBody(): void
@@ -125,7 +126,7 @@ final class ParseStreamTest extends TestCase
         $email = $this->parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertSame('Body text without closing boundary', $email->text);
+        self::assertSame('Body text without closing boundary', $email->text);
     }
 
     public function testEofInPreamble(): void
@@ -139,8 +140,8 @@ final class ParseStreamTest extends TestCase
         fclose($stream);
 
         // No delimiter line at all: the body is read as text, exactly as parse() reads it
-        $this->assertSame(MailParser::parse($raw)->text, $email->text);
-        $this->assertSame('This is the preamble, and the stream ends here.', $email->text);
+        self::assertSame(MailParser::parse($raw)->text, $email->text);
+        self::assertSame('This is the preamble, and the stream ends here.', $email->text);
     }
 
     public function testHeaderSizeLimitMidStream(): void
@@ -169,7 +170,7 @@ final class ParseStreamTest extends TestCase
         fclose($stream);
 
         // An empty part is created between the boundaries
-        $this->assertTrue($email->attachments->isEmpty());
+        self::assertTrue($email->attachments->isEmpty());
     }
 
     public function testMultipartWithPreambleAndEpilogue(): void
@@ -186,10 +187,10 @@ final class ParseStreamTest extends TestCase
         $email = $this->parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertSame('Actual body content', $email->text);
+        self::assertSame('Actual body content', $email->text);
         // Preamble and epilogue should not appear in the parsed output
-        $this->assertStringNotContainsString('preamble', $email->text ?? '');
-        $this->assertStringNotContainsString('epilogue', $email->text ?? '');
+        self::assertStringNotContainsString('preamble', $email->text ?? '');
+        self::assertStringNotContainsString('epilogue', $email->text ?? '');
     }
 
     public function testAttachmentViaTempStream(): void
@@ -212,13 +213,14 @@ final class ParseStreamTest extends TestCase
         $email = $this->parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertSame('Some text', $email->text);
-        $this->assertCount(1, $email->attachments);
+        self::assertSame('Some text', $email->text);
+        self::assertCount(1, $email->attachments);
 
         $att = $email->attachments[0];
-        $this->assertSame('image.png', $att->filename);
-        $this->assertSame('image/png', $att->mimeType);
-        $this->assertSame(strlen($binaryData), $att->size);
-        $this->assertSame($binaryData, $att->content());
+        self::assertNotNull($att);
+        self::assertSame('image.png', $att->filename);
+        self::assertSame('image/png', $att->mimeType);
+        self::assertSame(strlen($binaryData), $att->size);
+        self::assertSame($binaryData, $att->content());
     }
 }

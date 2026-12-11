@@ -28,9 +28,9 @@ final class BoundaryDetectorTest extends TestCase
         $body = "preamble\r\n--boundary\r\nPart 1\r\n--boundary\r\nPart 2\r\n--boundary--\r\nepilogue";
         $result = $this->detector->split($body, 'boundary');
 
-        $this->assertCount(2, $result['parts']);
-        $this->assertSame("Part 1", $result['parts'][0]);
-        $this->assertSame("Part 2", $result['parts'][1]);
+        self::assertCount(2, $result['parts']);
+        self::assertSame("Part 1", $result['parts'][0]);
+        self::assertSame("Part 2", $result['parts'][1]);
     }
 
     public function testSplitWithPreambleAndEpilogue(): void
@@ -38,9 +38,9 @@ final class BoundaryDetectorTest extends TestCase
         $body = "This is the preamble.\r\n--bound\r\nPart 1\r\n--bound--\r\nThis is the epilogue.";
         $result = $this->detector->split($body, 'bound');
 
-        $this->assertStringContainsString('preamble', $result['preamble']);
-        $this->assertCount(1, $result['parts']);
-        $this->assertStringContainsString('epilogue', $result['epilogue']);
+        self::assertStringContainsString('preamble', $result['preamble']);
+        self::assertCount(1, $result['parts']);
+        self::assertStringContainsString('epilogue', $result['epilogue']);
     }
 
     public function testSplitMissingCloseDelimiter(): void
@@ -49,8 +49,8 @@ final class BoundaryDetectorTest extends TestCase
         $body = "preamble\r\n--boundary\r\nPart 1\r\n--boundary\r\nPart 2 without close";
         $result = $this->detector->split($body, 'boundary');
 
-        $this->assertCount(2, $result['parts']);
-        $this->assertStringContainsString('Part 2', $result['parts'][1]);
+        self::assertCount(2, $result['parts']);
+        self::assertStringContainsString('Part 2', $result['parts'][1]);
     }
 
     public function testSplitNoBoundaryFound(): void
@@ -58,8 +58,8 @@ final class BoundaryDetectorTest extends TestCase
         $body = "Just some text with no boundaries";
         $result = $this->detector->split($body, 'boundary');
 
-        $this->assertCount(1, $result['parts']);
-        $this->assertSame($body, $result['parts'][0]);
+        self::assertCount(1, $result['parts']);
+        self::assertSame($body, $result['parts'][0]);
     }
 
     public function testSplitEmptyParts(): void
@@ -67,7 +67,7 @@ final class BoundaryDetectorTest extends TestCase
         $body = "--boundary\r\n\r\n--boundary\r\n\r\n--boundary--";
         $result = $this->detector->split($body, 'boundary');
 
-        $this->assertCount(2, $result['parts']);
+        self::assertCount(2, $result['parts']);
     }
 
     public function testSplitBareLfLineEndings(): void
@@ -75,7 +75,7 @@ final class BoundaryDetectorTest extends TestCase
         $body = "preamble\n--boundary\nPart 1\n--boundary\nPart 2\n--boundary--";
         $result = $this->detector->split($body, 'boundary');
 
-        $this->assertCount(2, $result['parts']);
+        self::assertCount(2, $result['parts']);
     }
 
     public function testBoundaryWithSpecialChars(): void
@@ -84,7 +84,7 @@ final class BoundaryDetectorTest extends TestCase
         $body = "preamble\r\n--{$boundary}\r\nPart 1\r\n--{$boundary}--";
         $result = $this->detector->split($body, $boundary);
 
-        $this->assertCount(1, $result['parts']);
+        self::assertCount(1, $result['parts']);
     }
 
     public function testBoundaryNotAtLineStart(): void
@@ -93,8 +93,8 @@ final class BoundaryDetectorTest extends TestCase
         $body = "--boundary\r\nContent has --boundary in it\r\n--boundary--";
         $result = $this->detector->split($body, 'boundary');
 
-        $this->assertCount(1, $result['parts']);
-        $this->assertStringContainsString('--boundary', $result['parts'][0]);
+        self::assertCount(1, $result['parts']);
+        self::assertStringContainsString('--boundary', $result['parts'][0]);
     }
 
     public function testBoundaryWithTrailingWhitespace(): void
@@ -102,8 +102,8 @@ final class BoundaryDetectorTest extends TestCase
         $body = "--boundary   \r\nContent\r\n--boundary--";
         $result = $this->detector->split($body, 'boundary');
 
-        $this->assertCount(1, $result['parts']);
-        $this->assertStringContainsString('Content', $result['parts'][0]);
+        self::assertCount(1, $result['parts']);
+        self::assertStringContainsString('Content', $result['parts'][0]);
     }
 
     public function testVeryLongBoundary(): void
@@ -112,8 +112,8 @@ final class BoundaryDetectorTest extends TestCase
         $body = "--{$boundary}\r\nPart content\r\n--{$boundary}--";
         $result = $this->detector->split($body, $boundary);
 
-        $this->assertCount(1, $result['parts']);
-        $this->assertStringContainsString('Part content', $result['parts'][0]);
+        self::assertCount(1, $result['parts']);
+        self::assertStringContainsString('Part content', $result['parts'][0]);
     }
 
     public function testBoundaryAtPositionZero(): void
@@ -122,9 +122,9 @@ final class BoundaryDetectorTest extends TestCase
         $body = "--boundary\r\nContent\r\n--boundary--";
         $result = $this->detector->split($body, 'boundary');
 
-        $this->assertCount(1, $result['parts']);
-        $this->assertStringContainsString('Content', $result['parts'][0]);
-        $this->assertSame('', $result['preamble']);
+        self::assertCount(1, $result['parts']);
+        self::assertStringContainsString('Content', $result['parts'][0]);
+        self::assertSame('', $result['preamble']);
     }
 
     public function testMixedCrlfAndLfInBody(): void
@@ -133,8 +133,8 @@ final class BoundaryDetectorTest extends TestCase
         $body = "--boundary\r\nLine1\r\nLine2\n--boundary\nLine3\r\n--boundary--";
         $result = $this->detector->split($body, 'boundary');
 
-        $this->assertCount(2, $result['parts']);
-        $this->assertStringContainsString('Line1', $result['parts'][0]);
-        $this->assertStringContainsString('Line3', $result['parts'][1]);
+        self::assertCount(2, $result['parts']);
+        self::assertStringContainsString('Line1', $result['parts'][0]);
+        self::assertStringContainsString('Line3', $result['parts'][1]);
     }
 }

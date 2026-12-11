@@ -15,6 +15,9 @@ use PHPdot\Iam\Authentication\Contract\CredentialsInterface;
  */
 final class FakeStage implements AuthenticationStageInterface
 {
+    /**
+     * @param Closure(CredentialsInterface): AuthenticationResult $invoke
+     */
     public function __construct(
         private readonly string $factor,
         private readonly string $supportsClass,

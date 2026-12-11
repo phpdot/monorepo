@@ -109,7 +109,9 @@ final class BuildTest extends TestCase
 
     private function writeWatchRunner(): string
     {
-        $autoload = dirname((new \ReflectionClass(\Composer\Autoload\ClassLoader::class))->getFileName(), 2) . '/autoload.php';
+        $loaderFile = (new \ReflectionClass(\Composer\Autoload\ClassLoader::class))->getFileName();
+        self::assertIsString($loaderFile);
+        $autoload = dirname($loaderFile, 2) . '/autoload.php';
         $resourcesDir = sys_get_temp_dir() . '/phpdot-bun-it-resources';
         // Drive the real Bun service in a subprocess via the test factory, which constructs the graph
         // directly (no container) — same wiring as the rest of the suite. Nowdoc keeps the template

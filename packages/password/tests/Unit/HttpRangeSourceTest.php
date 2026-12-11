@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Password\Tests\Unit;
 
+use Closure;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use PHPdot\Password\Breach\HttpRangeSource;
@@ -107,20 +108,22 @@ final class HttpRangeSourceTest extends TestCase
 
     private function source(ResponseInterface|ClientExceptionInterface $outcome, PasswordConfig $config): HttpRangeSource
     {
-        $sent = &$this->sent;
+        $record = function (RequestInterface $request): void {
+            $this->sent[] = $request;
+        };
 
-        return new HttpRangeSource(new class ($outcome, $sent) implements ClientInterface {
+        return new HttpRangeSource(new class ($outcome, $record) implements ClientInterface {
             /**
-             * @param list<RequestInterface> $sent
+             * @param Closure(RequestInterface): void $record
              */
             public function __construct(
                 private readonly ResponseInterface|ClientExceptionInterface $outcome,
-                private array &$sent,
+                private readonly Closure $record,
             ) {}
 
             public function sendRequest(RequestInterface $request): ResponseInterface
             {
-                $this->sent[] = $request;
+                ($this->record)($request);
 
                 return $this->outcome instanceof ResponseInterface ? $this->outcome : throw $this->outcome;
             }

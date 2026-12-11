@@ -112,6 +112,7 @@ final class OnDestroyTest extends TestCase
             ->build();
 
         $a = $container->get(stdClass::class);
+        self::assertInstanceOf(stdClass::class, $a);
         $aId = spl_object_id($a);
 
         // Same context — no destroy yet
@@ -142,6 +143,7 @@ final class OnDestroyTest extends TestCase
             ->build();
 
         $a = $container->get(stdClass::class);
+        self::assertInstanceOf(stdClass::class, $a);
         $b = $container->get(stdClass::class);
         $c = $container->get(stdClass::class);
 
@@ -254,6 +256,7 @@ final class OnDestroyTest extends TestCase
             ->build();
 
         $first = $container->get(stdClass::class);
+        self::assertInstanceOf(stdClass::class, $first);
         $firstId = spl_object_id($first);
 
         // Reset context A (fires its destroy callbacks)
@@ -264,6 +267,7 @@ final class OnDestroyTest extends TestCase
         // Switch to a fresh context — fresh instance, fresh destroy registration
         $provider->newContext();
         $second = $container->get(stdClass::class);
+        self::assertInstanceOf(stdClass::class, $second);
         $secondId = spl_object_id($second);
 
         self::assertNotSame($first, $second);

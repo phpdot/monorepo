@@ -61,6 +61,7 @@ final class AutowireScopedTest extends TestCase
         ]);
 
         $parent = $container->get(AutowireParent::class);
+        self::assertInstanceOf(AutowireParent::class, $parent);
 
         self::assertSame($container->get(AutowireDep::class), $parent->dep);
     }
@@ -89,6 +90,7 @@ final class AutowireScopedTest extends TestCase
         ]);
 
         $instance = $container->get(AutowireWithDefaults::class);
+        self::assertInstanceOf(AutowireWithDefaults::class, $instance);
 
         self::assertSame(42, $instance->count);
         self::assertSame('hello', $instance->label);
@@ -102,6 +104,7 @@ final class AutowireScopedTest extends TestCase
         ]);
 
         $instance = $container->get(AutowireWithNullableDep::class);
+        self::assertInstanceOf(AutowireWithNullableDep::class, $instance);
 
         // AutowireUnregistered isn't registered and has no constructor, so
         // it autowires fine via the fallback `class_exists` branch.

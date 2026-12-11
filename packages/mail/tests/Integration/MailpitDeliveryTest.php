@@ -54,12 +54,23 @@ final class MailpitDeliveryTest extends TestCase
 
         $delivered = $this->mailpit->message($receipt->messageId);
         self::assertSame($messages[0]['ID'], $receipt->messageId);
-        self::assertSame('App', $delivered['From']['Name']);
-        self::assertSame('no-reply@example.com', $delivered['From']['Address']);
-        self::assertSame('Alice', $delivered['To'][0]['Name']);
-        self::assertSame('alice@example.com', $delivered['To'][0]['Address']);
-        self::assertSame('cc@example.com', $delivered['Cc'][0]['Address']);
-        self::assertSame('reply@example.com', $delivered['ReplyTo'][0]['Address']);
+        $from = $delivered['From'];
+        self::assertIsArray($from);
+        self::assertSame('App', $from['Name']);
+        self::assertSame('no-reply@example.com', $from['Address']);
+        $to = $delivered['To'];
+        self::assertIsArray($to);
+        self::assertIsArray($to[0]);
+        self::assertSame('Alice', $to[0]['Name']);
+        self::assertSame('alice@example.com', $to[0]['Address']);
+        $cc = $delivered['Cc'];
+        self::assertIsArray($cc);
+        self::assertIsArray($cc[0]);
+        self::assertSame('cc@example.com', $cc[0]['Address']);
+        $replyTo = $delivered['ReplyTo'];
+        self::assertIsArray($replyTo);
+        self::assertIsArray($replyTo[0]);
+        self::assertSame('reply@example.com', $replyTo[0]['Address']);
         self::assertSame('no-reply@example.com', $delivered['ReturnPath']);
         self::assertSame('Welcome', $delivered['Subject']);
         self::assertSame('Hello plain', $delivered['Text']);
@@ -103,7 +114,12 @@ final class MailpitDeliveryTest extends TestCase
 
         $delivered = $this->mailpit->message($receipt->messageId);
         $attachments = $delivered['Attachments'];
+        self::assertIsArray($attachments);
         self::assertCount(2, $attachments);
+        self::assertIsArray($attachments[0]);
+        self::assertIsArray($attachments[1]);
+        self::assertIsString($attachments[0]['PartID']);
+        self::assertIsString($attachments[1]['PartID']);
         self::assertSame('notes.txt', $attachments[0]['FileName']);
         self::assertSame('memo.txt', $attachments[1]['FileName']);
         self::assertSame('text/plain', $attachments[1]['ContentType']);

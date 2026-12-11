@@ -26,7 +26,6 @@ final class TextFormatterTest extends TestCase
 
         $output = $formatter->format($record);
 
-        self::assertIsString($output);
         self::assertStringEndsWith("\n", $output);
     }
 

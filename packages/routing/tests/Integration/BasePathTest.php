@@ -7,6 +7,7 @@ namespace PHPdot\Routing\Tests\Integration;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Http\Message\Response;
 use PHPdot\Http\Message\ServerRequest;
+use PHPdot\Routing\Route\RouteGroup;
 use PHPdot\Routing\Router;
 use PHPdot\Routing\Tests\Stubs\StubContainer;
 use PHPUnit\Framework\Attributes\Test;
@@ -240,7 +241,7 @@ final class BasePathTest extends TestCase
     public function exposedMapMatchesGeneratedUrls(): void
     {
         $this->router->get('/users', fn(): ResponseInterface => new Response(200))->name('users')->expose();
-        $this->router->group('sdp', static function ($group): void {
+        $this->router->group('sdp', static function (RouteGroup $group): void {
             $group->get('', fn(): ResponseInterface => new Response(200))->name('sdp.index')->expose();
         });
 

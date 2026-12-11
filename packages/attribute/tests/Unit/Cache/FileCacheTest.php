@@ -15,6 +15,13 @@ use PHPdot\Attribute\Tests\Fixtures\Attributes\Column;
 use PHPdot\Attribute\Tests\Fixtures\Attributes\Injectable;
 use PHPdot\Attribute\Tests\Fixtures\Attributes\Route;
 use PHPdot\Attribute\Tests\Fixtures\Attributes\Validated;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedController;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedEnum;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedInterface;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedService;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedTrait;
+use PHPdot\Attribute\Tests\Fixtures\Classes\ChildController;
+use PHPdot\Attribute\Tests\Fixtures\Classes\ConstantFixture;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -172,11 +179,11 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        self::assertTrue($restored->hasClass('App\\UserController'));
+        self::assertTrue($restored->hasClass(AnnotatedController::class));
 
-        $class = $restored->getClass('App\\UserController');
+        $class = $restored->getClass(AnnotatedController::class);
         self::assertNotNull($class);
-        self::assertSame('App\\UserController', $class->class);
+        self::assertSame(AnnotatedController::class, $class->class);
         self::assertSame(StructureType::CLASS_TYPE, $class->structureType);
         self::assertSame([], $class->implements);
         self::assertNull($class->extends);
@@ -191,7 +198,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $class = $restored->getClass('App\\UserController');
+        $class = $restored->getClass(AnnotatedController::class);
         self::assertNotNull($class);
 
         $route = $class->results[0];
@@ -212,7 +219,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $class = $restored->getClass('App\\FullFixture');
+        $class = $restored->getClass(ConstantFixture::class);
         self::assertNotNull($class);
 
         $methods = $class->methodAttributes();
@@ -230,7 +237,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $class = $restored->getClass('App\\FullFixture');
+        $class = $restored->getClass(ConstantFixture::class);
         self::assertNotNull($class);
 
         $props = $class->propertyAttributes();
@@ -249,7 +256,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $class = $restored->getClass('App\\FullFixture');
+        $class = $restored->getClass(ConstantFixture::class);
         self::assertNotNull($class);
 
         $params = $class->parameterAttributes();
@@ -268,7 +275,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $class = $restored->getClass('App\\FullFixture');
+        $class = $restored->getClass(ConstantFixture::class);
         self::assertNotNull($class);
 
         $constants = $class->constantAttributes();
@@ -289,7 +296,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $class = $restored->getClass('App\\MyEnum');
+        $class = $restored->getClass(AnnotatedEnum::class);
         self::assertNotNull($class);
         self::assertSame(StructureType::ENUM_TYPE, $class->structureType);
     }
@@ -303,7 +310,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $class = $restored->getClass('App\\MyInterface');
+        $class = $restored->getClass(AnnotatedInterface::class);
         self::assertNotNull($class);
         self::assertSame(StructureType::INTERFACE_TYPE, $class->structureType);
     }
@@ -317,7 +324,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $class = $restored->getClass('App\\MyTrait');
+        $class = $restored->getClass(AnnotatedTrait::class);
         self::assertNotNull($class);
         self::assertSame(StructureType::TRAIT_TYPE, $class->structureType);
     }
@@ -329,8 +336,8 @@ final class FileCacheTest extends TestCase
     {
         $map = new AttributeMap(
             classes: [
-                'App\\Child' => new ClassAttributes(
-                    class: 'App\\Child',
+                ChildController::class => new ClassAttributes(
+                    class: ChildController::class,
                     structureType: StructureType::CLASS_TYPE,
                     implements: ['App\\FooInterface', 'App\\BarInterface'],
                     extends: 'App\\BaseClass',
@@ -338,7 +345,7 @@ final class FileCacheTest extends TestCase
                         attribute: Injectable::class,
                         instance: new Injectable(),
                         arguments: [],
-                        class: 'App\\Child',
+                        class: ChildController::class,
                         target: TargetType::CLASS_TYPE,
                     )],
                 ),
@@ -352,7 +359,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $child = $restored->getClass('App\\Child');
+        $child = $restored->getClass(ChildController::class);
         self::assertNotNull($child);
         self::assertSame('App\\BaseClass', $child->extends);
         self::assertSame(['App\\FooInterface', 'App\\BarInterface'], $child->implements);
@@ -365,8 +372,8 @@ final class FileCacheTest extends TestCase
     {
         $map = new AttributeMap(
             classes: [
-                'App\\X' => new ClassAttributes(
-                    class: 'App\\X',
+                AnnotatedController::class => new ClassAttributes(
+                    class: AnnotatedController::class,
                     structureType: StructureType::CLASS_TYPE,
                     implements: [],
                     extends: null,
@@ -374,7 +381,7 @@ final class FileCacheTest extends TestCase
                         attribute: Route::class,
                         instance: new Route('/test', ['GET', 'POST'], 'test.route'),
                         arguments: ['/test', ['GET', 'POST'], 'test.route'],
-                        class: 'App\\X',
+                        class: AnnotatedController::class,
                         target: TargetType::METHOD,
                         method: 'test',
                     )],
@@ -389,7 +396,7 @@ final class FileCacheTest extends TestCase
         $restored = $this->cache->read();
         self::assertNotNull($restored);
 
-        $class = $restored->getClass('App\\X');
+        $class = $restored->getClass(AnnotatedController::class);
         self::assertNotNull($class);
         $result = $class->results[0];
         self::assertInstanceOf(Route::class, $result->instance);
@@ -401,8 +408,8 @@ final class FileCacheTest extends TestCase
     {
         return new AttributeMap(
             classes: [
-                'App\\UserController' => new ClassAttributes(
-                    class: 'App\\UserController',
+                AnnotatedController::class => new ClassAttributes(
+                    class: AnnotatedController::class,
                     structureType: StructureType::CLASS_TYPE,
                     implements: [],
                     extends: null,
@@ -411,7 +418,7 @@ final class FileCacheTest extends TestCase
                             attribute: Route::class,
                             instance: new Route('/users', ['GET'], 'users.index'),
                             arguments: ['/users', ['GET'], 'users.index'],
-                            class: 'App\\UserController',
+                            class: AnnotatedController::class,
                             target: TargetType::METHOD,
                             method: 'index',
                         ),
@@ -419,7 +426,7 @@ final class FileCacheTest extends TestCase
                             attribute: Injectable::class,
                             instance: new Injectable(singleton: true),
                             arguments: [true],
-                            class: 'App\\UserController',
+                            class: AnnotatedController::class,
                             target: TargetType::CLASS_TYPE,
                         ),
                     ],
@@ -435,8 +442,8 @@ final class FileCacheTest extends TestCase
     {
         return new AttributeMap(
             classes: [
-                'App\\FullFixture' => new ClassAttributes(
-                    class: 'App\\FullFixture',
+                ConstantFixture::class => new ClassAttributes(
+                    class: ConstantFixture::class,
                     structureType: StructureType::CLASS_TYPE,
                     implements: [],
                     extends: null,
@@ -445,14 +452,14 @@ final class FileCacheTest extends TestCase
                             attribute: Injectable::class,
                             instance: new Injectable(),
                             arguments: [],
-                            class: 'App\\FullFixture',
+                            class: ConstantFixture::class,
                             target: TargetType::CLASS_TYPE,
                         ),
                         new AttributeResult(
                             attribute: Route::class,
                             instance: new Route('/test'),
                             arguments: ['/test'],
-                            class: 'App\\FullFixture',
+                            class: ConstantFixture::class,
                             target: TargetType::METHOD,
                             method: 'index',
                         ),
@@ -460,7 +467,7 @@ final class FileCacheTest extends TestCase
                             attribute: Column::class,
                             instance: new Column('col_name'),
                             arguments: ['col_name'],
-                            class: 'App\\FullFixture',
+                            class: ConstantFixture::class,
                             target: TargetType::PROPERTY,
                             property: 'name',
                         ),
@@ -468,7 +475,7 @@ final class FileCacheTest extends TestCase
                             attribute: Validated::class,
                             instance: new Validated(),
                             arguments: [],
-                            class: 'App\\FullFixture',
+                            class: ConstantFixture::class,
                             target: TargetType::PARAMETER,
                             method: 'store',
                             parameter: 'data',
@@ -477,7 +484,7 @@ final class FileCacheTest extends TestCase
                             attribute: CacheKey::class,
                             instance: new CacheKey(prefix: 'v1'),
                             arguments: ['v1'],
-                            class: 'App\\FullFixture',
+                            class: ConstantFixture::class,
                             target: TargetType::CONSTANT,
                             constant: 'VERSION',
                         ),
@@ -492,43 +499,59 @@ final class FileCacheTest extends TestCase
 
     private function createAllStructureTypesMap(): AttributeMap
     {
-        $makeResult = static fn(string $class) => [new AttributeResult(
-            attribute: Injectable::class,
-            instance: new Injectable(),
-            arguments: [],
-            class: $class,
-            target: TargetType::CLASS_TYPE,
-        )];
-
         return new AttributeMap(
             classes: [
-                'App\\MyClass' => new ClassAttributes(
-                    class: 'App\\MyClass',
+                AnnotatedService::class => new ClassAttributes(
+                    class: AnnotatedService::class,
                     structureType: StructureType::CLASS_TYPE,
                     implements: [],
                     extends: null,
-                    results: $makeResult('App\\MyClass'),
+                    results: [new AttributeResult(
+                        attribute: Injectable::class,
+                        instance: new Injectable(),
+                        arguments: [],
+                        class: AnnotatedService::class,
+                        target: TargetType::CLASS_TYPE,
+                    )],
                 ),
-                'App\\MyEnum' => new ClassAttributes(
-                    class: 'App\\MyEnum',
+                AnnotatedEnum::class => new ClassAttributes(
+                    class: AnnotatedEnum::class,
                     structureType: StructureType::ENUM_TYPE,
                     implements: [],
                     extends: null,
-                    results: $makeResult('App\\MyEnum'),
+                    results: [new AttributeResult(
+                        attribute: Injectable::class,
+                        instance: new Injectable(),
+                        arguments: [],
+                        class: AnnotatedEnum::class,
+                        target: TargetType::CLASS_TYPE,
+                    )],
                 ),
-                'App\\MyInterface' => new ClassAttributes(
-                    class: 'App\\MyInterface',
+                AnnotatedInterface::class => new ClassAttributes(
+                    class: AnnotatedInterface::class,
                     structureType: StructureType::INTERFACE_TYPE,
                     implements: [],
                     extends: null,
-                    results: $makeResult('App\\MyInterface'),
+                    results: [new AttributeResult(
+                        attribute: Injectable::class,
+                        instance: new Injectable(),
+                        arguments: [],
+                        class: AnnotatedInterface::class,
+                        target: TargetType::CLASS_TYPE,
+                    )],
                 ),
-                'App\\MyTrait' => new ClassAttributes(
-                    class: 'App\\MyTrait',
+                AnnotatedTrait::class => new ClassAttributes(
+                    class: AnnotatedTrait::class,
                     structureType: StructureType::TRAIT_TYPE,
                     implements: [],
                     extends: null,
-                    results: $makeResult('App\\MyTrait'),
+                    results: [new AttributeResult(
+                        attribute: Injectable::class,
+                        instance: new Injectable(),
+                        arguments: [],
+                        class: AnnotatedTrait::class,
+                        target: TargetType::CLASS_TYPE,
+                    )],
                 ),
             ],
             generatedAt: time(),

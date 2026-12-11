@@ -110,6 +110,7 @@ abstract class RememberTestCase extends TestCase
 
         self::assertSame(hash('sha256', $secret), $row['secret_hash'] ?? null);
         self::assertStringNotContainsString($secret, json_encode($row, JSON_THROW_ON_ERROR));
+        self::assertIsNumeric($row['expires_at']);
         self::assertSame($this->clock->at + 30 * 86400, (int) $row['expires_at']);
         self::assertEquals(new Redemption($id, 'ada', 'user', self::LAPTOP, false, false, $this->clock->at + 30 * 86400), $this->remember->proved($cookie));
 
@@ -197,7 +198,7 @@ abstract class RememberTestCase extends TestCase
         $this->devices->signOutAll('ada', 'user', null, null, 'signed_out_by_person');
         $this->clock->pass(120);
 
-        self::assertTrue($this->remember->redeem($stolen)?->copied, 'the owner coming back with the copy raises the alarm');
+        self::assertTrue($this->remember->redeem($stolen)->copied, 'the owner coming back with the copy raises the alarm');
         self::assertNull($this->remember->redeem($stolen), 'once: replaying the dead cookie raises nothing more');
     }
 
@@ -308,7 +309,9 @@ abstract class RememberTestCase extends TestCase
 
         self::assertTrue($this->known->knows('ada', 'user', self::LAPTOP));
         self::assertSame([false, false, false, false], [$this->known->knows('ADA', 'user', self::LAPTOP), $this->known->knows('ada', 'service', self::LAPTOP), $this->known->knows('ada', 'user', strtoupper(self::LAPTOP)), $this->known->knows('ada', 'user', 'not-a-device-id')]);
-        self::assertSame(3, (int) ($this->connection?->selectOne('SELECT count(*) AS n FROM iam_test_known_devices')['n'] ?? 0), 'remembering twice keeps one row');
+        $rows = $this->connection?->selectOne('SELECT count(*) AS n FROM iam_test_known_devices')['n'] ?? 0;
+        self::assertIsNumeric($rows);
+        self::assertSame(3, (int) $rows, 'remembering twice keeps one row');
 
         $this->known->carry(self::LAPTOP, self::FRESH, 'ada', 'user');
         $this->known->carry(self::LAPTOP, self::FRESH, 'ada', 'user');

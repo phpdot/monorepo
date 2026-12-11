@@ -134,6 +134,8 @@ class Router implements RequestHandlerInterface
     /**
      * Get the configured base path. Returns empty string for root deployments.
      *
+     * @phpstan-impure
+     *
      * @return string
      */
     public function getBasePath(): string

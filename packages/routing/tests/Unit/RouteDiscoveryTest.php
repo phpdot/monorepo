@@ -145,11 +145,6 @@ final class RouteDiscoveryTest extends TestCase
         self::assertNotNull($router->match('GET', ['alpha']), 'the first mount was lost');
     }
 
-    /**
-     * @param list<string> $directories
-     * @param list<string> $skip Provider short names to withhold from the container.
-     * @param list<\NET5\Platform\Routing\MountVerifier> $verifiers
-     */
     private function duplicateNameVerifier(): MountVerifierInterface
     {
         return new class implements MountVerifierInterface {
@@ -160,7 +155,11 @@ final class RouteDiscoveryTest extends TestCase
                 foreach ($router->list() as $route) {
                     $name = $route['name'];
 
-                    if ($name !== null && isset($seen[$name])) {
+                    if ($name === null) {
+                        continue;
+                    }
+
+                    if (isset($seen[$name])) {
                         throw new RoutingException("declared more than once: {$name}");
                     }
 
@@ -170,6 +169,11 @@ final class RouteDiscoveryTest extends TestCase
         };
     }
 
+    /**
+     * @param list<string> $directories
+     * @param list<string> $skip Provider short names to withhold from the container.
+     * @param list<MountVerifierInterface> $verifiers
+     */
     private function mount(
         array $directories,
         array $skip = [],

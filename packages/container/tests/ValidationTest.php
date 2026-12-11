@@ -34,6 +34,8 @@ final class ValidationTest extends TestCase
     #[Test]
     public function scopedDependingOnSingletonAllowed(): void
     {
+        $this->expectNotToPerformAssertions();
+
         $container = (new ContainerBuilder())
             ->withContextProvider(new TestContextProvider())
             ->withScopeValidation(true)
@@ -42,13 +44,13 @@ final class ValidationTest extends TestCase
                 SingletonDep::class => singleton(),
             ])
             ->build();
-
-        $this->assertNotNull($container);
     }
 
     #[Test]
     public function validationCanBeDisabled(): void
     {
+        $this->expectNotToPerformAssertions();
+
         // Should not throw even with invalid dependencies
         $container = (new ContainerBuilder())
             ->withContextProvider(new TestContextProvider())
@@ -58,8 +60,6 @@ final class ValidationTest extends TestCase
                 ScopedDependency::class => scoped(),
             ])
             ->build();
-
-        $this->assertNotNull($container);
     }
 }
 

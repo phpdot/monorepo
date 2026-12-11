@@ -13,6 +13,7 @@ use PHPdot\Attribute\Tests\Fixtures\Attributes\Injectable;
 use PHPdot\Attribute\Tests\Fixtures\Attributes\Middleware;
 use PHPdot\Attribute\Tests\Fixtures\Attributes\Route;
 use PHPdot\Attribute\Tests\Fixtures\Attributes\Validated;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedController;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -225,7 +226,7 @@ final class ClassAttributesTest extends TestCase
     private function createClassAttributes(array $results): ClassAttributes
     {
         return new ClassAttributes(
-            class: 'App\\Test\\Example',
+            class: AnnotatedController::class,
             structureType: StructureType::CLASS_TYPE,
             implements: [],
             extends: null,
@@ -233,6 +234,9 @@ final class ClassAttributesTest extends TestCase
         );
     }
 
+    /**
+     * @param class-string $attribute
+     */
     private function createResult(
         string $attribute,
         TargetType $target,
@@ -245,7 +249,7 @@ final class ClassAttributesTest extends TestCase
             attribute: $attribute,
             instance: new $attribute(...$this->getDefaultArgs($attribute)),
             arguments: [],
-            class: 'App\\Test\\Example',
+            class: AnnotatedController::class,
             target: $target,
             method: $method,
             property: $property,

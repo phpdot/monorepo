@@ -26,6 +26,14 @@ final class RecordingTracer implements TracerInterface
 
     private string $channel = 'app';
 
+    /**
+     * @return list<array{channel: string, level: string, message: string, context: array<string, mixed>}>
+     */
+    public function logged(): array
+    {
+        return $this->logs;
+    }
+
     public function channel(string $name): self
     {
         $this->channel = $name;

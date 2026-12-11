@@ -46,8 +46,6 @@ final class CoroutineContexts implements ContextProviderInterface, ContextAncest
 
     private function id(): int
     {
-        $id = Coroutine::getCid();
-
-        return is_int($id) ? $id : 0;
+        return Coroutine::getCid();
     }
 }

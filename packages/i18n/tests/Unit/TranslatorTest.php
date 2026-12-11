@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PHPdot\I18n\Tests\Unit;
 
+use ArrayObject;
+use Closure;
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
@@ -617,28 +619,32 @@ final class TranslatorTest extends TestCase
     #[Test]
     public function psr16CacheIsUsedBetweenInstances(): void
     {
-        $callCount = 0;
         $realLoader = $this->loader;
 
-        $countingLoader = new class ($callCount, $realLoader) implements LoaderInterface {
-            public function __construct(private int &$count, private LoaderInterface $inner) {}
+        $loads = new ArrayObject();
+        $recordLoad = static function (string $language) use ($loads): void {
+            $loads->append($language);
+        };
+
+        $countingLoader = new class ($realLoader, $recordLoad) implements LoaderInterface {
+            public function __construct(private LoaderInterface $inner, private Closure $recordLoad) {}
 
             public function loadAll(string $language): array
             {
-                $this->count++;
+                ($this->recordLoad)($language);
                 return $this->inner->loadAll($language);
             }
         };
 
         $t1 = new Translator($countingLoader, $this->cache, new I18nConfig(default: 'en', supported: ['en'], paths: [__DIR__ . '/../Fixtures/lang']));
         $t1->translate('messages.welcome', ['name' => 'A']);
-        self::assertSame(1, $callCount);
+        self::assertCount(1, $loads);
 
         // Second instance shares the same PSR-16 cache
         $t2 = new Translator($countingLoader, $this->cache, new I18nConfig(default: 'en', supported: ['en'], paths: [__DIR__ . '/../Fixtures/lang']));
         $t2->translate('messages.goodbye');
         // Loader should NOT be called again — PSR-16 cache hit
-        self::assertSame(1, $callCount);
+        self::assertCount(1, $loads);
     }
 
     #[Test]
@@ -702,11 +708,10 @@ final class TranslatorTest extends TestCase
     #[Test]
     public function clearCacheForNonLoadedLanguageDoesNotError(): void
     {
+        $this->expectNotToPerformAssertions();
+
         $translator = $this->createTranslator();
         $translator->clearCache('ar');
-
-        // Should not throw
-        self::assertTrue(true);
     }
 
     // --- getters ---

@@ -27,7 +27,7 @@ final class MatchedRouteTest extends TestCase
     {
         $request = RequestFactory::create('GET', '/users/42');
 
-        $this->assertNull(MatchedRoute::from($request));
+        self::assertNull(MatchedRoute::from($request));
     }
 
     #[Test]
@@ -42,9 +42,9 @@ final class MatchedRouteTest extends TestCase
 
         $matched = MatchedRoute::from($request);
 
-        $this->assertNotNull($matched);
-        $this->assertSame($route, $matched->route);
-        $this->assertSame($params, $matched->parameters);
+        self::assertNotNull($matched);
+        self::assertSame($route, $matched->route);
+        self::assertSame($params, $matched->parameters);
     }
 
     #[Test]
@@ -57,8 +57,8 @@ final class MatchedRouteTest extends TestCase
 
         $matched = MatchedRoute::from($request);
 
-        $this->assertNotNull($matched);
-        $this->assertSame([], $matched->parameters);
+        self::assertNotNull($matched);
+        self::assertSame([], $matched->parameters);
     }
 
     #[Test]
@@ -67,7 +67,7 @@ final class MatchedRouteTest extends TestCase
         $request = RequestFactory::create('GET', '/users/42')
             ->withAttribute(Router::ROUTE_ATTRIBUTE, 'not-a-route');
 
-        $this->assertNull(MatchedRoute::from($request));
+        self::assertNull(MatchedRoute::from($request));
     }
 
     #[Test]
@@ -81,9 +81,9 @@ final class MatchedRouteTest extends TestCase
 
         $matched = MatchedRoute::from($request);
 
-        $this->assertNotNull($matched);
-        $this->assertSame('users.show', $matched->getName());
-        $this->assertSame('users/{id}', $matched->getPattern());
-        $this->assertSame(['GET'], $matched->getMethods());
+        self::assertNotNull($matched);
+        self::assertSame('users.show', $matched->getName());
+        self::assertSame('users/{id}', $matched->getPattern());
+        self::assertSame(['GET'], $matched->getMethods());
     }
 }

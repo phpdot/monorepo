@@ -18,8 +18,8 @@ declare(strict_types=1);
  */
 
 $port = (int) ($argv[1] ?? 0);
-$scenario = (string) ($argv[2] ?? '');
-$requestsPath = (string) ($argv[3] ?? '');
+$scenario = $argv[2] ?? '';
+$requestsPath = $argv[3] ?? '';
 
 if ($port <= 0 || $scenario === '' || $requestsPath === '') {
     fwrite(STDERR, "usage: provider_runner.php <port> <scenario> <requestsJsonl>\n");
@@ -62,10 +62,10 @@ function readRequest($connection): null|array
     }
 
     [$head, $body] = explode("\r\n\r\n", $buffer, 2) + ['', ''];
-    $lines = explode("\r\n", (string) $head);
-    $requestLine = array_shift($lines) ?? '';
+    $lines = explode("\r\n", $head);
+    $requestLine = array_shift($lines);
 
-    while (strlen((string) $body) < (int) (preg_match('/Content-Length: (\d+)/i', (string) $head, $found) ? $found[1] : 0)) {
+    while (strlen($body) < (int) (preg_match('/Content-Length: (\d+)/i', $head, $found) === 1 ? $found[1] : 0)) {
         $chunk = fread($connection, 4096);
 
         if ($chunk === false || $chunk === '') {
@@ -77,7 +77,7 @@ function readRequest($connection): null|array
 
     [$method, $path] = explode(' ', $requestLine) + ['', ''];
 
-    return ['method' => $method, 'path' => $path, 'headers' => $lines, 'body' => (string) $body];
+    return ['method' => $method, 'path' => $path, 'headers' => $lines, 'body' => $body];
 }
 
 /**

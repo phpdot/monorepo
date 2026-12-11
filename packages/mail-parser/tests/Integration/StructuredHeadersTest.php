@@ -22,16 +22,19 @@ final class StructuredHeadersTest extends TestCase
 {
     private function fixture(string $name): string
     {
-        return file_get_contents(__DIR__ . '/../Fixtures/' . $name);
+        $contents = file_get_contents(__DIR__ . '/../Fixtures/' . $name);
+        self::assertIsString($contents);
+
+        return $contents;
     }
 
     public function testReceivedHopsParsed(): void
     {
         $email = MailParser::parse($this->fixture('auth-headers.eml'));
 
-        $this->assertCount(2, $email->received);
-        $this->assertInstanceOf(ReceivedHop::class, $email->received[0]);
-        $this->assertInstanceOf(ReceivedHop::class, $email->received[1]);
+        self::assertCount(2, $email->received);
+        self::assertInstanceOf(ReceivedHop::class, $email->received[0]);
+        self::assertInstanceOf(ReceivedHop::class, $email->received[1]);
     }
 
     public function testFirstReceivedHopDetails(): void
@@ -39,14 +42,14 @@ final class StructuredHeadersTest extends TestCase
         $email = MailParser::parse($this->fixture('auth-headers.eml'));
 
         $hop = $email->received[0];
-        $this->assertSame('mail-sor-f41.google.com', $hop->from);
-        $this->assertSame('209.85.220.41', $hop->fromIp);
-        $this->assertSame('mx.example.com', $hop->by);
-        $this->assertSame('ESMTPS', $hop->with);
-        $this->assertSame('recipient@example.com', $hop->for);
-        $this->assertNotNull($hop->date);
-        $this->assertSame('2024-01-15', $hop->date->format('Y-m-d'));
-        $this->assertNotEmpty($hop->raw);
+        self::assertSame('mail-sor-f41.google.com', $hop->from);
+        self::assertSame('209.85.220.41', $hop->fromIp);
+        self::assertSame('mx.example.com', $hop->by);
+        self::assertSame('ESMTPS', $hop->with);
+        self::assertSame('recipient@example.com', $hop->for);
+        self::assertNotNull($hop->date);
+        self::assertSame('2024-01-15', $hop->date->format('Y-m-d'));
+        self::assertNotEmpty($hop->raw);
     }
 
     public function testSecondReceivedHopDetails(): void
@@ -54,29 +57,29 @@ final class StructuredHeadersTest extends TestCase
         $email = MailParser::parse($this->fixture('auth-headers.eml'));
 
         $hop = $email->received[1];
-        $this->assertSame('sender-server.example.com', $hop->from);
-        $this->assertSame('192.168.1.100', $hop->fromIp);
-        $this->assertSame('mail-sor-f41.google.com', $hop->by);
-        $this->assertSame('SMTP', $hop->with);
+        self::assertSame('sender-server.example.com', $hop->from);
+        self::assertSame('192.168.1.100', $hop->fromIp);
+        self::assertSame('mail-sor-f41.google.com', $hop->by);
+        self::assertSame('SMTP', $hop->with);
     }
 
     public function testDkimSignatureParsed(): void
     {
         $email = MailParser::parse($this->fixture('auth-headers.eml'));
 
-        $this->assertCount(1, $email->dkim);
-        $this->assertInstanceOf(DkimSignature::class, $email->dkim[0]);
+        self::assertCount(1, $email->dkim);
+        self::assertInstanceOf(DkimSignature::class, $email->dkim[0]);
 
         $dkim = $email->dkim[0];
-        $this->assertSame('1', $dkim->version);
-        $this->assertSame('rsa-sha256', $dkim->algorithm);
-        $this->assertSame('example.com', $dkim->domain);
-        $this->assertSame('selector2024', $dkim->selector);
-        $this->assertSame('relaxed/relaxed', $dkim->canonicalization);
-        $this->assertSame('from:to:subject:date:message-id', $dkim->headers);
-        $this->assertNotNull($dkim->signature);
-        $this->assertNotNull($dkim->bodyHash);
-        $this->assertNotEmpty($dkim->raw);
+        self::assertSame('1', $dkim->version);
+        self::assertSame('rsa-sha256', $dkim->algorithm);
+        self::assertSame('example.com', $dkim->domain);
+        self::assertSame('selector2024', $dkim->selector);
+        self::assertSame('relaxed/relaxed', $dkim->canonicalization);
+        self::assertSame('from:to:subject:date:message-id', $dkim->headers);
+        self::assertNotNull($dkim->signature);
+        self::assertNotNull($dkim->bodyHash);
+        self::assertNotEmpty($dkim->raw);
     }
 
     public function testDkimSignatureWhitespaceStripped(): void
@@ -85,57 +88,57 @@ final class StructuredHeadersTest extends TestCase
 
         $dkim = $email->dkim[0];
         // b= and bh= should have whitespace stripped (base64 folding)
-        $this->assertStringNotContainsString(' ', $dkim->signature ?? '');
-        $this->assertStringNotContainsString("\n", $dkim->signature ?? '');
-        $this->assertStringNotContainsString(' ', $dkim->bodyHash ?? '');
+        self::assertStringNotContainsString(' ', $dkim->signature ?? '');
+        self::assertStringNotContainsString("\n", $dkim->signature ?? '');
+        self::assertStringNotContainsString(' ', $dkim->bodyHash ?? '');
     }
 
     public function testSpfResultParsed(): void
     {
         $email = MailParser::parse($this->fixture('auth-headers.eml'));
 
-        $this->assertNotNull($email->spf);
-        $this->assertInstanceOf(SpfResult::class, $email->spf);
-        $this->assertSame('pass', $email->spf->result);
-        $this->assertSame('209.85.220.41', $email->spf->ip);
-        $this->assertSame('example.com', $email->spf->domain);
-        $this->assertNotEmpty($email->spf->raw);
+        self::assertNotNull($email->spf);
+        self::assertInstanceOf(SpfResult::class, $email->spf);
+        self::assertSame('pass', $email->spf->result);
+        self::assertSame('209.85.220.41', $email->spf->ip);
+        self::assertSame('example.com', $email->spf->domain);
+        self::assertNotEmpty($email->spf->raw);
     }
 
     public function testAuthenticationResultsParsed(): void
     {
         $email = MailParser::parse($this->fixture('auth-headers.eml'));
 
-        $this->assertCount(1, $email->authResults);
-        $this->assertInstanceOf(AuthResult::class, $email->authResults[0]);
+        self::assertCount(1, $email->authResults);
+        self::assertInstanceOf(AuthResult::class, $email->authResults[0]);
 
         $auth = $email->authResults[0];
-        $this->assertSame('mx.example.com', $auth->server);
-        $this->assertSame('pass', $auth->dkim);
-        $this->assertSame('example.com', $auth->dkimDomain);
-        $this->assertSame('pass', $auth->spf);
-        $this->assertSame('sender@example.com', $auth->spfDomain);
-        $this->assertSame('pass', $auth->dmarc);
-        $this->assertSame('example.com', $auth->dmarcDomain);
-        $this->assertNotEmpty($auth->raw);
+        self::assertSame('mx.example.com', $auth->server);
+        self::assertSame('pass', $auth->dkim);
+        self::assertSame('example.com', $auth->dkimDomain);
+        self::assertSame('pass', $auth->spf);
+        self::assertSame('sender@example.com', $auth->spfDomain);
+        self::assertSame('pass', $auth->dmarc);
+        self::assertSame('example.com', $auth->dmarcDomain);
+        self::assertNotEmpty($auth->raw);
     }
 
     public function testNoAuthHeadersReturnsEmptyDefaults(): void
     {
         $email = MailParser::parse($this->fixture('simple-text.eml'));
 
-        $this->assertSame([], $email->dkim);
-        $this->assertNull($email->spf);
-        $this->assertSame([], $email->authResults);
+        self::assertSame([], $email->dkim);
+        self::assertNull($email->spf);
+        self::assertSame([], $email->authResults);
     }
 
     public function testReceivedHopsFromManyReceivedFixture(): void
     {
         $email = MailParser::parse($this->fixture('many-received-headers.eml'));
 
-        $this->assertGreaterThanOrEqual(50, count($email->received));
-        $this->assertInstanceOf(ReceivedHop::class, $email->received[0]);
-        $this->assertNotEmpty($email->received[0]->raw);
+        self::assertGreaterThanOrEqual(50, count($email->received));
+        self::assertInstanceOf(ReceivedHop::class, $email->received[0]);
+        self::assertNotEmpty($email->received[0]->raw);
     }
 
     public function testHeaderConvenienceMethods(): void
@@ -143,19 +146,17 @@ final class StructuredHeadersTest extends TestCase
         $email = MailParser::parse($this->fixture('auth-headers.eml'));
 
         // header() returns single value
-        $this->assertSame('Email with authentication headers', $email->header('Subject'));
-        $this->assertNull($email->header('X-NonExistent'));
+        self::assertSame('Email with authentication headers', $email->header('Subject'));
+        self::assertNull($email->header('X-NonExistent'));
 
         // hasHeader()
-        $this->assertTrue($email->hasHeader('DKIM-Signature'));
-        $this->assertTrue($email->hasHeader('Received-SPF'));
-        $this->assertFalse($email->hasHeader('X-NonExistent'));
+        self::assertTrue($email->hasHeader('DKIM-Signature'));
+        self::assertTrue($email->hasHeader('Received-SPF'));
+        self::assertFalse($email->hasHeader('X-NonExistent'));
 
         // headerAll() for multi-value
         $received = $email->headerAll('Received');
-        $this->assertCount(2, $received);
-        $this->assertIsString($received[0]);
-        $this->assertIsString($received[1]);
+        self::assertCount(2, $received);
     }
 
     public function testReferencesParseAsArray(): void
@@ -168,44 +169,46 @@ final class StructuredHeadersTest extends TestCase
 
         $email = MailParser::parse($raw);
 
-        $this->assertSame('msg2@example.com', $email->inReplyTo);
-        $this->assertCount(2, $email->references);
-        $this->assertSame('msg1@example.com', $email->references[0]);
-        $this->assertSame('msg2@example.com', $email->references[1]);
+        self::assertSame('msg2@example.com', $email->inReplyTo);
+        self::assertCount(2, $email->references);
+        self::assertSame('msg1@example.com', $email->references[0]);
+        self::assertSame('msg2@example.com', $email->references[1]);
     }
 
     public function testEmptyReferencesIsEmptyArray(): void
     {
         $email = MailParser::parse($this->fixture('simple-text.eml'));
 
-        $this->assertSame([], $email->references);
+        self::assertSame([], $email->references);
     }
 
     public function testStreamingParityForAuthHeaders(): void
     {
         $path = __DIR__ . '/../Fixtures/auth-headers.eml';
         $raw = file_get_contents($path);
+        self::assertIsString($raw);
 
         $stringEmail = MailParser::parse($raw);
 
         $stream = fopen($path, 'r');
+        self::assertIsResource($stream);
         $parser = new MailParser();
         $streamEmail = $parser->parseStream($stream);
         fclose($stream);
 
         // Verify structured headers match
-        $this->assertCount(count($stringEmail->received), $streamEmail->received);
-        $this->assertCount(count($stringEmail->dkim), $streamEmail->dkim);
+        self::assertCount(count($stringEmail->received), $streamEmail->received);
+        self::assertCount(count($stringEmail->dkim), $streamEmail->dkim);
 
         if ($stringEmail->spf !== null) {
-            $this->assertNotNull($streamEmail->spf);
-            $this->assertSame($stringEmail->spf->result, $streamEmail->spf->result);
-            $this->assertSame($stringEmail->spf->ip, $streamEmail->spf->ip);
+            self::assertNotNull($streamEmail->spf);
+            self::assertSame($stringEmail->spf->result, $streamEmail->spf->result);
+            self::assertSame($stringEmail->spf->ip, $streamEmail->spf->ip);
         }
 
-        $this->assertCount(count($stringEmail->authResults), $streamEmail->authResults);
+        self::assertCount(count($stringEmail->authResults), $streamEmail->authResults);
         if (count($stringEmail->authResults) > 0) {
-            $this->assertSame(
+            self::assertSame(
                 $stringEmail->authResults[0]->dkim,
                 $streamEmail->authResults[0]->dkim,
             );

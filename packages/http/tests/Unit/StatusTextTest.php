@@ -55,7 +55,7 @@ final class StatusTextTest extends TestCase
         $found = false;
 
         foreach (StatusText::MAP as $code => $text) {
-            if ($code >= 100 && $code < 200) {
+            if ($code < 200) {
                 self::assertNotSame('', $text);
                 $found = true;
             }
@@ -115,7 +115,7 @@ final class StatusTextTest extends TestCase
         $found = false;
 
         foreach (StatusText::MAP as $code => $text) {
-            if ($code >= 500 && $code < 600) {
+            if ($code >= 500) {
                 self::assertNotSame('', $text);
                 $found = true;
             }

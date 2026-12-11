@@ -28,7 +28,9 @@ final class PathInstallerTest extends TestCase
 
     private function removeTree(string $dir): void
     {
-        foreach (glob($dir . '/*') ?: [] as $entry) {
+        $entries = glob($dir . '/*');
+
+        foreach ($entries === false ? [] : $entries as $entry) {
             if (is_dir($entry)) {
                 $this->removeTree($entry);
             } else {
@@ -52,6 +54,7 @@ final class PathInstallerTest extends TestCase
         self::assertSame('phpdot/path: set base to /abs/root', $message);
 
         $config = require $this->dir . '/path.php';
+        self::assertIsArray($config);
         self::assertSame('/abs/root', $config['base']);
         self::assertSame('{path.base}/config', $config['config']);
     }
@@ -76,6 +79,7 @@ final class PathInstallerTest extends TestCase
 
         $canonicalRoot = (string) realpath($root);
         $config = require $configDir . '/path.php';
+        self::assertIsArray($config);
         self::assertSame($canonicalRoot, $config['base'], 'the expression evaluates to the root from where the file lives');
 
         self::assertNull(PathInstaller::install($root, $configDir), 'idempotent: the written form no longer matches');

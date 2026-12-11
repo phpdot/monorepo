@@ -50,7 +50,7 @@ final class ReloadAppliesCodeChangesTest extends ServerTestCase
         self::assertSame('alpha', $this->bodyOf($response), 'boot-time code must serve before the edit');
 
         $this->writePayload('beta');
-        posix_kill(proc_get_status($this->process)['pid'], SIGUSR1);
+        posix_kill(proc_get_status($this->runner())['pid'], SIGUSR1);
 
         $deadline = microtime(true) + 8.0;
         $body = '';
@@ -72,7 +72,7 @@ final class ReloadAppliesCodeChangesTest extends ServerTestCase
             . 'something loaded the app pre-fork and froze it into worker memory',
         );
 
-        self::assertTrue(proc_get_status($this->process)['running'], 'the server must survive the reload');
+        self::assertTrue(proc_get_status($this->runner())['running'], 'the server must survive the reload');
     }
 
     /**

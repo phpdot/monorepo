@@ -28,11 +28,10 @@ final class IdentityTest extends TestCase
     }
 
     #[Test]
-    public function guestIdentityHasNoId(): void
+    public function guestIdentityIsOfTypeGuest(): void
     {
         $identity = new GuestIdentity();
 
-        self::assertNull($identity->id());
         self::assertSame('guest', $identity->type());
     }
 

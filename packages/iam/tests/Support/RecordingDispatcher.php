@@ -23,6 +23,14 @@ final class RecordingDispatcher implements EventDispatcherInterface
 
     public bool $fails = false;
 
+    /**
+     * @return list<object>
+     */
+    public function dispatched(): array
+    {
+        return $this->events;
+    }
+
     public function dispatch(object $event): object
     {
         if ($this->fails) {

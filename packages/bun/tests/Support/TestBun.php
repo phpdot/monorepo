@@ -92,7 +92,9 @@ final class TestBun
             return;
         }
 
-        foreach (scandir($dir) ?: [] as $entry) {
+        $entries = scandir($dir);
+
+        foreach ($entries === false ? [] : $entries as $entry) {
             if ($entry === '.' || $entry === '..') {
                 continue;
             }

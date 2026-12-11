@@ -29,7 +29,7 @@ trait RequiresMongo
             $probe->connect();
             $probe->close();
         } catch (\Throwable $e) {
-            $this->markTestSkipped('MongoDB is not available: ' . $e->getMessage());
+            self::markTestSkipped('MongoDB is not available: ' . $e->getMessage());
         }
     }
 
@@ -38,9 +38,18 @@ trait RequiresMongo
         int $maxRetries = 3,
         string $database = 'phpdot_test',
     ): MongoConfig {
+        $host = getenv('MONGO_HOST');
+        if ($host === false || $host === '') {
+            $host = 'localhost';
+        }
+        $port = (int) getenv('MONGO_PORT');
+        if ($port === 0) {
+            $port = 27017;
+        }
+
         return new MongoConfig(
-            hosts: getenv('MONGO_HOST') ?: 'localhost',
-            port: (int) (getenv('MONGO_PORT') ?: 27017),
+            hosts: $host,
+            port: $port,
             database: $database,
             timeoutMs: $timeoutMs,
             maxRetries: $maxRetries,

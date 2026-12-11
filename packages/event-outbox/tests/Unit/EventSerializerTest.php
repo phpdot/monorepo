@@ -65,6 +65,7 @@ final class EventSerializerTest extends TestCase
         $opened = $serializer->deserialize(Everything::class, $payload);
 
         self::assertEquals($sent, $opened);
+        self::assertInstanceOf(Everything::class, $opened);
         self::assertSame(2.0, $opened->ratio);
         self::assertNull($opened->note);
         self::assertJson($payload);

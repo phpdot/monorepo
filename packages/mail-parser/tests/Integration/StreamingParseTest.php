@@ -26,30 +26,31 @@ final class StreamingParseTest extends TestCase
     {
         $path = __DIR__ . '/../Fixtures/' . $fixture;
         $raw = file_get_contents($path);
+        self::assertIsString($raw);
 
         // String-based parse
         $stringEmail = MailParser::parse($raw);
 
         // Stream-based parse
         $stream = fopen($path, 'r');
-        $this->assertNotFalse($stream);
+        self::assertNotFalse($stream);
         $parser = new MailParser();
         $streamEmail = $parser->parseStream($stream);
         fclose($stream);
 
         // Compare all fields
-        $this->assertSame($stringEmail->subject, $streamEmail->subject, "Subject mismatch for {$fixture}");
-        $this->assertSame($stringEmail->messageId, $streamEmail->messageId, "Message-ID mismatch for {$fixture}");
-        $this->assertSame($stringEmail->inReplyTo, $streamEmail->inReplyTo, "In-Reply-To mismatch for {$fixture}");
+        self::assertSame($stringEmail->subject, $streamEmail->subject, "Subject mismatch for {$fixture}");
+        self::assertSame($stringEmail->messageId, $streamEmail->messageId, "Message-ID mismatch for {$fixture}");
+        self::assertSame($stringEmail->inReplyTo, $streamEmail->inReplyTo, "In-Reply-To mismatch for {$fixture}");
 
         // Compare from address
-        $this->assertSame(
+        self::assertSame(
             $stringEmail->from === null,
             $streamEmail->from === null,
             "From null mismatch for {$fixture}",
         );
         if ($stringEmail->from !== null) {
-            $this->assertSame(
+            self::assertSame(
                 (string) $stringEmail->from,
                 (string) $streamEmail->from,
                 "From mismatch for {$fixture}",
@@ -57,23 +58,23 @@ final class StreamingParseTest extends TestCase
         }
 
         // Compare to addresses
-        $this->assertSame(
+        self::assertSame(
             count($stringEmail->to),
             count($streamEmail->to),
             "To count mismatch for {$fixture}",
         );
 
         // Compare text body
-        $this->assertSame($stringEmail->text, $streamEmail->text, "Text body mismatch for {$fixture}");
+        self::assertSame($stringEmail->text, $streamEmail->text, "Text body mismatch for {$fixture}");
 
         // Compare HTML body
-        $this->assertSame($stringEmail->html, $streamEmail->html, "HTML body mismatch for {$fixture}");
+        self::assertSame($stringEmail->html, $streamEmail->html, "HTML body mismatch for {$fixture}");
 
         // Compare calendar
-        $this->assertSame($stringEmail->calendar, $streamEmail->calendar, "Calendar mismatch for {$fixture}");
+        self::assertSame($stringEmail->calendar, $streamEmail->calendar, "Calendar mismatch for {$fixture}");
 
         // Compare attachment count
-        $this->assertSame(
+        self::assertSame(
             count($stringEmail->attachments),
             count($streamEmail->attachments),
             "Attachment count mismatch for {$fixture}",
@@ -83,15 +84,20 @@ final class StreamingParseTest extends TestCase
         for ($i = 0; $i < count($stringEmail->attachments); $i++) {
             $sAtt = $stringEmail->attachments[$i];
             $tAtt = $streamEmail->attachments[$i];
-            $this->assertSame($sAtt->filename, $tAtt->filename, "Attachment[$i] filename mismatch for {$fixture}");
-            $this->assertSame($sAtt->mimeType, $tAtt->mimeType, "Attachment[$i] mimeType mismatch for {$fixture}");
-            $this->assertSame($sAtt->disposition, $tAtt->disposition, "Attachment[$i] disposition mismatch for {$fixture}");
-            $this->assertSame($sAtt->contentId, $tAtt->contentId, "Attachment[$i] contentId mismatch for {$fixture}");
-            $this->assertSame($sAtt->size, $tAtt->size, "Attachment[$i] size mismatch for {$fixture}");
-            $this->assertSame($sAtt->content(), $tAtt->content(), "Attachment[$i] content mismatch for {$fixture}");
+            self::assertNotNull($tAtt);
+            self::assertNotNull($sAtt);
+            self::assertSame($sAtt->filename, $tAtt->filename, "Attachment[$i] filename mismatch for {$fixture}");
+            self::assertSame($sAtt->mimeType, $tAtt->mimeType, "Attachment[$i] mimeType mismatch for {$fixture}");
+            self::assertSame($sAtt->disposition, $tAtt->disposition, "Attachment[$i] disposition mismatch for {$fixture}");
+            self::assertSame($sAtt->contentId, $tAtt->contentId, "Attachment[$i] contentId mismatch for {$fixture}");
+            self::assertSame($sAtt->size, $tAtt->size, "Attachment[$i] size mismatch for {$fixture}");
+            self::assertSame($sAtt->content(), $tAtt->content(), "Attachment[$i] content mismatch for {$fixture}");
         }
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
     public static function fixtureProvider(): array
     {
         return [
@@ -130,6 +136,7 @@ final class StreamingParseTest extends TestCase
         $raw .= "--b3--\r\n--b2--\r\n--b1--\r\n";
 
         $stream = fopen('php://memory', 'r+');
+        self::assertIsResource($stream);
         fwrite($stream, $raw);
         rewind($stream);
 
@@ -146,6 +153,7 @@ final class StreamingParseTest extends TestCase
         $raw = "Subject: Test\r\n\r\n" . str_repeat('A', 200);
 
         $stream = fopen('php://memory', 'r+');
+        self::assertIsResource($stream);
         fwrite($stream, $raw);
         rewind($stream);
 
@@ -158,13 +166,14 @@ final class StreamingParseTest extends TestCase
     public function testStreamingEmptyStream(): void
     {
         $stream = fopen('php://memory', 'r+');
+        self::assertIsResource($stream);
 
         $parser = new MailParser();
         $email = $parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertNull($email->subject);
-        $this->assertNull($email->from);
+        self::assertNull($email->subject);
+        self::assertNull($email->from);
     }
 
     public function testStreamingMemoryBaseline(): void
@@ -188,6 +197,7 @@ final class StreamingParseTest extends TestCase
         $raw .= "--memtest--\r\n";
 
         $stream = fopen('php://memory', 'r+');
+        self::assertIsResource($stream);
         fwrite($stream, $raw);
         rewind($stream);
 
@@ -195,10 +205,11 @@ final class StreamingParseTest extends TestCase
         $email = $parser->parseStream($stream);
         fclose($stream);
 
-        $this->assertSame('Memory test', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('test.bin', $email->attachments[0]->filename);
-        $this->assertGreaterThan(0, $email->attachments[0]->size);
+        self::assertSame('Memory test', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('test.bin', $email->attachments[0]->filename);
+        self::assertGreaterThan(0, $email->attachments[0]->size);
     }
 }

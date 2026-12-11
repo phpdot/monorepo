@@ -39,8 +39,14 @@ final class Mailpit
      */
     public static function fromEnv(): self
     {
-        $host = getenv('MAILPIT_HOST') ?: '127.0.0.1';
-        $port = (int) (getenv('MAILPIT_HTTP_PORT') ?: 8025);
+        $host = getenv('MAILPIT_HOST');
+        if ($host === false || $host === '') {
+            $host = '127.0.0.1';
+        }
+        $port = (int) getenv('MAILPIT_HTTP_PORT');
+        if ($port === 0) {
+            $port = 8025;
+        }
 
         return new self("http://{$host}:{$port}");
     }
@@ -80,7 +86,7 @@ final class Mailpit
             throw new RuntimeException('Mailpit returned no messages array.');
         }
 
-        return array_values($messages);
+        return array_values(array_map(self::object(...), $messages));
     }
 
     /**
@@ -104,7 +110,15 @@ final class Mailpit
      */
     public function headers(string $id): array
     {
-        return self::decode($this->request('GET', "/api/v1/message/{$id}/headers"));
+        $headers = [];
+        foreach (self::decode($this->request('GET', "/api/v1/message/{$id}/headers")) as $name => $values) {
+            if (!is_array($values) || !array_is_list($values)) {
+                throw new RuntimeException("Mailpit returned a non-list value for header {$name}.");
+            }
+            $headers[$name] = array_map(self::string(...), $values);
+        }
+
+        return $headers;
     }
 
     /**
@@ -170,11 +184,42 @@ final class Mailpit
      */
     private static function decode(string $raw): array
     {
-        $decoded = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
-        if (!is_array($decoded)) {
+        return self::object(json_decode($raw, true, 8, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param mixed $value
+     *
+     * @return array<string, mixed>
+     */
+    private static function object(mixed $value): array
+    {
+        if (!is_array($value)) {
             throw new RuntimeException('Mailpit replied with a non-object JSON body.');
         }
 
-        return $decoded;
+        $object = [];
+        foreach ($value as $key => $item) {
+            if (!is_string($key)) {
+                throw new RuntimeException('Mailpit replied with a non-object JSON body.');
+            }
+            $object[$key] = $item;
+        }
+
+        return $object;
+    }
+
+    /**
+     * @param mixed $value
+     *
+     * @return string
+     */
+    private static function string(mixed $value): string
+    {
+        if (!is_string($value)) {
+            throw new RuntimeException('Mailpit replied with a non-string JSON value.');
+        }
+
+        return $value;
     }
 }

@@ -120,7 +120,12 @@ final class SmtpRelayTransportTest extends TestCase
     {
         $lines = [];
 
-        foreach (file($this->log, FILE_IGNORE_NEW_LINES) ?: [] as $encoded) {
+        $encodedLines = file($this->log, FILE_IGNORE_NEW_LINES);
+        if ($encodedLines === false) {
+            $encodedLines = [];
+        }
+
+        foreach ($encodedLines as $encoded) {
             $line = json_decode($encoded);
             if (is_string($line)) {
                 $lines[] = $line;

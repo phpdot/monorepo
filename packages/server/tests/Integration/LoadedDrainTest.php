@@ -25,7 +25,8 @@ final class LoadedDrainTest extends ServerTestCase
     #[Test]
     public function sigtermUnderLoadCompletesWorkAndExitsFast(): void
     {
-        $redisPort = (int) (getenv('REDIS_PORT') ?: 6380);
+        $redisPortEnv = getenv('REDIS_PORT');
+        $redisPort = $redisPortEnv === false || $redisPortEnv === '' ? 6380 : (int) $redisPortEnv;
         $probe = @fsockopen('127.0.0.1', $redisPort, $errno, $errstr, 0.5);
 
         if ($probe === false) {
@@ -101,9 +102,7 @@ final class LoadedDrainTest extends ServerTestCase
         $deadline = microtime(true) + $seconds;
 
         while (microtime(true) < $deadline) {
-            if (proc_get_status($this->process)['running'] === false) {
-                self::assertTrue(true);
-
+            if (proc_get_status($this->runner())['running'] === false) {
                 return;
             }
 

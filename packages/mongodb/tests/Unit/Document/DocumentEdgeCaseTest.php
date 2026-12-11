@@ -44,6 +44,9 @@ final class DocumentEdgeCaseTest extends TestCase
             ],
         ]);
 
+        self::assertInstanceOf(Document::class, $doc->level1);
+        self::assertInstanceOf(Document::class, $doc->level1->level2);
+        self::assertInstanceOf(Document::class, $doc->level1->level2->level3);
         self::assertSame('deep', $doc->level1->level2->level3->value);
     }
 
@@ -254,6 +257,7 @@ final class DocumentEdgeCaseTest extends TestCase
         $doc = new Document(['refs' => [$id1, $id2]]);
 
         $array = $doc->toArray();
+        self::assertIsArray($array['refs']);
         self::assertSame((string) $id1, $array['refs'][0]);
         self::assertSame((string) $id2, $array['refs'][1]);
     }

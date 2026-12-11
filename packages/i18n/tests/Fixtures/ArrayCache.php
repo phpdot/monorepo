@@ -47,9 +47,16 @@ final class ArrayCache implements CacheInterface
         return $result;
     }
 
+    /**
+     * @param iterable<mixed> $values
+     */
     public function setMultiple(iterable $values, null|int|\DateInterval $ttl = null): bool
     {
         foreach ($values as $key => $value) {
+            if (!is_string($key)) {
+                throw new \InvalidArgumentException('Cache keys must be strings.');
+            }
+
             $this->set($key, $value, $ttl);
         }
 

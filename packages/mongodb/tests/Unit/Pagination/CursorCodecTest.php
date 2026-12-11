@@ -51,7 +51,7 @@ final class CursorCodecTest extends TestCase
         $cursor = CursorCodec::encode(new ObjectId());
 
         self::assertNotFalse(base64_decode($cursor, true));
-        self::assertStringContainsString('$oid', (string) base64_decode($cursor, true));
+        self::assertStringContainsString('$oid', base64_decode($cursor, true));
     }
 
     #[Test]

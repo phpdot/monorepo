@@ -51,6 +51,9 @@ final class McpEndpointTest extends TestCase
 
         $decoded = json_decode((string) $response->getBody(), true, 32);
 
+        self::assertIsArray($decoded);
+        self::assertIsArray($decoded['result']);
+        self::assertIsArray($decoded['result']['serverInfo']);
         self::assertSame('endpoint-test-server', $decoded['result']['serverInfo']['name']);
         self::assertNotSame('', $response->getHeaderLine('Mcp-Session-Id'));
     }
@@ -67,7 +70,7 @@ final class McpEndpointTest extends TestCase
         return new ServerRequest('POST', '/mcp')
             ->withHeader('Content-Type', 'application/json')
             ->withHeader('Accept', 'application/json, text/event-stream')
-            ->withBody($factory->createStream((string) json_encode($message, JSON_THROW_ON_ERROR)));
+            ->withBody($factory->createStream(json_encode($message, JSON_THROW_ON_ERROR)));
     }
 
     /**

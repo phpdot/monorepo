@@ -51,6 +51,7 @@ final class ConfigurationArrayAccessTest extends TestCase
         self::assertIsArray($connections);
         self::assertArrayHasKey('mysql', $connections);
         self::assertArrayHasKey('redis', $connections);
+        self::assertIsArray($connections['mysql']);
         self::assertSame('127.0.0.1', $connections['mysql']['host']);
     }
 

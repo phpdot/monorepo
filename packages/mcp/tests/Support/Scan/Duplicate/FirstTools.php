@@ -11,6 +11,9 @@ use PHPdot\Mcp\Tool\AsTool;
  */
 final class FirstTools
 {
+    /**
+     * @return array<string, mixed>
+     */
     #[AsTool(name: 'clashing_tool', permission: 'a.view', description: 'First.')]
     public function first(): array
     {

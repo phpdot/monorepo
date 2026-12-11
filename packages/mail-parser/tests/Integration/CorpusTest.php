@@ -59,7 +59,12 @@ final class CorpusTest extends TestCase
      */
     public static function messages(): iterable
     {
-        foreach (glob(self::CORPUS . '/*.eml') ?: [] as $path) {
+        $paths = glob(self::CORPUS . '/*.eml');
+        if ($paths === false) {
+            $paths = [];
+        }
+
+        foreach ($paths as $path) {
             yield basename($path, '.eml') => [$path];
         }
     }

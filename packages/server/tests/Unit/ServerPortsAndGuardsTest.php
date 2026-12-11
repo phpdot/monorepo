@@ -33,7 +33,6 @@ final class ServerPortsAndGuardsTest extends TestCase
         $server->attach($this->transport('::1', $port, SWOOLE_SOCK_TCP6));
 
         $server->ensurePortsAvailable();
-        self::assertTrue(true, 'a free IPv6 port must not read as occupied');
     }
 
     #[Test]
@@ -96,7 +95,6 @@ final class ServerPortsAndGuardsTest extends TestCase
 
         try {
             $server->ensurePortsAvailable();
-            self::assertTrue(true, 'UDP transports must not be TCP-probed');
         } finally {
             fclose($holder);
         }

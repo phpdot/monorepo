@@ -56,7 +56,7 @@ final class SignedInEdgeTest extends TestCase
 
         $authenticator->authenticate(new UserIdentity('alice'));
         $middleware->process(new ServerRequest('GET', 'https://app.test/'), self::handler());
-        self::assertSame('alice', $context->current()?->id());
+        self::assertSame('alice', $context->current()->id());
 
         $authenticator->deauthenticate();
         $middleware->process(new ServerRequest('GET', 'https://app.test/'), self::handler());

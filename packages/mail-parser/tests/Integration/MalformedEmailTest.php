@@ -18,25 +18,28 @@ final class MalformedEmailTest extends TestCase
 {
     private function fixture(string $name): string
     {
-        return file_get_contents(__DIR__ . '/../Fixtures/' . $name);
+        $contents = file_get_contents(__DIR__ . '/../Fixtures/' . $name);
+        self::assertIsString($contents);
+
+        return $contents;
     }
 
     public function testGmailNestedMultipart(): void
     {
         $email = MailParser::parse($this->fixture('gmail-nested.eml'));
 
-        $this->assertSame('Gmail-style nested email', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('plain text version from Gmail', $email->text);
-        $this->assertNotNull($email->html);
-        $this->assertStringContainsString('cid:img1', $email->html);
+        self::assertSame('Gmail-style nested email', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('plain text version from Gmail', $email->text);
+        self::assertNotNull($email->html);
+        self::assertStringContainsString('cid:img1', $email->html);
 
         // Should have inline image + attachment
-        $this->assertCount(2, $email->attachments);
+        self::assertCount(2, $email->attachments);
 
         $filenames = array_map(fn($a) => $a->filename, iterator_to_array($email->attachments));
-        $this->assertContains('pixel.gif', $filenames);
-        $this->assertContains('notes.txt', $filenames);
+        self::assertContains('pixel.gif', $filenames);
+        self::assertContains('notes.txt', $filenames);
 
         // Check dispositions
         $inlineCount = 0;
@@ -48,65 +51,67 @@ final class MalformedEmailTest extends TestCase
                 $attachmentCount++;
             }
         }
-        $this->assertSame(1, $inlineCount, 'Expected 1 inline attachment');
-        $this->assertSame(1, $attachmentCount, 'Expected 1 regular attachment');
+        self::assertSame(1, $inlineCount, 'Expected 1 inline attachment');
+        self::assertSame(1, $attachmentCount, 'Expected 1 regular attachment');
     }
 
     public function testOutlookQuirks(): void
     {
         $email = MailParser::parse($this->fixture('outlook-quirks.eml'));
 
-        $this->assertSame('Outlook quirks test', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('Outlook email body with quirks', $email->text);
-        $this->assertCount(1, $email->attachments);
-        $this->assertSame('file.dat', $email->attachments[0]->filename);
+        self::assertSame('Outlook quirks test', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('Outlook email body with quirks', $email->text);
+        self::assertCount(1, $email->attachments);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('file.dat', $email->attachments[0]->filename);
     }
 
     public function testWrongCharsetLabel(): void
     {
         $email = MailParser::parse($this->fixture('wrong-charset.eml'));
 
-        $this->assertSame('Wrong charset label', $email->subject);
-        $this->assertNotNull($email->text);
+        self::assertSame('Wrong charset label', $email->subject);
+        self::assertNotNull($email->text);
         // QP decodes =93 and =94 to bytes; body should contain something
-        $this->assertStringContainsString('smart quotes', $email->text);
+        self::assertStringContainsString('smart quotes', $email->text);
     }
 
     public function testPathTraversalFilename(): void
     {
         $email = MailParser::parse($this->fixture('path-traversal-filename.eml'));
 
-        $this->assertSame('Path traversal test', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('See attachment', $email->text);
-        $this->assertCount(1, $email->attachments);
+        self::assertSame('Path traversal test', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('See attachment', $email->text);
+        self::assertCount(1, $email->attachments);
         // The parser keeps only the final path segment; a filename is display data
-        $this->assertSame('passwd', $email->attachments[0]->filename);
+        self::assertNotNull($email->attachments[0]);
+        self::assertSame('passwd', $email->attachments[0]->filename);
     }
 
     public function testManyReceivedHeaders(): void
     {
         $email = MailParser::parse($this->fixture('many-received-headers.eml'));
 
-        $this->assertSame('Many received headers', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('Body after many headers', $email->text);
+        self::assertSame('Many received headers', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('Body after many headers', $email->text);
 
         // Should have 50+ Received headers
         $receivedCount = count($email->received);
-        $this->assertGreaterThanOrEqual(50, $receivedCount);
+        self::assertGreaterThanOrEqual(50, $receivedCount);
     }
 
     public function testBare8BitHeaders(): void
     {
         $email = MailParser::parse($this->fixture('bare-8bit-headers.eml'));
 
-        $this->assertNotNull($email->from);
-        $this->assertStringContainsString('Jos', $email->from->name);
-        $this->assertSame('jose@example.com', $email->from->address);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('Body with normal UTF-8 content', $email->text);
+        self::assertNotNull($email->from);
+        self::assertStringContainsString('Jos', $email->from->name);
+        self::assertSame('jose@example.com', $email->from->address);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('Body with normal UTF-8 content', $email->text);
     }
 
     public function testMixedLineEndings(): void
@@ -123,11 +128,11 @@ final class MalformedEmailTest extends TestCase
 
         $email = MailParser::parse($raw);
 
-        $this->assertSame('Mixed endings', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('Body line 1', $email->text);
-        $this->assertStringContainsString('Body line 2', $email->text);
-        $this->assertStringContainsString('Body line 3', $email->text);
+        self::assertSame('Mixed endings', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('Body line 1', $email->text);
+        self::assertStringContainsString('Body line 2', $email->text);
+        self::assertStringContainsString('Body line 3', $email->text);
     }
 
     public function testNoContentTypeMultipart(): void
@@ -140,9 +145,9 @@ final class MalformedEmailTest extends TestCase
 
         $email = MailParser::parse($raw);
 
-        $this->assertSame('No content type', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('body without Content-Type', $email->text);
+        self::assertSame('No content type', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('body without Content-Type', $email->text);
     }
 
     public function testTruncatedEmail(): void
@@ -160,9 +165,9 @@ final class MalformedEmailTest extends TestCase
         // Should not crash
         $email = MailParser::parse($raw);
 
-        $this->assertSame('Truncated', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('cut off', $email->text);
+        self::assertSame('Truncated', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('cut off', $email->text);
     }
 
     public function testEmptyBody(): void
@@ -173,9 +178,9 @@ final class MalformedEmailTest extends TestCase
 
         $email = MailParser::parse($raw);
 
-        $this->assertSame('Empty body', $email->subject);
+        self::assertSame('Empty body', $email->subject);
         // Text should be null or empty
-        $this->assertTrue($email->text === null || $email->text === '');
+        self::assertTrue($email->text === null || $email->text === '');
     }
 
     public function testNullBytesInBody(): void
@@ -190,8 +195,8 @@ final class MalformedEmailTest extends TestCase
         // Should parse without crashing
         $email = MailParser::parse($raw);
 
-        $this->assertSame('Null bytes', $email->subject);
-        $this->assertNotNull($email->text);
-        $this->assertStringContainsString('Before null', $email->text);
+        self::assertSame('Null bytes', $email->subject);
+        self::assertNotNull($email->text);
+        self::assertStringContainsString('Before null', $email->text);
     }
 }

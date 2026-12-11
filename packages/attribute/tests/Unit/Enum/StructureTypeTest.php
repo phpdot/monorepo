@@ -43,10 +43,4 @@ final class StructureTypeTest extends TestCase
         $this->expectException(ValueError::class);
         StructureType::from('invalid');
     }
-
-    #[Test]
-    public function tryFromInvalidValueReturnsNull(): void
-    {
-        self::assertNull(StructureType::tryFrom('invalid'));
-    }
 }

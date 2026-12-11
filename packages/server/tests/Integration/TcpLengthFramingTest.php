@@ -50,7 +50,7 @@ final class TcpLengthFramingTest extends ServerTestCase
         $header = $this->readExactly($fp, 4);
         self::assertSame(4, strlen($header), 'incomplete length header');
         $unpacked = unpack('N', $header);
-        $length = is_array($unpacked) ? (int) $unpacked[1] : 0;
+        $length = is_array($unpacked) && is_int($unpacked[1] ?? null) ? $unpacked[1] : 0;
 
         $body = $length === 0 ? '' : $this->readExactly($fp, $length);
         fclose($fp);
@@ -64,8 +64,8 @@ final class TcpLengthFramingTest extends ServerTestCase
     private function readExactly($fp, int $count): string
     {
         $buffer = '';
-        while (strlen($buffer) < $count) {
-            $chunk = fread($fp, $count - strlen($buffer));
+        while (($remaining = $count - strlen($buffer)) > 0) {
+            $chunk = fread($fp, $remaining);
             if ($chunk === '' || $chunk === false || stream_get_meta_data($fp)['timed_out'] === true) {
                 break;
             }

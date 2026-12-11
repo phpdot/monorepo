@@ -127,9 +127,11 @@ final class JsonLoaderTest extends TestCase
         $loader = $this->createLoader();
         $translations = $loader->loadAll('en');
 
-        foreach ($translations as $key => $value) {
-            self::assertIsString($value, "Value for key '{$key}' should be string");
-        }
+        self::assertSame([
+            'errors.not_found' => 'Page not found',
+            'messages.goodbye' => 'Goodbye!',
+            'messages.welcome' => 'Welcome, {name}!',
+        ], $translations);
     }
 
     #[Test]

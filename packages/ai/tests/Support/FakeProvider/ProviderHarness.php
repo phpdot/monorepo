@@ -92,22 +92,24 @@ abstract class ProviderHarness extends TestCase
      */
     private function stop(): void
     {
-        if (is_resource($this->process)) {
-            proc_terminate($this->process, SIGTERM);
+        $process = $this->process;
+
+        if (is_resource($process)) {
+            proc_terminate($process, SIGTERM);
 
             $deadline = microtime(true) + 2.0;
             while (microtime(true) < $deadline) {
-                if (proc_get_status($this->process)['running'] === false) {
+                if (proc_get_status($process)['running'] === false) {
                     break;
                 }
                 usleep(50_000);
             }
 
-            if (proc_get_status($this->process)['running'] === true) {
-                $this->killProcessTree((int) proc_get_status($this->process)['pid']);
+            if (proc_get_status($process)['running'] === true) {
+                $this->killProcessTree(proc_get_status($process)['pid']);
             }
 
-            proc_close($this->process);
+            proc_close($process);
             $this->process = null;
         }
     }
@@ -132,7 +134,7 @@ abstract class ProviderHarness extends TestCase
     /**
      * The requests the provider received, decoded.
      *
-     * @return list<array<string, mixed>>
+     * @return list<array{path: string, headers: array<mixed>, body: array<mixed>, raw: string}>
      */
     protected function requests(): array
     {
@@ -140,13 +142,21 @@ abstract class ProviderHarness extends TestCase
 
         $requests = [];
 
-        foreach (array_filter(explode("\n", trim($raw))) as $line) {
-            /** @var array<string, mixed> $decoded */
+        foreach (array_filter(explode("\n", trim($raw)), static fn(string $line): bool => $line !== '') as $line) {
             $decoded = json_decode($line, true);
 
-            if (is_array($decoded)) {
-                $requests[] = $decoded;
-            }
+            self::assertIsArray($decoded);
+            self::assertIsString($decoded['path']);
+            self::assertIsArray($decoded['headers']);
+            self::assertIsArray($decoded['body']);
+            self::assertIsString($decoded['raw']);
+
+            $requests[] = [
+                'path'    => $decoded['path'],
+                'headers' => $decoded['headers'],
+                'body'    => $decoded['body'],
+                'raw'     => $decoded['raw'],
+            ];
         }
 
         return $requests;
@@ -221,7 +231,7 @@ abstract class ProviderHarness extends TestCase
         $pids = [$pid];
         $children = (string) shell_exec('pgrep -P ' . $pid . ' 2>/dev/null');
 
-        foreach (array_filter(array_map('intval', explode("\n", trim($children)))) as $child) {
+        foreach (array_filter(array_map('intval', explode("\n", trim($children))), static fn(int $child): bool => $child !== 0) as $child) {
             foreach ($this->processTree($child) as $descendant) {
                 $pids[] = $descendant;
             }

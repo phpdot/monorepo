@@ -113,7 +113,7 @@ final class ConfigurationTest extends TestCase
     #[Test]
     public function settingsThatCannotBeUsedAreRefused(): void
     {
-        foreach ([['table' => 'oauth; DROP TABLE x'], ['table' => ''], ['leaseSeconds' => 0], ['batch' => 0], ['refreshAhead' => -1], ['retrySeconds' => 0], ['intervalMs' => 0]] as $wrong) {
+        foreach (self::unusableSettings() as $wrong) {
             try {
                 new OAuth2ClientConfig(...$wrong);
                 self::fail('an unusable setting was accepted: ' . json_encode($wrong));
@@ -188,5 +188,13 @@ final class ConfigurationTest extends TestCase
                 return $this->response ?? throw new class ('unreachable') extends RuntimeException implements ClientExceptionInterface {};
             }
         };
+    }
+
+    /**
+     * @return list<array{table?: string, leaseSeconds?: int, batch?: int, refreshAhead?: int, retrySeconds?: int, intervalMs?: int}>
+     */
+    private static function unusableSettings(): array
+    {
+        return [['table' => 'oauth; DROP TABLE x'], ['table' => ''], ['leaseSeconds' => 0], ['batch' => 0], ['refreshAhead' => -1], ['retrySeconds' => 0], ['intervalMs' => 0]];
     }
 }

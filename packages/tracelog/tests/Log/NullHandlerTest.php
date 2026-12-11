@@ -14,14 +14,14 @@ final class NullHandlerTest extends TestCase
     #[Test]
     public function handleDoesNotThrow(): void
     {
+        $this->expectNotToPerformAssertions();
+
         $handler = new NullHandler();
 
         $handler->handle([
             'level' => LogLevel::ERROR,
             'message' => 'This should be silently discarded',
         ]);
-
-        self::assertTrue(true);
     }
 
     #[Test]

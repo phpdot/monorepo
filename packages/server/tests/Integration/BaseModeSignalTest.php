@@ -37,8 +37,6 @@ final class BaseModeSignalTest extends ServerTestCase
         $deadline = microtime(true) + 4.0;
         while (microtime(true) < $deadline) {
             if (proc_get_status($this->process)['running'] === false) {
-                self::assertTrue(true);
-
                 return;
             }
             usleep(50_000);

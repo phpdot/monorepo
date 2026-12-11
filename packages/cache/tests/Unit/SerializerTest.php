@@ -21,6 +21,7 @@ final class SerializerTest extends TestCase
     public function serializesAndUnserializesString(): void
     {
         $data = $this->serializer->serialize('hello');
+        self::assertNotNull($data);
         $result = $this->serializer->unserialize($data);
 
         self::assertSame('hello', $result);
@@ -30,6 +31,7 @@ final class SerializerTest extends TestCase
     public function serializesAndUnserializesInteger(): void
     {
         $data = $this->serializer->serialize(42);
+        self::assertNotNull($data);
         $result = $this->serializer->unserialize($data);
 
         self::assertSame(42, $result);
@@ -40,6 +42,7 @@ final class SerializerTest extends TestCase
     {
         $array = ['key' => 'value', 'nested' => [1, 2, 3]];
         $data = $this->serializer->serialize($array);
+        self::assertNotNull($data);
         $result = $this->serializer->unserialize($data);
 
         self::assertSame($array, $result);
@@ -112,6 +115,7 @@ final class SerializerTest extends TestCase
     public function serializesAndUnserializesNull(): void
     {
         $data = $this->serializer->serialize(null);
+        self::assertNotNull($data);
         $result = $this->serializer->unserialize($data);
 
         self::assertNull($result);
@@ -131,6 +135,7 @@ final class SerializerTest extends TestCase
 
         foreach ($values as $label => $value) {
             $serialized = $this->serializer->serialize($value);
+            self::assertNotNull($serialized);
             $unserialized = $this->serializer->unserialize($serialized);
 
             self::assertSame($value, $unserialized, "Round-trip failed for type: {$label}");

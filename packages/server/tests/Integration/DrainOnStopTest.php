@@ -78,9 +78,7 @@ final class DrainOnStopTest extends ServerTestCase
         $deadline = microtime(true) + $seconds;
 
         while (microtime(true) < $deadline) {
-            if (proc_get_status($this->process)['running'] === false) {
-                self::assertTrue(true);
-
+            if (proc_get_status($this->runner())['running'] === false) {
                 return;
             }
 

@@ -63,9 +63,19 @@ final class SealedIdsTest extends TestCase
         $this->router->get('/notes/{id:uuid|sealed}/edit', $show)->name('notes.edit')->seals('notes.note');
         $this->router->delete('/notes/{id:uuid|sealed}', $show)->name('notes.delete')->seals('notes.note');
         $this->router->get('/notes/new', static fn(): ResponseInterface => new Response(200, [], 'new'))->name('notes.new');
-        $this->router->get('/notes/{slug:slug}', static fn(ServerRequestInterface $request): ResponseInterface => new Response(200, [], 'slug ' . $request->getAttribute('slug')));
+        $this->router->get('/notes/{slug:slug}', static function (ServerRequestInterface $request): ResponseInterface {
+            $slug = $request->getAttribute('slug');
+            self::assertIsString($slug);
+
+            return new Response(200, [], 'slug ' . $slug);
+        });
         $this->router->get('/invoices/{number:int|sealed}', $show)->name('invoices.show')->seals(['number' => 'billing.invoice']);
-        $this->router->get('/pages/{page:int}', static fn(ServerRequestInterface $request): ResponseInterface => new Response(200, [], 'page ' . $request->getAttribute('page')))->name('pages');
+        $this->router->get('/pages/{page:int}', static function (ServerRequestInterface $request): ResponseInterface {
+            $page = $request->getAttribute('page');
+            self::assertIsInt($page);
+
+            return new Response(200, [], 'page ' . $page);
+        })->name('pages');
     }
 
     #[Test]
@@ -182,7 +192,11 @@ final class SealedIdsTest extends TestCase
     public function twoSealedParametersEachOpenOnlyForTheirOwnThing(): void
     {
         $this->router->get('/w/{workspace:uuid|sealed}/n/{id:uuid|sealed}', function (ServerRequestInterface $request): ResponseInterface {
-            $this->reached[] = $request->getAttribute('workspace') . ' ' . $request->getAttribute('id');
+            $workspace = $request->getAttribute('workspace');
+            $id = $request->getAttribute('id');
+            self::assertIsString($workspace);
+            self::assertIsString($id);
+            $this->reached[] = $workspace . ' ' . $id;
 
             return new Response(200);
         })->name('workspace.note')->seals(['workspace' => 'notes.workspace', 'id' => 'notes.note']);

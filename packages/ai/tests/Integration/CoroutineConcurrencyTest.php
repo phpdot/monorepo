@@ -51,7 +51,12 @@ final class CoroutineConcurrencyTest extends TestCase
 
         self::assertStringContainsString('elapsedMs', $output, "the runner said nothing:\n" . $output);
 
-        $elapsedMs = (int) (json_decode(trim((string) strstr($output, '{"elapsedMs')), true)['elapsedMs'] ?? 0);
+        $result = json_decode(trim((string) strstr($output, '{"elapsedMs')), true);
+
+        self::assertIsArray($result);
+        self::assertIsInt($result['elapsedMs']);
+
+        $elapsedMs = $result['elapsedMs'];
 
         self::assertGreaterThan(0, $elapsedMs);
         self::assertLessThan(

@@ -15,7 +15,7 @@ final class ApcuDriverTest extends TestCase
 
     protected function setUp(): void
     {
-        if (!extension_loaded('apcu') || !ini_get('apc.enable_cli')) {
+        if (!self::apcuEnabled()) {
             self::markTestSkipped('ext-apcu not available or not enabled in CLI');
         }
 
@@ -26,7 +26,7 @@ final class ApcuDriverTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (extension_loaded('apcu') && ini_get('apc.enable_cli')) {
+        if (self::apcuEnabled()) {
             apcu_clear_cache();
         }
     }
@@ -144,5 +144,16 @@ final class ApcuDriverTest extends TestCase
         self::assertNull($this->driver->get('a'));
         self::assertNull($this->driver->get('b'));
         self::assertSame('3', $this->driver->get('c'));
+    }
+
+    private static function apcuEnabled(): bool
+    {
+        if (!extension_loaded('apcu')) {
+            return false;
+        }
+
+        $enabled = ini_get('apc.enable_cli');
+
+        return $enabled !== false && $enabled !== '' && $enabled !== '0';
     }
 }

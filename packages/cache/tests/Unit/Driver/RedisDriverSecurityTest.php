@@ -38,9 +38,11 @@ final class RedisDriverSecurityTest extends TestCase
         $this->redis = new Redis();
 
         try {
-            $this->redis->connect(getenv('REDIS_HOST') ?: '127.0.0.1', (int) (getenv('REDIS_PORT') ?: 6379));
+            $host = getenv('REDIS_HOST');
+            $port = getenv('REDIS_PORT');
+            $this->redis->connect(is_string($host) && $host !== '' ? $host : '127.0.0.1', is_string($port) && $port !== '' ? (int) $port : 6379);
             $this->redis->select(15);
-            $this->redis->flushDb();
+            $this->redis->flushDB();
         } catch (RedisException) {
             self::markTestSkipped('Redis server not available');
         }
@@ -52,7 +54,7 @@ final class RedisDriverSecurityTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->redis) && $this->redis->isConnected()) {
-            $this->redis->flushDb();
+            $this->redis->flushDB();
         }
     }
 
@@ -113,7 +115,9 @@ final class RedisDriverSecurityTest extends TestCase
     public function aSignedValueMovedToAnotherKeyIsAMiss(): void
     {
         $this->signed->set('words', self::WORDS);
-        $this->redis->set(self::PREFIX . 'moved', (string) $this->redis->get(self::PREFIX . 'words'));
+        $stored = $this->redis->get(self::PREFIX . 'words');
+        self::assertIsString($stored);
+        $this->redis->set(self::PREFIX . 'moved', $stored);
 
         self::assertNull($this->signed->get('moved'));
         self::assertSame(['words' => self::WORDS], $this->signed->getMultiple(['words', 'moved']));
@@ -123,7 +127,9 @@ final class RedisDriverSecurityTest extends TestCase
     public function aSignedValueMovedToAnotherPrefixIsAMiss(): void
     {
         $this->signed->set('words', self::WORDS);
-        $this->redis->set('phpdot:other-cache:words', (string) $this->redis->get(self::PREFIX . 'words'));
+        $stored = $this->redis->get(self::PREFIX . 'words');
+        self::assertIsString($stored);
+        $this->redis->set('phpdot:other-cache:words', $stored);
 
         $other = new RedisDriver($this->redis, 'phpdot:other-cache:', new HmacSigner('a-test-key-of-thirty-two-bytes-ok'));
 

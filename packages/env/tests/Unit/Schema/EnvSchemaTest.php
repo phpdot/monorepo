@@ -193,7 +193,7 @@ final class EnvSchemaTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string}>
+     * @return array<int|string, array{string}>
      */
     public static function boolTrueProvider(): array
     {
@@ -217,7 +217,7 @@ final class EnvSchemaTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string}>
+     * @return array<int|string, array{string}>
      */
     public static function boolFalseProvider(): array
     {

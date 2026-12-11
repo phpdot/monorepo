@@ -11,7 +11,7 @@ use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
  */
 final class FakeIdentity implements IdentityInterface
 {
-    public function id(): int|string|null
+    public function id(): int
     {
         return 7;
     }

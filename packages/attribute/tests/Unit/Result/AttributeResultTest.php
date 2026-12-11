@@ -7,6 +7,8 @@ namespace PHPdot\Attribute\Tests\Unit\Result;
 use PHPdot\Attribute\Enum\TargetType;
 use PHPdot\Attribute\Result\AttributeResult;
 use PHPdot\Attribute\Tests\Fixtures\Attributes\Route;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedController;
+use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedService;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +22,7 @@ final class AttributeResultTest extends TestCase
             attribute: Route::class,
             instance: $instance,
             arguments: ['/users', ['GET'], 'users.index'],
-            class: 'App\\Controller\\UserController',
+            class: AnnotatedController::class,
             target: TargetType::METHOD,
             method: 'index',
             property: null,
@@ -31,7 +33,7 @@ final class AttributeResultTest extends TestCase
         self::assertSame(Route::class, $result->attribute);
         self::assertSame($instance, $result->instance);
         self::assertSame(['/users', ['GET'], 'users.index'], $result->arguments);
-        self::assertSame('App\\Controller\\UserController', $result->class);
+        self::assertSame(AnnotatedController::class, $result->class);
         self::assertSame(TargetType::METHOD, $result->target);
         self::assertSame('index', $result->method);
         self::assertNull($result->property);
@@ -47,7 +49,7 @@ final class AttributeResultTest extends TestCase
             attribute: Route::class,
             instance: $instance,
             arguments: ['/test'],
-            class: 'App\\Model\\User',
+            class: AnnotatedService::class,
             target: TargetType::PROPERTY,
             property: 'name',
         );
@@ -65,7 +67,7 @@ final class AttributeResultTest extends TestCase
             attribute: Route::class,
             instance: $instance,
             arguments: ['/test'],
-            class: 'App\\Controller\\UserController',
+            class: AnnotatedController::class,
             target: TargetType::PARAMETER,
             method: 'store',
             parameter: 'data',
@@ -84,7 +86,7 @@ final class AttributeResultTest extends TestCase
             attribute: Route::class,
             instance: $instance,
             arguments: ['/users'],
-            class: 'App\\Controller\\UserController',
+            class: AnnotatedController::class,
             target: TargetType::CLASS_TYPE,
         );
 

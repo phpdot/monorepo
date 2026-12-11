@@ -37,6 +37,9 @@ final class KeyGenerateCommandTest extends TestCase
         self::assertSame(32, strlen((string) base64_decode($line, true)));
     }
 
+    /**
+     * @param array<string, mixed> $input
+     */
     private function runCommand(array $input): int
     {
         $command = new KeyGenerateCommand();

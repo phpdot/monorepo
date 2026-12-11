@@ -48,8 +48,8 @@ final class PasswordRulesTest extends TestCase
         ] as $password => $expected) {
             self::assertSame(
                 array_map(static fn(PasswordErrors $error): string => $error->getCode(), $expected),
-                $this->codes((string) $password, $breaches, self::ERRORS, ['Ada Lovelace']),
-                (string) $password,
+                $this->codes($password, $breaches, self::ERRORS, ['Ada Lovelace']),
+                $password,
             );
         }
     }
@@ -93,10 +93,10 @@ final class PasswordRulesTest extends TestCase
      */
     private function codes(string $password, FakeBreachLookup $breaches, array $errors, array $about = []): array
     {
-        return array_values(new ValidatorFactory(new ErrorBagFactory())->create()->validate(
+        return new ValidatorFactory(new ErrorBagFactory())->create()->validate(
             ['password' => $password],
             ['password' => PasswordRules::for($this->policy($breaches), $errors, $about)],
-        )->codes());
+        )->codes();
     }
 
     private function policy(FakeBreachLookup $breaches): PasswordPolicy

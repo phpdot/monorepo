@@ -80,6 +80,8 @@ final class ArrayHandlerTest extends TestCase
         $reflection = new \ReflectionClass($this->handler);
         $storage = $reflection->getProperty('storage');
         $data = $storage->getValue($this->handler);
+        self::assertIsArray($data);
+        self::assertIsArray($data['id1']);
         $data['id1']['expiry'] = time() - 1;
         $storage->setValue($this->handler, $data);
 
@@ -94,6 +96,8 @@ final class ArrayHandlerTest extends TestCase
         $reflection = new \ReflectionClass($this->handler);
         $storage = $reflection->getProperty('storage');
         $data = $storage->getValue($this->handler);
+        self::assertIsArray($data);
+        self::assertIsArray($data['id1']);
         $data['id1']['expiry'] = time() - 1;
         $storage->setValue($this->handler, $data);
 
@@ -109,6 +113,8 @@ final class ArrayHandlerTest extends TestCase
         $reflection = new \ReflectionClass($this->handler);
         $storage = $reflection->getProperty('storage');
         $data = $storage->getValue($this->handler);
+        self::assertIsArray($data);
+        self::assertIsArray($data['expired']);
         $data['expired']['expiry'] = time() - 1;
         $storage->setValue($this->handler, $data);
 
@@ -129,8 +135,10 @@ final class ArrayHandlerTest extends TestCase
         $reflection = new \ReflectionClass($this->handler);
         $storage = $reflection->getProperty('storage');
         $data = $storage->getValue($this->handler);
+        self::assertIsArray($data);
 
         foreach ($data as $id => &$entry) {
+            self::assertIsArray($entry);
             $entry['expiry'] = time() - 1;
         }
         unset($entry);

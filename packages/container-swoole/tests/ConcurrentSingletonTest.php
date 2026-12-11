@@ -234,7 +234,7 @@ final class ConcurrentSingletonTest extends TestCase
                 return new stdClass();
             }),
         ]);
-        $finished = new ArrayObject();
+        $finished = self::log();
         $cancelled = false;
 
         Coroutine\run(static function () use ($container, $finished, &$cancelled): void {
@@ -244,6 +244,7 @@ final class ConcurrentSingletonTest extends TestCase
             };
             Coroutine::create($resolve, 'builder');
             $waiter = Coroutine::create($resolve, 'waiter');
+            self::assertIsInt($waiter);
 
             Coroutine::sleep(0.02);
             $cancelled = Coroutine::cancel($waiter);
@@ -283,6 +284,14 @@ final class ConcurrentSingletonTest extends TestCase
         $container = $this->container(['plain' => singleton(static fn(): stdClass => new stdClass())]);
 
         self::assertSame($container->get('plain'), $container->get('plain'));
+    }
+
+    /**
+     * @return ArrayObject<int, string>
+     */
+    private static function log(): ArrayObject
+    {
+        return new ArrayObject();
     }
 
     /**

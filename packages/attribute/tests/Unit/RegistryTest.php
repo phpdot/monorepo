@@ -21,8 +21,11 @@ use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedEnum;
 use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedInterface;
 use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedService;
 use PHPdot\Attribute\Tests\Fixtures\Classes\AnnotatedTrait;
+use PHPdot\Attribute\Tests\Fixtures\Classes\BaseController;
 use PHPdot\Attribute\Tests\Fixtures\Classes\ChildController;
+use PHPdot\Attribute\Tests\Fixtures\Classes\ConstantFixture;
 use PHPdot\Attribute\Tests\Fixtures\Classes\PlainClass;
+use PHPdot\Attribute\Tests\Fixtures\Unmapped\UnmappedClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -94,7 +97,7 @@ final class RegistryTest extends TestCase
     #[Test]
     public function findByClassReturnsNullForUnknown(): void
     {
-        self::assertNull($this->registry->findByClass('App\\NonExistent'));
+        self::assertNull($this->registry->findByClass(UnmappedClass::class));
     }
 
     #[Test]
@@ -104,7 +107,7 @@ final class RegistryTest extends TestCase
         self::assertNotNull($result);
         self::assertSame(ChildController::class, $result->class);
 
-        // ChildController has 2 own results + parent 'App\SomeAbstractParent' has 1
+        // ChildController has 2 own results + parent BaseController has 1
         self::assertCount(3, $result->all());
     }
 
@@ -128,7 +131,7 @@ final class RegistryTest extends TestCase
     #[Test]
     public function findByClassReturnsNullForUnknownEvenWithIncludeParents(): void
     {
-        self::assertNull($this->registry->findByClass('App\\NonExistent', includeParents: true));
+        self::assertNull($this->registry->findByClass(UnmappedClass::class, includeParents: true));
     }
 
     // --- getClassesWithAttribute ---
@@ -223,7 +226,7 @@ final class RegistryTest extends TestCase
     #[Test]
     public function findByMethodReturnsEmptyForUnknownClass(): void
     {
-        self::assertEmpty($this->registry->findByMethod('App\\NonExistent', 'index'));
+        self::assertEmpty($this->registry->findByMethod(UnmappedClass::class, 'index'));
     }
 
     #[Test]
@@ -252,7 +255,7 @@ final class RegistryTest extends TestCase
     #[Test]
     public function findExtendingReturnsClassNames(): void
     {
-        $classes = $this->registry->findExtending('App\\SomeAbstractParent');
+        $classes = $this->registry->findExtending(BaseController::class);
         self::assertContains(ChildController::class, $classes);
     }
 
@@ -438,13 +441,13 @@ final class RegistryTest extends TestCase
 
         self::assertEmpty($registry->findByAttribute(Route::class));
         self::assertFalse($registry->hasAttribute(Route::class));
-        self::assertNull($registry->findByClass('App\\X'));
+        self::assertNull($registry->findByClass(UnmappedClass::class));
         self::assertEmpty($registry->getClassesWithAttribute(Route::class));
         self::assertEmpty($registry->findClassAttributes(Route::class));
         self::assertEmpty($registry->findMethodAttributes(Route::class));
         self::assertEmpty($registry->findPropertyAttributes(Column::class));
         self::assertEmpty($registry->findParameterAttributes(Validated::class));
-        self::assertEmpty($registry->findByMethod('App\\X', 'y'));
+        self::assertEmpty($registry->findByMethod(UnmappedClass::class, 'y'));
         self::assertEmpty($registry->findClasses());
         self::assertEmpty($registry->findTraits());
         self::assertEmpty($registry->findEnums());
@@ -541,7 +544,7 @@ final class RegistryTest extends TestCase
                 attribute: CacheKey::class,
                 instance: new CacheKey(prefix: 'v1'),
                 arguments: ['v1'],
-                class: 'App\\Config',
+                class: ConstantFixture::class,
                 target: TargetType::CONSTANT,
                 constant: 'VERSION',
             ),
@@ -574,7 +577,7 @@ final class RegistryTest extends TestCase
                     class: ChildController::class,
                     structureType: StructureType::CLASS_TYPE,
                     implements: [AnnotatedInterface::class],
-                    extends: 'App\\SomeAbstractParent',
+                    extends: BaseController::class,
                     results: $childResults,
                 ),
                 AnnotatedEnum::class => new ClassAttributes(
@@ -616,8 +619,8 @@ final class RegistryTest extends TestCase
                         target: TargetType::CLASS_TYPE,
                     )],
                 ),
-                'App\\SomeAbstractParent' => new ClassAttributes(
-                    class: 'App\\SomeAbstractParent',
+                BaseController::class => new ClassAttributes(
+                    class: BaseController::class,
                     structureType: StructureType::CLASS_TYPE,
                     implements: [],
                     extends: null,
@@ -625,12 +628,12 @@ final class RegistryTest extends TestCase
                         attribute: Middleware::class,
                         instance: new Middleware('admin'),
                         arguments: ['admin'],
-                        class: 'App\\SomeAbstractParent',
+                        class: BaseController::class,
                         target: TargetType::CLASS_TYPE,
                     )],
                 ),
-                'App\\Config' => new ClassAttributes(
-                    class: 'App\\Config',
+                ConstantFixture::class => new ClassAttributes(
+                    class: ConstantFixture::class,
                     structureType: StructureType::CLASS_TYPE,
                     implements: [],
                     extends: null,

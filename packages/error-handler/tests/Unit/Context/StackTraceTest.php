@@ -240,7 +240,7 @@ final class StackTraceTest extends TestCase
     #[Test]
     public function multipleFramesFromDeepCallStack(): void
     {
-        $exception = $this->level3();
+        $exception = $this->level1();
         $trace = StackTrace::fromException($exception);
 
         // At minimum: exception origin + level3 + level2 + level1 + this test

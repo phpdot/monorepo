@@ -153,7 +153,9 @@ final class PasskeysTest extends TestCase
         $offer = (string) $this->passkeys->offer('ada', 'user', 'ada@example.com', 'Ada');
 
         self::assertSame([SoftPasskey::RP, 'ada@example.com', 'Ada', 'required', 'required'], [self::dig($offer, 'rp', 'id'), self::dig($offer, 'user', 'name'), self::dig($offer, 'user', 'displayName'), self::dig($offer, 'authenticatorSelection', 'userVerification'), self::dig($offer, 'authenticatorSelection', 'residentKey')]);
-        self::assertStringNotContainsString('ada@example.com', (string) base64_decode(strtr((string) self::dig($offer, 'user', 'id'), '-_', '+/'), true), 'the handle is the identity, not the address');
+        $handle = self::dig($offer, 'user', 'id');
+        self::assertIsString($handle);
+        self::assertStringNotContainsString('ada@example.com', (string) base64_decode(strtr($handle, '-_', '+/'), true), 'the handle is the identity, not the address');
         self::assertNull($this->second->addPasskey('eve', 'user', $soft->create($offer)), 'an offer is its own person\'s');
         self::assertNull($this->second->addPasskey('ada', 'user', $soft->create($offer)), 'and was spent by being answered');
 
