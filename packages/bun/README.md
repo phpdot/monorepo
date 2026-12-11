@@ -184,30 +184,11 @@ that the file is yours — add targets, libs, strictness.
 
 ### Using the built assets in templates
 
-The manifest keys every output by the authored entry, relative to `resources/`. The Twig extension
-is your application's, and it is **not** auto-discovered: `phpdot/template` discovers extensions
-only from classes inside installed packages, never from application code. Write the few lines, then
-register the extension yourself before the first render — rebind `View::class` in your application's
-DI, fetch the shared environment, and `addExtension()` behind a `hasExtension()` guard:
-
-```php
-use PHPdot\Bun\Resources\AssetPipeline;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFunction;
-
-final class Assets extends AbstractExtension
-{
-    public function __construct(private readonly AssetPipeline $pipeline) {}
-
-    public function getFunctions(): array
-    {
-        return [
-            new TwigFunction('js', fn (string $entry): string => $this->pipeline->manifest()->js($entry)),
-            new TwigFunction('css', fn (string $entry): string => $this->pipeline->manifest()->css($entry)),
-        ];
-    }
-}
-```
+The manifest keys every output by the authored entry, relative to `resources/`. With `phpdot/template`
+installed there is nothing to write: its `css()` and `js()` functions ask the container for
+`PHPdot\Contracts\Asset\AssetUrlsInterface`, and this package binds that contract to
+`ManifestAssetUrls`, which reads the manifest on each call, so a rebuild is picked up without
+restarting the worker.
 
 ```twig
 <script type="module" src="{{ js('platform.ts') }}"></script>
@@ -216,7 +197,45 @@ final class Assets extends AbstractExtension
 
 → `/build/js/platform-297bcrg3.js` and `/build/css/platform-dzwezbt3.css`. Set
 `'baseUrl' => 'https://cdn.example.com/build'` and the same calls emit CDN URLs; the hashes are the
-cache-busting.
+cache-busting. An entry the build did not produce throws `ManifestEntryNotFoundException`; a missing
+or unreadable manifest throws `ManifestNotReadableException`.
+
+Outside templates, inject the contract the same way:
+
+```php
+use PHPdot\Contracts\Asset\AssetUrlsInterface;
+
+final readonly class Preload
+{
+    public function __construct(private AssetUrlsInterface $assets) {}
+
+    public function header(): string
+    {
+        return '<' . $this->assets->js('platform.ts') . '>; rel=modulepreload';
+    }
+}
+```
+
+In tests, bind the contract to a fake so pages render without a build and without a manifest:
+
+```php
+use PHPdot\Contracts\Asset\AssetUrlsInterface;
+
+final class FakeAssetUrls implements AssetUrlsInterface
+{
+    public function css(string $entry): string
+    {
+        return '/build/' . $entry;
+    }
+
+    public function js(string $entry): string
+    {
+        return '/build/' . $entry;
+    }
+}
+
+$container->phpdi()->set(AssetUrlsInterface::class, new FakeAssetUrls());
+```
 
 ### The `Bun` service
 
@@ -256,7 +275,8 @@ The `Bun` service is the façade. It asks the runtime layer for the platform's b
 the npm registry over PSR-18 on first use, integrity-verified, executed and version-checked, memoized
 for the process — then delegates every operation through a single `ProcessRunnerInterface` seam. The
 resources layer sits above it: a `Recipe` declares what to build, the `AssetPipeline` runs the stages,
-and the `Manifest` maps authored entries to hashed URLs.
+the `Manifest` maps authored entries to hashed URLs, and `ManifestAssetUrls` offers them to
+the rest of the application as `AssetUrlsInterface`.
 
 ```mermaid
 graph TD
