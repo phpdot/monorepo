@@ -75,7 +75,11 @@ abstract class SignInCodeStoreTestCase extends TestCase
         self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $first);
         self::assertSame(['id' => $second, 'marker' => hash('sha256', 'sign-in-2')], $this->store->waiting('ada', 'user', self::NOW), 'issued a microsecond later');
 
+        self::assertTrue($this->store->lives('ada', 'user', $first, self::NOW), 'the earlier one lives beside it');
+
         $this->store->drop($second, self::NOW);
+
+        self::assertFalse($this->store->lives('ada', 'user', $second, self::NOW));
 
         self::assertSame($first, $this->store->waiting('ada', 'user', self::NOW)['id'] ?? null, 'the earlier one is good again');
 
@@ -86,9 +90,65 @@ abstract class SignInCodeStoreTestCase extends TestCase
         self::assertSame($third, $this->store->waiting('ada', 'user', self::NOW + 599)['id'] ?? null);
         self::assertNull($this->store->waiting('ada', 'user', self::NOW + 600), 'it ran out');
         self::assertFalse($this->store->spend('ada', 'user', $third, self::NOW + 600));
+        self::assertTrue($this->store->lives('ada', 'user', $third, self::NOW + 599));
+        self::assertFalse($this->store->lives('ada', 'user', $third, self::NOW + 600));
+        self::assertFalse($this->store->lives('ada', 'user', $first, self::NOW));
         self::assertTrue($this->store->spend('ada', 'user', $third, self::NOW + 1));
+        self::assertFalse($this->store->lives('ada', 'user', $third, self::NOW + 1));
         self::assertFalse($this->store->spend('ada', 'user', $third, self::NOW + 2), 'only once');
         self::assertNull($this->store->waiting('ada', 'user', self::NOW + 2));
+    }
+
+    #[Test]
+    public function ofTwoSendsThatOverlapTheLaterCodeStaysWhicheverEndsLast(): void
+    {
+        foreach ([['first', 'second'], ['second', 'first']] as $order) {
+            $codes = [
+                'first' => $this->store->issue('ada', 'user', 'sign-in', self::NOW + 600, self::NOW * 1_000_000),
+                'second' => $this->store->issue('ada', 'user', 'sign-in', self::NOW + 600, self::NOW * 1_000_000),
+            ];
+
+            foreach ($order as $which) {
+                $this->store->keepOnly('ada', 'user', $codes[$which], self::NOW);
+            }
+
+            self::assertFalse($this->store->lives('ada', 'user', $codes['first'], self::NOW));
+            self::assertTrue($this->store->lives('ada', 'user', $codes['second'], self::NOW));
+            self::assertSame($codes['second'], $this->store->waiting('ada', 'user', self::NOW)['id'] ?? null);
+        }
+    }
+
+    #[Test]
+    public function aCodeSentByAServerWhoseClockIsBehindIsStillTheLatest(): void
+    {
+        $before = $this->store->issue('ada', 'user', 'sign-in-1', self::NOW + 600, self::NOW * 1_000_000);
+        $after = $this->store->issue('ada', 'user', 'sign-in-2', self::NOW + 600, (self::NOW - 2) * 1_000_000);
+
+        self::assertSame($after, $this->store->waiting('ada', 'user', self::NOW)['id'] ?? null);
+
+        $this->store->keepOnly('ada', 'user', $after, self::NOW);
+
+        self::assertFalse($this->store->lives('ada', 'user', $before, self::NOW));
+        self::assertTrue($this->store->spend('ada', 'user', $after, self::NOW));
+    }
+
+    #[Test]
+    public function ofTwoCodesStampedTheSameOneStays(): void
+    {
+        $codes = [
+            $this->store->issue('ada', 'user', 'sign-in', self::NOW + 600, self::NOW * 1_000_000),
+            $this->store->issue('ada', 'user', 'sign-in', self::NOW + 600, self::NOW * 1_000_000),
+        ];
+        $this->connection?->affectingStatement('UPDATE iam_test_signin_codes SET issued_at = 7');
+        sort($codes);
+
+        self::assertSame($codes[1], $this->store->waiting('ada', 'user', self::NOW)['id'] ?? null);
+
+        $this->store->keepOnly('ada', 'user', $codes[0], self::NOW);
+        $this->store->keepOnly('ada', 'user', $codes[1], self::NOW);
+
+        self::assertFalse($this->store->lives('ada', 'user', $codes[0], self::NOW));
+        self::assertTrue($this->store->lives('ada', 'user', $codes[1], self::NOW));
     }
 
     #[Test]
@@ -98,6 +158,7 @@ abstract class SignInCodeStoreTestCase extends TestCase
 
         foreach ([['Ada', 'user'], ['ada ', 'user'], ['ada', 'admin'], ['bob', 'user']] as [$id, $type]) {
             self::assertNull($this->store->waiting($id, $type, self::NOW), "{$type}:{$id}");
+            self::assertFalse($this->store->lives($id, $type, $code, self::NOW));
             self::assertFalse($this->store->spend($id, $type, $code, self::NOW));
 
             $own = $this->store->issue($id, $type, 'other', self::NOW + 600, self::NOW * 1_000_000 + 5);

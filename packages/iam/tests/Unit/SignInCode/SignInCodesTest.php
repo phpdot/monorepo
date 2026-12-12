@@ -100,7 +100,7 @@ final class SignInCodesTest extends TestCase
         self::assertCount(1, $this->delivery->mailed);
         self::assertSame(['ada', 'user', 600], [$this->delivery->mailed[0]['id'], $this->delivery->mailed[0]['type'], $this->delivery->mailed[0]['seconds']]);
 
-        $right = $this->delivery->mailed[0]['code']->reveal();
+        $right = $this->right();
 
         self::assertMatchesRegularExpression('/^[0-9]{6}$/D', $right);
         self::assertSame(0, $this->rows("id LIKE '%{$right}%' OR marker_hash LIKE '%{$right}%'"), 'the code is kept nowhere');
@@ -226,6 +226,45 @@ final class SignInCodesTest extends TestCase
     }
 
     #[Test]
+    public function theDeliveryIsGivenAnIdAndTheCodeIsRevealedOnlyWhileItCanBeUsed(): void
+    {
+        $this->waiting();
+        $first = $this->delivery->mailed[0]['code'];
+
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $first, 'the id of the row, not the code');
+        self::assertMatchesRegularExpression('/^[0-9]{6}$/D', $this->codes->reveal('ada', 'user', $first)?->reveal() ?? '');
+        self::assertNull($this->codes->reveal('bob', 'user', $first), 'not their code');
+        self::assertNull($this->codes->reveal('ada', 'client', $first));
+        self::assertNull($this->codes->reveal('ada', 'user', str_repeat('0', 32)), 'a code nobody asked for');
+
+        $this->clock->pass(30);
+        $this->waiting();
+
+        self::assertNull($this->codes->reveal('ada', 'user', $first), 'a later sign-in ended it: a late message would carry a dead code');
+
+        $this->clock->pass(600);
+
+        self::assertNull($this->codes->reveal('ada', 'user', $this->delivery->mailed[1]['code']), 'it ran out');
+    }
+
+    #[Test]
+    public function aCodeIsRevealedWhileALaterOneIsBeingHeldBack(): void
+    {
+        $waiting = $this->waiting();
+        $pending = $waiting['store']->get();
+        self::assertNotNull($pending);
+        $during = null;
+        $this->clock->pass(1);
+        $this->delivery->holds = true;
+        $this->delivery->asked = function () use (&$during): void {
+            $during = $this->codes->reveal('ada', 'user', $this->delivery->mailed[0]['code']);
+        };
+
+        self::assertFalse($this->codes->send($pending));
+        self::assertNotNull($during, 'a worker writing the first message at that moment still has its code');
+    }
+
+    #[Test]
     public function aCodeRunsOutAndADayAllowsOnlySoManyAnswers(): void
     {
         $waiting = $this->waiting(pendingTtl: 100_000);
@@ -282,7 +321,8 @@ final class SignInCodesTest extends TestCase
 
     private function right(): string
     {
-        return $this->delivery->mailed[count($this->delivery->mailed) - 1]['code']->reveal();
+        return $this->codes->reveal('ada', 'user', $this->delivery->mailed[count($this->delivery->mailed) - 1]['code'])?->reveal()
+            ?? self::fail('the code just mailed can no longer be used');
     }
 
     private function wrong(): string

@@ -18,14 +18,16 @@ interface SignInCodeStoreInterface
      * Keeps a new code for the identity. Earlier ones stay good until keepOnly() is called.
      *
      * @param string $marker Names the waiting sign-in the code is for
-     * @param int $issuedAt Microseconds since the epoch: what makes one code later than another
+     * @param int $issuedAt Microseconds since the epoch. The store keeps a later moment when the identity already has
+     *                      a code of this one or after it, so a code is always later than those before it
      *
      * @return string The id of the code
      */
     public function issue(string $identityId, string $identityType, string $marker, int $expiresAt, int $issuedAt): string;
 
     /**
-     * Ends every other code of the identity that could still be used.
+     * Ends every code of the identity that could still be used and is earlier than this one. A later one belongs
+     * to a newer send, which ends this one itself.
      */
     public function keepOnly(string $identityId, string $identityType, string $codeId, int $now): void;
 
@@ -40,6 +42,11 @@ interface SignInCodeStoreInterface
      * @return array{id: string, marker: string}|null
      */
     public function waiting(string $identityId, string $identityType, int $now): array|null;
+
+    /**
+     * Whether that code is the identity's and can still be used.
+     */
+    public function lives(string $identityId, string $identityType, string $codeId, int $now): bool;
 
     /**
      * Uses a code up.

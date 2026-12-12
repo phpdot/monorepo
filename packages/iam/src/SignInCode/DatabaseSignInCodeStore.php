@@ -36,10 +36,12 @@ final readonly class DatabaseSignInCodeStore implements SignInCodeStoreInterface
     public function issue(string $identityId, string $identityType, string $marker, int $expiresAt, int $issuedAt): string
     {
         $id = bin2hex(random_bytes(16));
+        $latest = $this->primary()->selectOne("SELECT MAX(issued_at) AS latest FROM {$this->table} WHERE identity_key = ?", [self::key($identityId, $identityType)])['latest'] ?? null;
+        $issued = is_numeric($latest) ? max($issuedAt, (int) $latest + 1) : $issuedAt;
 
         $this->connection->affectingStatement(
             "INSERT INTO {$this->table} (id, identity_key, identity_id, identity_type, marker_hash, issued_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [$id, self::key($identityId, $identityType), $identityId, $identityType, hash('sha256', $marker), $issuedAt, $expiresAt],
+            [$id, self::key($identityId, $identityType), $identityId, $identityType, hash('sha256', $marker), $issued, $expiresAt],
         );
 
         return $id;
@@ -47,9 +49,11 @@ final readonly class DatabaseSignInCodeStore implements SignInCodeStoreInterface
 
     public function keepOnly(string $identityId, string $identityType, string $codeId, int $now): void
     {
+        $issued = $this->primary()->selectOne("SELECT issued_at FROM {$this->table} WHERE id = ?", [$codeId])['issued_at'] ?? null;
+
         $this->connection->affectingStatement(
-            "UPDATE {$this->table} SET superseded_at = ? WHERE identity_key = ? AND id <> ? AND consumed_at IS NULL AND superseded_at IS NULL",
-            [$now, self::key($identityId, $identityType), $codeId],
+            "UPDATE {$this->table} SET superseded_at = ? WHERE identity_key = ? AND (issued_at < ? OR (issued_at = ? AND id < ?)) AND consumed_at IS NULL AND superseded_at IS NULL",
+            [$now, self::key($identityId, $identityType), $issued, $issued, $codeId],
         );
     }
 
@@ -66,15 +70,15 @@ final readonly class DatabaseSignInCodeStore implements SignInCodeStoreInterface
         $latest = null;
         $issued = -1;
 
-        foreach ($this->connection->select(
-            "SELECT id, marker_hash, issued_at FROM {$this->table} WHERE identity_key = ? AND " . self::LIVING,
+        foreach ($this->primary()->select(
+            "SELECT id, marker_hash, issued_at FROM {$this->table} WHERE identity_key = ? AND " . self::LIVING . ' ORDER BY id',
             [self::key($identityId, $identityType), $now],
         )->all() as $row) {
             $id = $row['id'] ?? null;
             $marker = $row['marker_hash'] ?? null;
             $at = $row['issued_at'] ?? null;
 
-            if (is_string($id) && is_string($marker) && is_numeric($at) && (int) $at > $issued) {
+            if (is_string($id) && is_string($marker) && is_numeric($at) && (int) $at >= $issued) {
                 $issued = (int) $at;
                 $latest = ['id' => $id, 'marker' => $marker];
             }
@@ -83,12 +87,30 @@ final readonly class DatabaseSignInCodeStore implements SignInCodeStoreInterface
         return $latest;
     }
 
+    public function lives(string $identityId, string $identityType, string $codeId, int $now): bool
+    {
+        return $this->primary()->selectOne(
+            "SELECT id FROM {$this->table} WHERE id = ? AND identity_key = ? AND " . self::LIVING,
+            [$codeId, self::key($identityId, $identityType), $now],
+        ) !== null;
+    }
+
     public function spend(string $identityId, string $identityType, string $codeId, int $now): bool
     {
         return $this->connection->affectingStatement(
             "UPDATE {$this->table} SET consumed_at = ? WHERE id = ? AND identity_key = ? AND " . self::LIVING,
             [$now, $codeId, self::key($identityId, $identityType), $now],
         ) === 1;
+    }
+
+    /**
+     * The connection, with its next read on the primary: a replica may not have the newest code yet.
+     */
+    private function primary(): DatabaseConnection
+    {
+        $this->connection->forceWriteConnection();
+
+        return $this->connection;
     }
 
     private static function key(string $identityId, string $identityType): string

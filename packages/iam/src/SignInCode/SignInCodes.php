@@ -57,11 +57,11 @@ final readonly class SignInCodes
     ) {}
 
     /**
-     * Sends a fresh code for the waiting sign-in; sending again is the same call. Once it is
-     * delivered every earlier code of the identity ends. When it is not, the fresh one is
-     * dropped and an earlier one stays good.
+     * Has a fresh code sent for the waiting sign-in; sending again is the same call. The delivery
+     * is given the code's id, never the code. Once it takes it every earlier code of the identity
+     * ends; one sent later meanwhile stays. When it does not, the fresh one is dropped and an earlier one stays good.
      *
-     * @return bool Whether a code was delivered
+     * @return bool Whether the delivery took the code
      */
     public function send(PendingAuth $waiting): bool
     {
@@ -77,7 +77,7 @@ final readonly class SignInCodes
         $code = $this->store->issue($id, $type, self::marker($waiting), $now + $this->config->signInCodeSeconds, (int) $moment->format('Uu'));
 
         try {
-            $delivered = $this->delivery->deliver($id, $type, new Secret($this->code($code)), $this->config->signInCodeSeconds);
+            $delivered = $this->delivery->deliver($id, $type, $code, $this->config->signInCodeSeconds);
         } catch (Throwable $failure) {
             $this->tracer()?->channel('security')->error('signin.code_delivery_failed', ['identity_id' => $id, 'reason' => $failure::class]);
             $delivered = false;
@@ -94,6 +94,18 @@ final readonly class SignInCodes
         $this->tracer()?->channel('security')->info('signin.code_sent', ['identity_id' => $id]);
 
         return true;
+    }
+
+    /**
+     * The code itself, as the person will type it, for whatever writes the message to them.
+     *
+     * @return Secret|null Null when the code is not the identity's, or can no longer be used: nothing is to be sent
+     */
+    public function reveal(string $identityId, string $identityType, string $codeId): Secret|null
+    {
+        return $this->store->lives($identityId, $identityType, $codeId, $this->clock->now()->getTimestamp())
+            ? new Secret($this->code($codeId))
+            : null;
     }
 
     /**

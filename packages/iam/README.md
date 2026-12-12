@@ -402,9 +402,14 @@ if ($result->isPending() && $result->pendingAuth()->current()->metBy(SignInCodes
 $engine->attempt(new SignInCodeCredentials($typed));   // Stages\EmailCodeStage
 ```
 
-- **You deliver it.** Bind `SignInCode\Contract\CodeDeliveryInterface`: it is given the identity and the code and
-  answers whether it was sent. The package knows no address and sends no mail; how often a person may be written
-  to is yours to limit there. A code that was not delivered is dropped and the one before it stays good.
+- **You deliver it.** Bind `SignInCode\Contract\CodeDeliveryInterface`: it is given the identity and the **id** of
+  the code, never the code, and answers whether the message will be sent. Put the id in a background event; its
+  listener asks `SignInCodes::reveal($identityId, $identityType, $codeId)` for the code when it writes the message,
+  and writes nothing when that is null: the code was used, ended by a later one, or ran out. The package knows no
+  address and sends no mail; how often a person may be written to is yours to limit in the delivery. A code it did
+  not take is dropped and the one before it stays good. When the delivery writes to the database, put `send()` in a
+  transaction so the code and its event are kept together; a write that fails there then throws and undoes both.
+  Lock the person's row first in that transaction, so two sends for one person wait for each other.
 - **A code finishes only the sign-in it was sent for**, once, within `signInCodeSeconds` (600). It is six digits
   made from its row's id with a `SignerInterface`; the code itself is stored nowhere.
 - **Answers are counted for the identity**, from any browser: `signInCodeAttempts` (5) in the window and
