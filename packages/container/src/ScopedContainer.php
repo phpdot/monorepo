@@ -540,10 +540,22 @@ final class ScopedContainer implements ContainerInterface, FactoryInterface
         return $this->autowirable[$id] = true;
     }
 
+    /**
+     * The last registration of an id replaces the earlier one, whatever its lifetime.
+     */
     private function registered(string $id, bool $constructs): void
     {
         $this->singletons?->forget();
-        unset($this->constructed[$id]);
+        unset(
+            $this->constructed[$id],
+            $this->scopedIds[$id],
+            $this->transientIds[$id],
+            $this->phpdiIds[$id],
+            $this->inheritedIds[$id],
+            $this->factories[$id],
+            $this->implementations[$id],
+            $this->onDestroyCallbacks[$id],
+        );
 
         if ($constructs) {
             $this->constructed[$id] = true;

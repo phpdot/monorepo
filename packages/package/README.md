@@ -40,6 +40,10 @@ Scans vendor packages for container attributes (`#[Singleton]`, `#[Scoped]`, `#[
 | `phpdot/container` | `^0.7` |
 | `symfony/console` | `^8.0` |
 
+> **For the next tag (after v0.7.3):** generated definitions call `PHPdot\Container\optional()` and pass `constructs:`,
+> which `phpdot/container` v0.7.3 and earlier do not have. Raise `phpdot/container` from `^0.7` to the tag that carries
+> them, here and in `composer.json`, in the same release.
+
 ## Installation
 
 ```bash
@@ -332,7 +336,7 @@ in this order — **a later one wins**:
 4. whatever the application adds to the builder after `load()`.
 
 So a package's `di.php` may rebind one of its own attributed classes, and an application
-overrides any package by binding the same id.
+overrides any package by binding the same id, whatever the two lifetimes.
 
 | Condition | What happens |
 |---|---|

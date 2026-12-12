@@ -14,6 +14,8 @@ namespace PHPdot\Container;
 use Closure;
 use DI\Container;
 use DI\ContainerBuilder as PHPDIBuilder;
+use DI\Definition\ExtendsPreviousDefinition;
+use DI\Definition\Helper\FactoryDefinitionHelper;
 use DI\FactoryInterface;
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Container\Context\ArrayContextProvider;
@@ -149,7 +151,8 @@ final class ContainerBuilder
     }
 
     /**
-     * Add definitions from an array (definition files).
+     * Add definitions from an array (definition files). The last definition of an id replaces every earlier one,
+     * whatever their lifetimes.
      *
      * @param array<string, mixed> $definitions
      *
@@ -160,7 +163,7 @@ final class ContainerBuilder
         foreach ($definitions as $id => $definition) {
             if ($definition instanceof ScopedDefinition) {
                 $this->scopeMap[$id] = $definition->scope;
-            } elseif (($this->scopeMap[$id] ?? null) === Scope::SINGLETON) {
+            } else {
                 unset($this->scopeMap[$id]);
             }
         }
@@ -302,24 +305,34 @@ final class ContainerBuilder
         $scopedEntries = [];
         $transientEntries = [];
         /**
-         * @var list<string>
+         * @var array<string, true>
          */
         $phpdiIds = [];
         /**
-         * @var array<string, Closure|null> The factories that call the entry's own constructor
+         * @var array<string, Closure|null> The factories that call the entry's own constructor; one that was replaced is found out by ReadableContainer::calls()
          */
         $constructed = [];
         /**
          * @var array<string, true>
          */
         $followed = [];
+        /**
+         * @var array<string, true> Entries that extend a scoped or transient one, until a full definition replaces them
+         */
+        $orphans = [];
         $compiler = new DefinitionCompiler();
 
         foreach ($this->definitionBatches as $batch) {
             $phpdiDefs = [];
 
             foreach ($batch as $id => $definition) {
-                unset($followed[$id]);
+                if (!$this->extends($id, $definition)) {
+                    unset($orphans[$id]);
+                } elseif (isset($scopedEntries[$id]) || isset($transientEntries[$id])) {
+                    $orphans[$id] = true;
+                }
+
+                unset($followed[$id], $scopedEntries[$id], $transientEntries[$id], $phpdiIds[$id]);
 
                 if ($definition instanceof ScopedDefinition && $definition->scope === Scope::SINGLETON && ($definition->factory === null || $definition->constructs)) {
                     $followed[$id] = true;
@@ -330,7 +343,7 @@ final class ContainerBuilder
                 } elseif ($definition instanceof ScopedDefinition && $definition->scope === Scope::TRANSIENT) {
                     $transientEntries[$id] = $definition;
                 } elseif ($definition instanceof ScopedDefinition) {
-                    $phpdiIds[] = $id;
+                    $phpdiIds[$id] = true;
                     if (isset($this->contextualBindings[$id]) && $definition->factory !== null) {
                         $bindings = $this->contextualBindings[$id];
                         $original = $definition->factory;
@@ -350,7 +363,7 @@ final class ContainerBuilder
                     $constructed[$id] = $definition->constructs ? $definition->factory : null;
                     $phpdiDefs[$id] = $compiler->compileSingleton($id, $definition);
                 } else {
-                    $phpdiIds[] = $id;
+                    $phpdiIds[$id] = true;
                     $phpdiDefs[$id] = $definition;
                 }
             }
@@ -360,17 +373,12 @@ final class ContainerBuilder
             }
         }
 
-        if ($this->scopeValidation && $this->scopeMap !== []) {
-            $validator = new ScopeValidator();
-            $validator->validate($this->scopeMap, $followed);
-        }
-
         $container = new ScopedContainer($contextProvider, $this->contextualBindings, $this->scopeValidation);
 
         $phpdiBuilder = new AutowiringBuilder($container);
 
         foreach ($phpdiDefBatches as $batch) {
-            $phpdiBuilder->addDefinitions($batch);
+            $phpdiBuilder->addDefinitions(array_diff_key($batch, $scopedEntries, $transientEntries));
         }
 
         $phpdiBuilder->addDefinitions([
@@ -388,8 +396,30 @@ final class ContainerBuilder
             $phpdiBuilder->writeProxiesToFile(true, $this->proxyDir);
         }
 
+        $phpdiBuilder->takeDeclared();
+
         foreach ($this->phpdiConfigurators as $configurator) {
             $configurator($phpdiBuilder);
+        }
+
+        $scopes = $this->scopeMap;
+
+        foreach ($phpdiBuilder->takeDeclared() as [$id, $definition]) {
+            if (!$this->extends($id, $definition)) {
+                unset($orphans[$id]);
+            } elseif (isset($scopedEntries[$id]) || isset($transientEntries[$id])) {
+                $orphans[$id] = true;
+            }
+
+            unset($scopedEntries[$id], $transientEntries[$id], $scopes[$id]);
+        }
+
+        if ($orphans !== []) {
+            throw new ContainerException("Cannot extend '" . array_key_first($orphans) . "': the earlier definition is scoped or transient. Define it again in full.");
+        }
+
+        if ($this->scopeValidation && $scopes !== []) {
+            new ScopeValidator()->validate($scopes, $followed);
         }
 
         $phpdi = $phpdiBuilder->build();
@@ -398,7 +428,7 @@ final class ContainerBuilder
         $phpdi->set(ContainerInterface::class, $container);
         $phpdi->set(FactoryInterface::class, $container);
 
-        foreach ($phpdiIds as $id) {
+        foreach (array_keys($phpdiIds) as $id) {
             $factory = $constructed[$id] ?? null;
             $container->registerPhpDiId($id, $factory !== null && $phpdi instanceof ReadableContainer && $phpdi->calls($id, $factory));
         }
@@ -428,5 +458,16 @@ final class ContainerBuilder
         }
 
         return $container;
+    }
+
+    /**
+     * Whether a definition is DI\decorate() or DI\add(), which extend the earlier one. PHP-DI cannot see a scoped or
+     * transient one.
+     */
+    private function extends(string $id, mixed $definition): bool
+    {
+        $built = $definition instanceof FactoryDefinitionHelper ? $definition->getDefinition($id) : $definition;
+
+        return $built instanceof ExtendsPreviousDefinition;
     }
 }

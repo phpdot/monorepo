@@ -319,6 +319,16 @@ use function PHPdot\Container\optional;
 new Mailer(...optional($c, ['logger' => LoggerInterface::class]), transport: $c->get(Transport::class));
 ```
 
+### Replacing a Definition
+
+The last definition of an id replaces every earlier one, whatever their lifetimes: an application's `singleton()`
+replaces a package's `scoped()`, and the reverse. What `configurePHPDI()` adds comes last. The whole definition is
+replaced, its `onDestroy` too. `DI\decorate()` and `DI\add()` extend the earlier definition instead; over a scoped
+or transient one they are refused with a `ContainerException`.
+
+`registerScoped()` and its siblings replace an entry on a built container in the same way. A scoped object already
+given out in the current context stays until that context ends.
+
 ### Loading Definitions from a File
 
 `addDefinitionsFromFile()` loads a PHP file that returns an array of definitions and merges it into the builder. Throws if the file is missing or doesn't return an array — silent no-ops hide bugs.

@@ -35,6 +35,11 @@ final class AutowiringBuilder extends ContainerBuilder
     private array $wildcards = [];
 
     /**
+     * @var list<array{string, mixed}>
+     */
+    private array $declared = [];
+
+    /**
      * @param ScopedContainer $container The container PHP-DI resolves every dependency through
      */
     public function __construct(ScopedContainer $container)
@@ -89,6 +94,19 @@ final class AutowiringBuilder extends ContainerBuilder
     }
 
     /**
+     * What was added since the last time this was asked: each id and its definition, in order.
+     *
+     * @return list<array{string, mixed}>
+     */
+    public function takeDeclared(): array
+    {
+        $declared = $this->declared;
+        $this->declared = [];
+
+        return $declared;
+    }
+
+    /**
      * Add definitions, autowired by the container's own rule.
      *
      * @param string|array<mixed>|DefinitionSource ...$definitions
@@ -104,6 +122,10 @@ final class AutowiringBuilder extends ContainerBuilder
                 $definition = $entries;
                 $ids = array_filter(array_keys($entries), static fn(int|string $id): bool => str_contains((string) $id, '*'));
                 $this->wildcards = [...$this->wildcards, ...array_map(strval(...), array_values($ids))];
+            }
+
+            foreach ($definition instanceof DefinitionSource ? $definition->getDefinitions() : (is_array($definition) ? $definition : []) as $id => $entry) {
+                $this->declared[] = [(string) $id, $entry];
             }
 
             parent::addDefinitions(match (true) {
