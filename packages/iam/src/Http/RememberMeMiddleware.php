@@ -11,19 +11,24 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Http;
 
+use DateTimeInterface;
 use PHPdot\Contracts\Crypt\SignerInterface;
 use PHPdot\Contracts\Database\TransactionInterface;
+use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\Device;
 use PHPdot\Iam\Devices\DeviceCookie;
 use PHPdot\Iam\Devices\DeviceScope;
 use PHPdot\Iam\Devices\SignedInDevices;
+use PHPdot\Iam\Identities\Actor;
+use PHPdot\Iam\Identities\Types\GuestIdentity;
 use PHPdot\Iam\Remember\Contract\RememberedSignInInterface;
 use PHPdot\Iam\Remember\Event\RememberTokenReused;
 use PHPdot\Iam\Remember\Redemption;
 use PHPdot\Iam\Remember\RememberMe;
 use PHPdot\Routing\Router;
+use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -44,6 +49,7 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
      * @param SignerInterface $signer
      * @param ResponseFactoryInterface $responses
      * @param IamConfig $config
+     * @param ClockInterface $clock
      * @param ContainerInterface $container Asked for the router when a sign-out is answered, and for a tracer, an event dispatcher and a transaction when they are bound
      */
     public function __construct(
@@ -54,6 +60,7 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
         private SignerInterface $signer,
         private ResponseFactoryInterface $responses,
         private IamConfig $config,
+        private ClockInterface $clock,
         private ContainerInterface $container,
     ) {}
 
@@ -194,8 +201,22 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
         $events = $this->container->has(EventDispatcherInterface::class) ? $this->container->get(EventDispatcherInterface::class) : null;
 
         if ($events instanceof EventDispatcherInterface) {
-            $events->dispatch(new RememberTokenReused($remembered->identityId, $remembered->identityType, $remembered->deviceId));
+            $events->dispatch(new RememberTokenReused($this->envelope(), $remembered->identityId, $remembered->identityType, $remembered->deviceId));
         }
+    }
+
+    /**
+     * Sealed here and not by the bound factory: this runs before anything said who is asking, and
+     * whoever brings a copied cookie is the guest.
+     */
+    private function envelope(): Envelope
+    {
+        return Envelope::seal(
+            $this->clock->now()->format(DateTimeInterface::ATOM),
+            null,
+            Actor::key(new GuestIdentity()),
+            $this->tracer()?->context()->toTraceparent() ?? '',
+        );
     }
 
     private function router(): Router

@@ -271,7 +271,8 @@ $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed')
   not known) and `handheld()`. The application builds the sentence when it shows one ("Chrome on macOS", or its own
   words for an unknown device) through its translation. `DeviceEntry` carries the three parts already read.
 - A remember cookie is spent on every use and replaced. One that comes back after `rememberGraceSeconds` is a copy:
-  `RememberMeMiddleware` signs its device out and dispatches `Remember\Event\RememberTokenReused`.
+  `RememberMeMiddleware` signs its device out and dispatches `Remember\Event\RememberTokenReused`. It is a background
+  event, so the listener that writes to the person can be `async: true`; its envelope names the guest as the actor.
 - `RememberMeMiddleware` runs after the request's device is on `DeviceScope` and before `IdentityMiddleware`. It signs
   a remembered browser in through `Remember\Contract\RememberedSignInInterface`, which `Sessions\SignIn`
   implements.

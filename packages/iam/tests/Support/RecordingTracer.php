@@ -15,6 +15,7 @@ use PHPdot\Contracts\Logs\PendingLogInterface;
 use PHPdot\Contracts\Logs\SpanContextInterface;
 use PHPdot\Contracts\Logs\SpanInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Logs\Trace\SpanContext;
 use RuntimeException;
 
 final class RecordingTracer implements TracerInterface
@@ -25,6 +26,8 @@ final class RecordingTracer implements TracerInterface
     public array $logs = [];
 
     private string $channel = 'app';
+
+    private SpanContext|null $trace = null;
 
     /**
      * @return list<array{channel: string, level: string, message: string, context: array<string, mixed>}>
@@ -53,7 +56,7 @@ final class RecordingTracer implements TracerInterface
 
     public function context(): SpanContextInterface
     {
-        throw new RuntimeException('not needed here');
+        return $this->trace ??= SpanContext::root();
     }
 
     public function trace(string $name, string $kind, callable $callback): mixed

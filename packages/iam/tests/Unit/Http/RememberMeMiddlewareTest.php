@@ -12,11 +12,13 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Tests\Unit\Http;
 
 use Closure;
+use DateTimeInterface;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Database\TransactionInterface;
+use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Crypto\Config\CryptoConfig;
 use PHPdot\Crypto\Crypto;
@@ -117,7 +119,7 @@ final class RememberMeMiddlewareTest extends TestCase
      */
     private function middleware(IamConfig $config, array $services): RememberMeMiddleware
     {
-        return new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, new ArrayContainer($services));
+        return new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, $this->clock, new ArrayContainer($services));
     }
 
     /**
@@ -144,7 +146,7 @@ final class RememberMeMiddlewareTest extends TestCase
         $tokens = new DatabaseRememberTokenStore($stores, $config);
         $this->remember = new RememberMe($tokens, $this->sessions, $this->clock, $config);
         $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($stores, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
-        $this->middleware = new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, $container);
+        $this->middleware = new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, $this->clock, $container);
     }
 
     #[Test]
@@ -209,7 +211,7 @@ final class RememberMeMiddlewareTest extends TestCase
         self::assertSame('remember_token_reused', $this->sessions->find($standing)?->revokedReason);
         self::assertNotNull($this->sessions->stands($elsewhere, 'ada', 'user'), 'the person\'s other devices are left alone');
         self::assertNull($this->remember->proved($next), 'the rightful cookie dies with the copy: nobody can tell which is which');
-        self::assertEquals([new RememberTokenReused('ada', 'user', self::REMEMBERED)], $this->events->events);
+        $this->assertAlarm();
         self::assertSame([['warning', 'remember.token_reused'], ['notice', 'remember.refused']], array_map(static fn(array $log): array => [$log['level'], $log['message']], $this->tracer->logs));
         self::assertSame('cookie_copied', $this->tracer->logs[1]['context']['reason'] ?? null);
         self::assertSame(self::HERE, $this->scope->current()?->id);
@@ -258,7 +260,7 @@ final class RememberMeMiddlewareTest extends TestCase
         $this->send($cookie);
 
         self::assertSame('remember_token_reused', $this->sessions->find($standing)?->revokedReason, 'the next time the cookie comes, the device is signed out');
-        self::assertEquals([new RememberTokenReused('ada', 'user', self::REMEMBERED)], $this->events->events);
+        $this->assertAlarm();
     }
 
     #[Test]
@@ -421,6 +423,21 @@ final class RememberMeMiddlewareTest extends TestCase
         $response = $this->send($cookie, own: '__Host-remember=; Max-Age=0; Path=/');
 
         self::assertSame(['__Host-remember=; Max-Age=0; Path=/'], $response->getHeader('Set-Cookie'));
+    }
+
+    /**
+     * One alarm, for that device, ready for the queue: its envelope says when, and that a guest brought the cookie.
+     */
+    private function assertAlarm(): void
+    {
+        self::assertCount(1, $this->events->events);
+        $alarm = $this->events->events[0];
+        self::assertInstanceOf(RememberTokenReused::class, $alarm);
+        self::assertInstanceOf(AsyncEventInterface::class, $alarm);
+        self::assertSame(['ada', 'user', self::REMEMBERED], [$alarm->identityId, $alarm->identityType, $alarm->deviceId]);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $alarm->envelope->event_id);
+        self::assertSame($this->clock->now()->format(DateTimeInterface::ATOM), $alarm->envelope->occurred_at);
+        self::assertSame(['guest', null, $this->tracer->context()->toTraceparent()], [$alarm->envelope->actor_id, $alarm->envelope->workspace_id, $alarm->envelope->traceparent]);
     }
 
     /**
