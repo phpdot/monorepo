@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Tests\Integration\Remember;
 
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Database\Exception\QueryException;
 use PHPdot\Iam\Authentication\CacheSignInCutoff;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
@@ -331,6 +332,24 @@ abstract class RememberTestCase extends TestCase
         $this->known->remember('bob', 'user', self::LAPTOP);
 
         self::assertTrue($this->known->knows('bob', 'user', self::LAPTOP), 'a forgotten browser is known again after the next full sign-in');
+    }
+
+    #[Test]
+    public function aDeviceIsKnownOnceForAnIdentityAndTheDatabaseSaysSo(): void
+    {
+        $connection = $this->connection;
+        self::assertNotNull($connection);
+
+        $this->known->remember('ada', 'user', self::LAPTOP);
+
+        $row = static fn(string $id, string $identity, string $type, string $device): array => ['id' => str_repeat($id, 32), 'identity_id' => $identity, 'identity_type' => $type, 'device_id' => $device, 'created_at' => 1];
+        $connection->table('iam_test_known_devices')->insert($row('a', 'bob', 'user', self::LAPTOP));
+        $connection->table('iam_test_known_devices')->insert($row('b', 'ada', 'service', self::LAPTOP));
+        $connection->table('iam_test_known_devices')->insert($row('c', 'ada', 'user', self::PHONE));
+
+        $this->expectException(QueryException::class);
+
+        $connection->table('iam_test_known_devices')->insert($row('d', 'ada', 'user', self::LAPTOP));
     }
 
     private static function config(): IamConfig

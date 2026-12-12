@@ -82,7 +82,8 @@ final class IamMigration
                 });
 
                 /**
-                 * A device an identity has signed in on before; a sign-in from one not known here is news.
+                 * A device an identity has signed in on before, once for each identity; a sign-in from one not
+                 * known here is news.
                  */
                 $schema->create('{known_devices}', static function (Blueprint $table): void {
                     $table->string('id', 32)->primary();
@@ -92,7 +93,7 @@ final class IamMigration
                     $table->string('carried_from', 36)->nullable();
                     $table->bigInteger('created_at');
                     $table->bigInteger('forgotten_at')->nullable();
-                    $table->index(['identity_type', 'identity_id'], '{known_devices:bare}_identity_idx');
+                    $table->unique(['identity_type', 'identity_id', 'device_id'], '{known_devices:bare}_identity_device_unique');
                     $table->index(['device_id'], '{known_devices:bare}_device_idx');
                 });
 

@@ -99,6 +99,10 @@ final readonly class DatabaseKnownDeviceStore implements KnownDeviceStoreInterfa
         }
     }
 
+    /**
+     * One row for an identity and a device. Two sign-ins at the same moment may both find none;
+     * the second finds the first's row there and keeps it.
+     */
     private function put(string $identityId, string $identityType, string $deviceId, string|null $from, int $now, bool $revive): void
     {
         if (preg_match(self::UUID, $deviceId) !== 1) {
@@ -117,10 +121,14 @@ final readonly class DatabaseKnownDeviceStore implements KnownDeviceStoreInterfa
             return;
         }
 
-        $this->connection->affectingStatement(
-            "INSERT INTO {$this->table} (id, identity_id, identity_type, device_id, carried_from, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            [bin2hex(random_bytes(16)), $identityId, $identityType, $deviceId, $from, $now],
-        );
+        $this->connection->table($this->table)->insertOrIgnore([
+            'id' => bin2hex(random_bytes(16)),
+            'identity_id' => $identityId,
+            'identity_type' => $identityType,
+            'device_id' => $deviceId,
+            'carried_from' => $from,
+            'created_at' => $now,
+        ]);
     }
 
     /**
