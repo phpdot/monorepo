@@ -98,6 +98,9 @@ final class DeviceTest extends TestCase
             '{"countryHeader":"X-Country\\r\\n"}' => static fn(): IamConfig => new IamConfig(countryHeader: "X-Country\r\n"),
             '{"tablePrefix":"iam; DROP"}' => static fn(): IamConfig => new IamConfig(tablePrefix: 'iam; DROP'),
             '{"tablePrefix":""}' => static fn(): IamConfig => new IamConfig(tablePrefix: ''),
+            '{"tablePrefix":"."}' => static fn(): IamConfig => new IamConfig(tablePrefix: '.'),
+            '{"tablePrefix":"a.b."}' => static fn(): IamConfig => new IamConfig(tablePrefix: 'a.b.'),
+            '{"tablePrefix":"auth..iam_"}' => static fn(): IamConfig => new IamConfig(tablePrefix: 'auth..iam_'),
             '{"sessionLifetimeDays":0}' => static fn(): IamConfig => new IamConfig(sessionLifetimeDays: 0),
             '{"sessionTouchSeconds":-1}' => static fn(): IamConfig => new IamConfig(sessionTouchSeconds: -1),
         ];
@@ -111,6 +114,6 @@ final class DeviceTest extends TestCase
             }
         }
 
-        self::assertSame(['auth.iam_', '', ''], [new IamConfig(tablePrefix: 'auth.iam_')->tablePrefix, new IamConfig()->cityHeader, new IamConfig()->countryHeader]);
+        self::assertSame(['auth.iam_', 'auth.', '', ''], [new IamConfig(tablePrefix: 'auth.iam_')->tablePrefix, new IamConfig(tablePrefix: 'auth.')->tablePrefix, new IamConfig()->cityHeader, new IamConfig()->countryHeader], 'a schema alone names the tables auth.sessions');
     }
 }

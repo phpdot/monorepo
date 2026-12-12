@@ -33,7 +33,7 @@ final readonly class IamConfig
      * @param int $deviceCookieDays How long the device cookie lives
      * @param string $cityHeader The header in which a trusted proxy names the visitor's city; none is read when empty
      * @param string $countryHeader The header in which a trusted proxy names the visitor's country; none is read when empty
-     * @param string $tablePrefix What the names of iam's own tables start with
+     * @param string $tablePrefix What the names of iam's own tables start with: `iam_`, `auth.iam_`, or `auth.` alone for `auth.sessions`
      * @param int $sessionLifetimeDays The longest a sign-in lasts, however active it is
      * @param int $sessionTouchSeconds A session's last activity is written at most this often
      * @param string $rememberCookie The name of the cookie that signs a remembered browser back in; it lives as long as a sign-in may
@@ -128,8 +128,8 @@ final readonly class IamConfig
             }
         }
 
-        if (preg_match('/^([A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*$/D', $tablePrefix) !== 1 || $sessionLifetimeDays < 1 || $sessionTouchSeconds < 0) {
-            throw new InvalidArgumentException('iam: the table prefix is a plain name, a sign-in lasts at least a day, and the touch interval is not negative.');
+        if (preg_match('/^(?:[A-Za-z_][A-Za-z0-9_]*\.(?:[A-Za-z_][A-Za-z0-9_]*)?|[A-Za-z_][A-Za-z0-9_]*)$/D', $tablePrefix) !== 1 || $sessionLifetimeDays < 1 || $sessionTouchSeconds < 0) {
+            throw new InvalidArgumentException('iam: the table prefix is a plain name, a schema, or both, a sign-in lasts at least a day, and the touch interval is not negative.');
         }
 
         if ($usernameShortest < 2 || $usernameLongest < $usernameShortest) {

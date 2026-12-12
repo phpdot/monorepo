@@ -40,10 +40,17 @@ composer require phpdot/event-outbox
 ```
 
 ```bash
-php console events:install     # creates the publications table
+php console events:migration   # writes the migration for the publications table into database/migrations, once
+php console database:migrate
 php console events:relay --watch   # one process, under a supervisor
 php console events:work        # as many processes as needed, under a supervisor
 ```
+
+The package never touches the database: it creates no table and runs no migration. `events:migration` writes the
+migration for the table the `table` setting names (`event_publications`; `outbox.event_publications` puts it in a
+schema) into the project's `database/migrations/<year>/<month>/`. Run again, it finds the migration by its name
+(`events_wait_in_an_outbox`) and writes nothing. The file is the project's from then on (schema, roles, grants, row
+level security); keep `table` naming the same table.
 
 ## Usage
 
@@ -125,7 +132,7 @@ nullable or not. Carry ids, not objects.
 
 | Command | Does |
 |---|---|
-| `events:install` | Creates the table and any missing index |
+| `events:migration` | Writes the migration for the publications table into the project, once |
 | `events:relay [--watch] [--interval=ms]` | Hands due publications to the transport: one pass, or pass after pass with `--watch` |
 | `events:work` | Runs listeners as ids are delivered |
 | `events:failed [--limit=50]` | Lists failed publications with their last error |

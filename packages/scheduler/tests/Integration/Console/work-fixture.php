@@ -19,7 +19,7 @@ use PHPdot\Scheduler\Runner\ProcessRunner;
 use PHPdot\Scheduler\Schedule\Pattern;
 use PHPdot\Scheduler\Schedule\ScheduleDefinition;
 use PHPdot\Scheduler\Store\RelationalStore;
-use PHPdot\Scheduler\Store\SchedulerSchema;
+use PHPdot\Scheduler\Tests\Support\SchedulerTables;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
@@ -38,7 +38,7 @@ if ($database === '') {
 }
 
 $connection = new DatabaseConnection(new SqliteConfig(database: $database));
-(new SchedulerSchema($connection))->install();
+new SchedulerTables($connection, new SchedulerConfig())->create();
 
 $store = new RelationalStore($connection, new \PHPdot\Scheduler\Tests\Support\RecordingTracer());
 $store->saveDefinition(new ScheduleDefinition(

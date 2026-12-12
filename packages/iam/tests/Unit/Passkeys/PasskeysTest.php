@@ -54,9 +54,9 @@ use PHPdot\Iam\SecondStep\Event\SecondStepChanged;
 use PHPdot\Iam\SecondStep\PasskeyRemoval;
 use PHPdot\Iam\SecondStep\SecondStep;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
-use PHPdot\Iam\Storage\IamSchema;
 use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\RecordingDispatcher;
 use PHPdot\Iam\Tests\Support\RecordingTracer;
 use PHPdot\Iam\Tests\Support\SoftPasskey;
@@ -126,7 +126,7 @@ final class PasskeysTest extends TestCase
     {
         $this->config = new IamConfig();
         $this->connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
-        new IamSchema($this->connection, $this->config)->install();
+        new IamTables($this->connection, $this->config)->create();
 
         $this->webauthn = new WebauthnConfig(rpId: SoftPasskey::RP, rpName: 'Example', allowedOrigins: [SoftPasskey::ORIGIN]);
         $this->library = new WebauthnEngine($this->webauthn);

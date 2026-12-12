@@ -6,8 +6,8 @@ namespace PHPdot\Scheduler\Tests\Integration;
 
 use DateTimeZone;
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Scheduler\Config\SchedulerConfig;
 use PHPdot\Scheduler\Exception\InvalidConfigurationException;
-use PHPdot\Scheduler\Exception\SchemaMismatchException;
 use PHPdot\Scheduler\Run\RunOutcome;
 use PHPdot\Scheduler\Run\RunRecord;
 use PHPdot\Scheduler\Run\RunState;
@@ -17,8 +17,8 @@ use PHPdot\Scheduler\Schedule\Pattern;
 use PHPdot\Scheduler\Schedule\ScheduleDefinition;
 use PHPdot\Scheduler\Store\Columns;
 use PHPdot\Scheduler\Store\RelationalStore;
-use PHPdot\Scheduler\Store\SchedulerSchema;
 use PHPdot\Scheduler\Tests\Support\RecordingTracer;
+use PHPdot\Scheduler\Tests\Support\SchedulerTables;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -30,8 +30,11 @@ use Throwable;
  */
 abstract class RelationalStoreTestCase extends TestCase
 {
-    /** @var list<string> The run indexes stores written before them lack. */
-    private const array LATER_INDEXES = [
+    /** @var list<string> The run indexes the claim, the lease sweep, the monitor, history and pruning read. */
+    private const array RUN_INDEXES = [
+        'scheduler_runs_schedule_tick_unique',
+        'scheduler_runs_schedule_idx',
+        'scheduler_runs_host_state_lease_idx',
         'scheduler_runs_schedule_state_started_idx',
         'scheduler_runs_state_lease_idx',
         'scheduler_runs_started_idx',
@@ -41,7 +44,7 @@ abstract class RelationalStoreTestCase extends TestCase
 
     protected RelationalStore $store;
 
-    protected SchedulerSchema $schema;
+    protected SchedulerTables $tables;
 
     protected function setUp(): void
     {
@@ -53,9 +56,9 @@ abstract class RelationalStoreTestCase extends TestCase
             $this->skipOrFail(static::class . ' unavailable: ' . $e->getMessage());
         }
 
-        $this->schema = new SchedulerSchema($this->connection);
-        $this->schema->drop();
-        $this->schema->install();
+        $this->tables = new SchedulerTables($this->connection, new SchedulerConfig());
+        $this->tables->drop();
+        $this->tables->create();
 
         $this->store = new RelationalStore($this->connection, new RecordingTracer());
     }
@@ -72,13 +75,29 @@ abstract class RelationalStoreTestCase extends TestCase
     abstract protected function skipOrFail(string $reason): never;
 
     #[Test]
-    public function theStoreRefusesToRunWithoutItsSchema(): void
+    public function theStoreReadsAndWritesTheTablesItsConfigurationNames(): void
     {
-        $this->schema->drop();
+        $config = new SchedulerConfig(schedulesTable: 'other_schedules', runsTable: 'other_runs', catalogTable: 'other_catalog');
+        $tables = new SchedulerTables($this->connection, $config);
+        $tables->drop();
+        $tables->create();
 
-        $this->expectException(SchemaMismatchException::class);
+        try {
+            $store = new RelationalStore($this->connection, new RecordingTracer(), config: $config);
+            $definition = new ScheduleDefinition(id: 'elsewhere', command: 'dot reports:generate', pattern: Pattern::every('60s'));
+            $store->saveDefinition($definition);
+            $run = $store->claim($definition, '2026-09-05T12:34:00+00:00', 'box-1:100', 'box-1', 60, 5);
 
-        $this->store->allDefinitions();
+            self::assertNotNull($run);
+            self::assertTrue($store->finish($run, new RunOutcome(state: RunState::SUCCEEDED, exitCode: 0, durationMs: 5, outputTail: 'done', error: null)));
+            self::assertSame(['added' => 1, 'updated' => 0, 'removed' => 0], $store->reconcileCatalog([new CatalogEntry('demo:seeded', 'dot demo:seeded', null)]));
+            self::assertSame(['elsewhere'], array_map(static fn(ScheduleDefinition $one): string => $one->id, $store->allDefinitions()));
+            self::assertSame(RunState::SUCCEEDED, $store->latestRun('elsewhere')?->state);
+            self::assertCount(1, $store->catalogEntries());
+            self::assertSame([[], [], []], [$this->store->allDefinitions(), $this->store->runs(null, 10), $this->store->catalogEntries()], 'the default tables are untouched');
+        } finally {
+            $tables->drop();
+        }
     }
 
     #[Test]
@@ -610,19 +629,9 @@ abstract class RelationalStoreTestCase extends TestCase
     }
 
     #[Test]
-    public function installBringsAnOlderStoresIndexesUpToDate(): void
+    public function theWrittenMigrationGivesTheRunsTableEveryIndexItsReadsUse(): void
     {
-        foreach (self::LATER_INDEXES as $index) {
-            $this->dropIndex($index);
-        }
-
-        self::assertSame([], array_intersect(self::LATER_INDEXES, $this->indexNames()));
-        self::assertSame(3, $this->schema->version());
-
-        $this->schema->install();
-
-        self::assertSame([], array_diff(self::LATER_INDEXES, $this->indexNames()));
-        self::assertSame(3, $this->schema->version());
+        self::assertSame([], array_diff(self::RUN_INDEXES, $this->indexNames()));
     }
 
     protected function storedDefinition(
@@ -738,17 +747,5 @@ abstract class RelationalStoreTestCase extends TestCase
         }
 
         return $names;
-    }
-
-    /**
-     * @return void
-     */
-    protected function dropIndex(string $index): void
-    {
-        $this->connection->statement(
-            $this->connection->getDriverName() === 'mysql'
-                ? 'ALTER TABLE scheduler_runs DROP INDEX ' . $index
-                : 'DROP INDEX ' . $index,
-        );
     }
 }

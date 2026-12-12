@@ -4,18 +4,34 @@ declare(strict_types=1);
 
 namespace PHPdot\Scheduler\Tests\Integration\Console;
 
+use PHPdot\Database\Migration\MigrationFiles;
+use PHPdot\Scheduler\Config\SchedulerConfig;
 use PHPdot\Scheduler\Run\RunOutcome;
 use PHPdot\Scheduler\Run\RunState;
+use PHPdot\Scheduler\Store\SchedulerMigration;
 use PHPUnit\Framework\Attributes\Test;
 
 final class CommandsTest extends CommandTestCase
 {
     #[Test]
-    public function installThenDefineStoresASchedule(): void
+    public function theMigrationIsWrittenOnceAndNeverRun(): void
     {
-        [$exit] = $this->runCommand('scheduler:install');
+        [$first] = $this->runCommand('scheduler:migration');
+        [$second, $said] = $this->runCommand('scheduler:migration');
+        $written = new MigrationFiles()->under($this->project->get('database') . '/migrations');
+        $file = (string) reset($written);
 
-        self::assertSame(0, $exit);
+        self::assertSame([0, 0], [$first, $second]);
+        self::assertCount(1, $written, 'a second run writes nothing');
+        self::assertStringContainsString('Already there: ' . $file, $said);
+        self::assertStringEndsWith('_' . SchedulerMigration::NAME . '.php', $file);
+        self::assertSame(SchedulerMigration::source(new SchedulerConfig()), file_get_contents($file));
+        self::assertDoesNotMatchRegularExpression('~^\s*//|^\s*#(?!\[)|/\*(?!\*)~m', (string) file_get_contents($file), 'comments are /** */ blocks only');
+    }
+
+    #[Test]
+    public function defineStoresASchedule(): void
+    {
 
         [$exit, $output] = $this->runCommand(sprintf(
             'scheduler:define %s %s --every=30s --timeout=45 --description="demo schedule"',

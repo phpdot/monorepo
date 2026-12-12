@@ -12,16 +12,12 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Tests\Integration\Sessions;
 
 use PHPdot\Database\DatabaseConnection;
-use PHPdot\Iam\Cli\InstallCommand;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
-use PHPdot\Iam\Storage\IamSchema;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\SessionRegistryContract;
 use PHPUnit\Framework\Attributes\Test;
-use Symfony\Component\Console\Application;
-use Symfony\Component\Console\Input\StringInput;
-use Symfony\Component\Console\Output\BufferedOutput;
 use Throwable;
 
 abstract class DatabaseSessionRegistryTestCase extends SessionRegistryContract
@@ -49,7 +45,7 @@ abstract class DatabaseSessionRegistryTestCase extends SessionRegistryContract
                 $this->connection->rollBack();
             }
 
-            new IamSchema($this->connection, self::config())->drop();
+            new IamTables($this->connection, self::config())->drop();
         }
     }
 
@@ -71,30 +67,20 @@ abstract class DatabaseSessionRegistryTestCase extends SessionRegistryContract
     }
 
     #[Test]
-    public function theInstallCommandCreatesTheTablesAndRunsTwiceHarmlessly(): void
+    public function theWrittenMigrationCreatesTheTablesAndTakesThemAway(): void
     {
         $database = $this->database();
-        $schema = new IamSchema($database, self::config());
-        $schema->drop();
-
-        self::assertFalse($schema->installed());
-
-        $app = new Application('iam test', '0.1.0');
-        $app->setAutoExit(false);
-        $app->addCommands([new InstallCommand($database, self::config())]);
-
-        self::assertSame(0, $app->run(new StringInput('iam:install'), new BufferedOutput()));
-        self::assertTrue($schema->installed());
-
-        $columns = $database->schema()->getColumnListing(self::config()->tablePrefix . 'sessions');
+        $table = self::config()->tablePrefix . 'sessions';
+        $columns = $database->schema()->getColumnListing($table);
 
         self::assertContains('agent', $columns);
         self::assertNotContains('device_label', $columns, 'a device is read from its agent, never stored as a sentence');
+        self::assertNotNull($this->registry()->find($this->registry()->open('ada', 'user', self::laptop(), 'token-1', 'password', 3600)));
 
-        $id = $this->registry()->open('ada', 'user', self::laptop(), 'token-1', 'password', 3600);
+        new IamTables($database, self::config())->drop();
 
-        self::assertSame(0, $app->run(new StringInput('iam:install'), new BufferedOutput()));
-        self::assertNotNull($this->registry()->find($id));
+        self::assertFalse($database->schema()->hasTable($table));
+        self::assertFalse($database->schema()->hasTable(self::config()->tablePrefix . 'signin_links'));
     }
 
     private function database(): DatabaseConnection
@@ -114,9 +100,9 @@ abstract class DatabaseSessionRegistryTestCase extends SessionRegistryContract
             self::markTestSkipped('database unreachable: ' . $unreachable->getMessage());
         }
 
-        $schema = new IamSchema($connection, self::config());
+        $schema = new IamTables($connection, self::config());
         $schema->drop();
-        $schema->install();
+        $schema->create();
 
         return $this->connection = $connection;
     }

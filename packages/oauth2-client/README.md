@@ -122,10 +122,16 @@ $connections->disconnect($id, time());
 ```
 
 ```bash
-php bin/console oauth:install    # the connections table
+php bin/console oauth:migration  # writes the migration for the connections table into database/migrations, once
+php bin/console database:migrate
 php bin/console oauth:refresh --watch    # under a supervisor; several may run (without --watch: one pass)
 ```
 
+- The package never touches the database: it creates no table and runs no migration. `oauth:migration` writes the
+  migration for the table the `table` setting names (`oauth_connections`; `auth.oauth_connections` puts it in a schema)
+  into the project's `database/migrations/<year>/<month>/`, once: run again, it finds it by its name
+  (`oauth_keeps_its_connections`) and writes nothing. The file is the project's from then on (schema, roles, grants,
+  row level security); keep `table` naming the same table.
 - Tokens are stored sealed with `CipherInterface`, for a purpose that holds the connection's
   id: a sealed token copied into another row does not open there.
 - **Only the daemon refreshes.** It renews every token with less than `refreshAhead` seconds
@@ -152,7 +158,7 @@ php bin/console oauth:refresh --watch    # under a supervisor; several may run (
 | `Contract\ConnectionStoreInterface` | `Store\DatabaseConnectionStore`, `Store\InMemoryConnectionStore` |
 | `Contract\ProviderRepositoryInterface` | `Provider\ConfigProviderRepository` |
 | `Contract\TransportInterface` | `Transport\Psr18Transport` |
-| `Cli\InstallCommand`, `Cli\RefreshCommand` | `oauth:install`, `oauth:refresh` |
+| `Cli\MigrationCommand`, `Cli\RefreshCommand` | `oauth:migration`, `oauth:refresh` |
 
 ## Testing
 

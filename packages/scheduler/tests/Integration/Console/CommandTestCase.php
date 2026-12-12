@@ -6,9 +6,10 @@ namespace PHPdot\Scheduler\Tests\Integration\Console;
 
 use PHPdot\Database\Connection\Sqlite\SqliteConfig;
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Database\Migration\MigrationWriter;
 use PHPdot\Scheduler\Cli\DefineCommand;
-use PHPdot\Scheduler\Cli\InstallCommand;
 use PHPdot\Scheduler\Cli\ListCommand;
+use PHPdot\Scheduler\Cli\MigrationCommand;
 use PHPdot\Scheduler\Cli\MonitorCommand;
 use PHPdot\Scheduler\Cli\PauseCommand;
 use PHPdot\Scheduler\Cli\PruneCommand;
@@ -22,10 +23,11 @@ use PHPdot\Scheduler\Config\SchedulerConfig;
 use PHPdot\Scheduler\Engine\Scheduler;
 use PHPdot\Scheduler\Runner\ProcessRunner;
 use PHPdot\Scheduler\Store\RelationalStore;
-use PHPdot\Scheduler\Store\SchedulerSchema;
 use PHPdot\Scheduler\Tests\Support\NamedSeededCommand;
 use PHPdot\Scheduler\Tests\Support\RecordingTracer;
+use PHPdot\Scheduler\Tests\Support\SchedulerTables;
 use PHPdot\Scheduler\Tests\Support\SeededEchoCommand;
+use PHPdot\Scheduler\Tests\Support\TemporaryProject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Input\StringInput;
@@ -43,17 +45,20 @@ abstract class CommandTestCase extends TestCase
 
     protected Application $app;
 
+    protected TemporaryProject $project;
+
     protected function setUp(): void
     {
         $this->connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
-        (new SchedulerSchema($this->connection))->install();
+        new SchedulerTables($this->connection, new SchedulerConfig())->create();
+        $this->project = new TemporaryProject();
         $this->store = new RelationalStore($this->connection, new RecordingTracer());
         $engine = new Scheduler($this->store, new RecordingTracer(), new ProcessRunner(), new SchedulerConfig(serverHost: 'test-host'));
 
         $this->app = new Application('scheduler test', '0.1.0');
         $this->app->setAutoExit(false);
         $this->app->addCommands([
-            new InstallCommand(new SchedulerSchema($this->connection)),
+            new MigrationCommand(new MigrationWriter($this->project), new SchedulerConfig()),
             new DefineCommand($this->store),
             new ListCommand($this->store),
             new TickCommand($engine),
@@ -72,6 +77,8 @@ abstract class CommandTestCase extends TestCase
 
     protected function tearDown(): void
     {
+        $this->project->remove();
+
         if ($this->connection->isConnected()) {
             $this->connection->close();
         }

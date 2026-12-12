@@ -53,8 +53,8 @@ use PHPdot\Iam\SecondStep\BackupCodes;
 use PHPdot\Iam\SecondStep\DatabaseSecondFactorStore;
 use PHPdot\Iam\SecondStep\SecondStep;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
-use PHPdot\Iam\Storage\IamSchema;
 use PHPdot\Iam\Tests\Support\ArrayCache;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPdot\Iam\Tests\Unit\Authentication\ArraySession;
 use PHPdot\Iam\Tests\Unit\Authentication\EmailCredentials;
@@ -89,7 +89,7 @@ final class SecondStepSignInTest extends TestCase
     {
         $config = new IamConfig(totpIssuer: 'Example App');
         $connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
-        new IamSchema($connection, $config)->install();
+        new IamTables($connection, $config)->create();
 
         $this->clock = new TickingClock();
         $crypto = new Crypto(new CryptoConfig(key: Key::generate()));

@@ -30,8 +30,8 @@ use PHPdot\Iam\SignInLinks\Contract\EmailHolderInterface;
 use PHPdot\Iam\SignInLinks\DatabaseSignInLinkStore;
 use PHPdot\Iam\SignInLinks\Event\SignInLinkConnected;
 use PHPdot\Iam\SignInLinks\SignInLinks;
-use PHPdot\Iam\Storage\IamSchema;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\RecordingDispatcher;
 use PHPdot\Iam\Tests\Support\RecordingTracer;
 use PHPdot\Iam\Tests\Support\TickingClock;
@@ -80,7 +80,7 @@ final class SignInLinksTest extends TestCase
     {
         $config = new IamConfig();
         $connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
-        new IamSchema($connection, $config)->install();
+        new IamTables($connection, $config)->create();
 
         $this->store = new DatabaseSignInLinkStore($connection, $config);
         $this->clock = new TickingClock();

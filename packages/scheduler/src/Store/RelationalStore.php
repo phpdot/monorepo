@@ -16,10 +16,10 @@ use DateTimeImmutable;
 use DateTimeZone;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Scheduler\Config\SchedulerConfig;
 use PHPdot\Scheduler\Contract\RecentFailuresInterface;
 use PHPdot\Scheduler\Contract\SchedulerStoreInterface;
 use PHPdot\Scheduler\Exception\InvalidConfigurationException;
-use PHPdot\Scheduler\Exception\SchemaMismatchException;
 use PHPdot\Scheduler\Run\RunOutcome;
 use PHPdot\Scheduler\Run\RunRecord;
 use PHPdot\Scheduler\Run\RunState;
@@ -53,14 +53,17 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
 
     private readonly Dialect $dialect;
 
-    private readonly SchedulerSchema $schema;
+    private readonly string $schedules;
 
-    private bool $schemaVerified = false;
+    private readonly string $runs;
+
+    private readonly string $catalog;
 
     /**
      * @param DatabaseConnection $connection The shared store connection
      * @param TracerInterface $tracer Where a schedule row that cannot be read is written, on the `queue` channel
      * @param int $maxAttempts Times one fire may be handed to a runner before it is recorded failed instead of adopted
+     * @param SchedulerConfig $config Where the table names come from
      *
      * @throws InvalidConfigurationException When the attempt ceiling is below one.
      */
@@ -68,13 +71,16 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
         private readonly DatabaseConnection $connection,
         private readonly TracerInterface $tracer,
         private readonly int $maxAttempts = self::DEFAULT_MAX_ATTEMPTS,
+        SchedulerConfig $config = new SchedulerConfig(),
     ) {
         if ($maxAttempts < 1) {
             throw InvalidConfigurationException::forField('maxAttempts', 'it must be at least 1');
         }
 
         $this->dialect = new Dialect($connection->getDriverName());
-        $this->schema = new SchedulerSchema($connection);
+        $this->schedules = $config->schedulesTable;
+        $this->runs = $config->runsTable;
+        $this->catalog = $config->catalogTable;
     }
 
     /**
@@ -82,10 +88,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function enabledDefinitions(): array
     {
-        $this->ensureSchema();
-
         $rows = $this->connection->select(
-            sprintf('SELECT %s FROM %s WHERE enabled = TRUE ORDER BY id', self::DEFINITION_COLUMNS, SchedulerSchema::SCHEDULES_TABLE),
+            sprintf('SELECT %s FROM %s WHERE enabled = TRUE ORDER BY id', self::DEFINITION_COLUMNS, $this->schedules),
         );
 
         return $this->hydrateAll($rows->all());
@@ -96,10 +100,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function allDefinitions(): array
     {
-        $this->ensureSchema();
-
         $rows = $this->connection->select(
-            sprintf('SELECT %s FROM %s ORDER BY id', self::DEFINITION_COLUMNS, SchedulerSchema::SCHEDULES_TABLE),
+            sprintf('SELECT %s FROM %s ORDER BY id', self::DEFINITION_COLUMNS, $this->schedules),
         );
 
         return $this->hydrateAll($rows->all());
@@ -110,10 +112,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function definition(string $id): ScheduleDefinition|null
     {
-        $this->ensureSchema();
-
         $row = $this->connection->selectOne(
-            sprintf('SELECT %s FROM %s WHERE id = ?', self::DEFINITION_COLUMNS, SchedulerSchema::SCHEDULES_TABLE),
+            sprintf('SELECT %s FROM %s WHERE id = ?', self::DEFINITION_COLUMNS, $this->schedules),
             [$id],
         );
 
@@ -131,8 +131,6 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function saveDefinition(ScheduleDefinition $definition): void
     {
-        $this->ensureSchema();
-
         if ($this->isStored($definition)) {
             return;
         }
@@ -154,7 +152,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
         $updated = $this->connection->affectingStatement(
             sprintf(
                 'UPDATE %s SET command = ?, pattern = ?, timezone = ?, timeout_seconds = ?, idle_timeout_seconds = ?, overlap = ?, grace_seconds = ?, enabled = ?, description = ?, updated_at = ? WHERE id = ?',
-                SchedulerSchema::SCHEDULES_TABLE,
+                $this->schedules,
             ),
             [...$bindings, $stamp, $definition->id],
         );
@@ -166,7 +164,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
         $inserted = $this->connection->affectingStatement(
             sprintf(
                 'INSERT INTO %s (id, command, pattern, timezone, timeout_seconds, idle_timeout_seconds, overlap, grace_seconds, enabled, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)%s',
-                SchedulerSchema::SCHEDULES_TABLE,
+                $this->schedules,
                 $this->dialect->insertNoopConflict('id'),
             ),
             [$definition->id, ...$bindings, $stamp, $stamp],
@@ -176,7 +174,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
             $this->connection->affectingStatement(
                 sprintf(
                     'UPDATE %s SET command = ?, pattern = ?, timezone = ?, timeout_seconds = ?, idle_timeout_seconds = ?, overlap = ?, grace_seconds = ?, enabled = ?, description = ?, updated_at = ? WHERE id = ?',
-                    SchedulerSchema::SCHEDULES_TABLE,
+                    $this->schedules,
                 ),
                 [...$bindings, $stamp, $definition->id],
             );
@@ -188,10 +186,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function catalogEntries(): array
     {
-        $this->ensureSchema();
-
         $rows = $this->connection->select(
-            sprintf('SELECT name, command, description FROM %s ORDER BY name', SchedulerSchema::CATALOG_TABLE),
+            sprintf('SELECT name, command, description FROM %s ORDER BY name', $this->catalog),
         );
 
         return array_map(
@@ -209,8 +205,6 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function reconcileCatalog(array $entries): array
     {
-        $this->ensureSchema();
-
         $existing = [];
 
         foreach ($this->catalogEntries() as $entry) {
@@ -228,7 +222,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
 
             if ($current === null) {
                 $this->connection->affectingStatement(
-                    sprintf('INSERT INTO %s (name, command, description, updated_at) VALUES (?, ?, ?, ?)', SchedulerSchema::CATALOG_TABLE),
+                    sprintf('INSERT INTO %s (name, command, description, updated_at) VALUES (?, ?, ?, ?)', $this->catalog),
                     [$entry->name, $entry->command, $entry->description, $stamp],
                 );
                 $added++;
@@ -238,7 +232,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
 
             if ($current->command !== $entry->command || $current->description !== $entry->description) {
                 $this->connection->affectingStatement(
-                    sprintf('UPDATE %s SET command = ?, description = ?, updated_at = ? WHERE name = ?', SchedulerSchema::CATALOG_TABLE),
+                    sprintf('UPDATE %s SET command = ?, description = ?, updated_at = ? WHERE name = ?', $this->catalog),
                     [$entry->command, $entry->description, $stamp, $entry->name],
                 );
                 $updated++;
@@ -250,7 +244,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
 
         foreach ($removedNames as $name) {
             $this->connection->affectingStatement(
-                sprintf('DELETE FROM %s WHERE name = ?', SchedulerSchema::CATALOG_TABLE),
+                sprintf('DELETE FROM %s WHERE name = ?', $this->catalog),
                 [$name],
             );
             $removed++;
@@ -264,10 +258,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function deleteDefinition(string $id): bool
     {
-        $this->ensureSchema();
-
         return $this->connection->affectingStatement(
-            sprintf('DELETE FROM %s WHERE id = ?', SchedulerSchema::SCHEDULES_TABLE),
+            sprintf('DELETE FROM %s WHERE id = ?', $this->schedules),
             [$id],
         ) === 1;
     }
@@ -283,7 +275,6 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
         int $leaseTtlSeconds,
         int $concurrencyLimit,
     ): RunRecord|null {
-        $this->ensureSchema();
         $now = $this->dialect->now();
         $nowPlus = $this->dialect->nowPlus($leaseTtlSeconds);
         $pin = $this->connection->transactionLevel() === 0 ? $this->dialect->pinReadCommitted() : null;
@@ -296,12 +287,12 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
                 $conn->statement($pin);
             }
 
-            if ($conn->selectOne($this->dialect->lockScheduleRow(SchedulerSchema::SCHEDULES_TABLE), [$definition->id]) === null) {
+            if ($conn->selectOne($this->dialect->lockScheduleRow($this->schedules), [$definition->id]) === null) {
                 return null;
             }
 
             $hostLoad = $conn->selectOne(
-                sprintf("SELECT COUNT(*) AS live FROM %s WHERE server_host = ? AND state = '%s' AND lease_expires_at > %s", SchedulerSchema::RUNS_TABLE, self::STATE_RUNNING, $now),
+                sprintf("SELECT COUNT(*) AS live FROM %s WHERE server_host = ? AND state = '%s' AND lease_expires_at > %s", $this->runs, self::STATE_RUNNING, $now),
                 [$serverHost],
             );
 
@@ -310,7 +301,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
             }
 
             if ($definition->overlap === OverlapPolicy::FORBID && $conn->selectOne(
-                sprintf("SELECT id FROM %s WHERE schedule_id = ? AND state = '%s' AND lease_expires_at > %s LIMIT 1", SchedulerSchema::RUNS_TABLE, self::STATE_RUNNING, $now),
+                sprintf("SELECT id FROM %s WHERE schedule_id = ? AND state = '%s' AND lease_expires_at > %s LIMIT 1", $this->runs, self::STATE_RUNNING, $now),
                 [$definition->id],
             ) !== null) {
                 return null;
@@ -320,7 +311,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
             $adopted = $conn->affectingStatement(
                 sprintf(
                     "UPDATE %s SET state = '%s', attempt = attempt + 1, claimed_by = ?, server_host = ?, started_at = %s, heartbeat_at = %s, lease_expires_at = %s, attempts = ?, finished_at = NULL, exit_code = NULL, duration_ms = NULL, output_tail = NULL, error = NULL WHERE schedule_id = ? AND tick = ? AND state = '%s' AND lease_expires_at <= %s AND attempt < ?",
-                    SchedulerSchema::RUNS_TABLE,
+                    $this->runs,
                     self::STATE_RUNNING,
                     $now,
                     $now,
@@ -346,7 +337,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
             $conn->affectingStatement(
                 sprintf(
                     "INSERT INTO %s (schedule_id, tick, state, attempt, claimed_by, server_host, started_at, heartbeat_at, lease_expires_at) VALUES (?, ?, '%s', 1, ?, ?, %s, %s, %s)%s",
-                    SchedulerSchema::RUNS_TABLE,
+                    $this->runs,
                     self::STATE_RUNNING,
                     $now,
                     $now,
@@ -393,7 +384,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
         $stale = $conn->selectOne(
             sprintf(
                 "SELECT * FROM %s WHERE schedule_id = ? AND state = '%s' AND lease_expires_at <= %s ORDER BY id DESC LIMIT 1",
-                SchedulerSchema::RUNS_TABLE,
+                $this->runs,
                 self::STATE_RUNNING,
                 $now,
             ),
@@ -415,7 +406,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
         $adopted = $conn->affectingStatement(
             sprintf(
                 "UPDATE %s SET state = '%s', attempt = attempt + 1, claimed_by = ?, server_host = ?, started_at = %s, heartbeat_at = %s, lease_expires_at = %s, attempts = ?, finished_at = NULL, exit_code = NULL, duration_ms = NULL, output_tail = NULL, error = 'Abandoned: its lease expired before it finished.' WHERE id = ? AND attempt = ? AND state = '%s'",
-                SchedulerSchema::RUNS_TABLE,
+                $this->runs,
                 self::STATE_RUNNING,
                 $now,
                 $now,
@@ -436,7 +427,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
         }
 
         $adoptedRow = $conn->selectOne(
-            sprintf('SELECT * FROM %s WHERE id = ?', SchedulerSchema::RUNS_TABLE),
+            sprintf('SELECT * FROM %s WHERE id = ?', $this->runs),
             [Columns::int($stale, 'id')],
         );
 
@@ -463,7 +454,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
         $conn->affectingStatement(
             sprintf(
                 "UPDATE %s SET state = 'failed', finished_at = %s, error = ? WHERE id = ? AND attempt = ? AND state = '%s' AND lease_expires_at <= %s",
-                SchedulerSchema::RUNS_TABLE,
+                $this->runs,
                 $now,
                 self::STATE_RUNNING,
                 $now,
@@ -515,8 +506,6 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function runByTick(string $scheduleId, string $tick): RunRecord|null
     {
-        $this->ensureSchema();
-
         return $this->fetchByTick($this->connection, $scheduleId, $tick);
     }
 
@@ -525,10 +514,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function latestRun(string $scheduleId): RunRecord|null
     {
-        $this->ensureSchema();
-
         $row = $this->connection->selectOne(
-            sprintf('SELECT * FROM %s WHERE schedule_id = ? ORDER BY id DESC LIMIT 1', SchedulerSchema::RUNS_TABLE),
+            sprintf('SELECT * FROM %s WHERE schedule_id = ? ORDER BY id DESC LIMIT 1', $this->runs),
             [$scheduleId],
         );
 
@@ -540,12 +527,10 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function heartbeat(RunRecord $run, int $leaseTtlSeconds): bool
     {
-        $this->ensureSchema();
-
         return $this->connection->affectingStatement(
             sprintf(
                 "UPDATE %s SET heartbeat_at = %s, lease_expires_at = %s WHERE id = ? AND attempt = ? AND state = '%s'",
-                SchedulerSchema::RUNS_TABLE,
+                $this->runs,
                 $this->dialect->now(),
                 $this->dialect->nowPlus($leaseTtlSeconds),
                 self::STATE_RUNNING,
@@ -559,12 +544,10 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function finish(RunRecord $run, RunOutcome $outcome): bool
     {
-        $this->ensureSchema();
-
         return $this->connection->affectingStatement(
             sprintf(
                 "UPDATE %s SET state = ?, finished_at = %s, exit_code = ?, duration_ms = ?, output_tail = ?, error = ? WHERE id = ? AND attempt = ? AND state = '%s'",
-                SchedulerSchema::RUNS_TABLE,
+                $this->runs,
                 $this->dialect->now(),
                 self::STATE_RUNNING,
             ),
@@ -577,10 +560,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function hasLiveRun(string $scheduleId): bool
     {
-        $this->ensureSchema();
-
         return $this->connection->selectOne(
-            sprintf("SELECT id FROM %s WHERE schedule_id = ? AND state = '%s' AND lease_expires_at > %s LIMIT 1", SchedulerSchema::RUNS_TABLE, self::STATE_RUNNING, $this->dialect->now()),
+            sprintf("SELECT id FROM %s WHERE schedule_id = ? AND state = '%s' AND lease_expires_at > %s LIMIT 1", $this->runs, self::STATE_RUNNING, $this->dialect->now()),
             [$scheduleId],
         ) !== null;
     }
@@ -595,12 +576,10 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function hasRecentFailure(string $scheduleId, int $windowSeconds): bool
     {
-        $this->ensureSchema();
-
         return $this->connection->selectOne(
             sprintf(
                 "SELECT 1 FROM %s WHERE schedule_id = ? AND state IN ('%s', '%s') AND started_at >= ? LIMIT 1",
-                SchedulerSchema::RUNS_TABLE,
+                $this->runs,
                 RunState::FAILED->value,
                 RunState::EXPIRED->value,
             ),
@@ -629,10 +608,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function liveRunCountForHost(string $serverHost): int
     {
-        $this->ensureSchema();
-
         $row = $this->connection->selectOne(
-            sprintf("SELECT COUNT(*) AS live FROM %s WHERE server_host = ? AND state = '%s' AND lease_expires_at > %s", SchedulerSchema::RUNS_TABLE, self::STATE_RUNNING, $this->dialect->now()),
+            sprintf("SELECT COUNT(*) AS live FROM %s WHERE server_host = ? AND state = '%s' AND lease_expires_at > %s", $this->runs, self::STATE_RUNNING, $this->dialect->now()),
             [$serverHost],
         );
 
@@ -644,12 +621,10 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function closeStaleRuns(int $graceSeconds): int
     {
-        $this->ensureSchema();
-
         return $this->connection->affectingStatement(
             sprintf(
                 "UPDATE %s SET state = 'expired', finished_at = %s, error = 'Lease expired without completion; the fire was never adopted.' WHERE state = '%s' AND lease_expires_at <= %s",
-                SchedulerSchema::RUNS_TABLE,
+                $this->runs,
                 $this->dialect->now(),
                 self::STATE_RUNNING,
                 $this->dialect->nowMinus($graceSeconds),
@@ -666,8 +641,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function pruneRuns(int $retentionDays): int
     {
-        $this->ensureSchema();
-        $candidates = $this->dialect->pruneCandidates(SchedulerSchema::RUNS_TABLE, max(1, $retentionDays) * 86400, self::PRUNE_BATCH_ROWS);
+        $candidates = $this->dialect->pruneCandidates($this->runs, max(1, $retentionDays) * 86400, self::PRUNE_BATCH_ROWS);
         $deleted = 0;
         $cursor = self::PRUNE_OLDEST;
 
@@ -695,7 +669,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
         return $this->connection->affectingStatement(
             sprintf(
                 'DELETE FROM %s WHERE id IN (%s)',
-                SchedulerSchema::RUNS_TABLE,
+                $this->runs,
                 implode(', ', array_fill(0, count($ids), '?')),
             ),
             $ids,
@@ -707,10 +681,8 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function run(int $id): RunRecord|null
     {
-        $this->ensureSchema();
-
         $row = $this->connection->selectOne(
-            sprintf('SELECT * FROM %s WHERE id = ?', SchedulerSchema::RUNS_TABLE),
+            sprintf('SELECT * FROM %s WHERE id = ?', $this->runs),
             [$id],
         );
 
@@ -722,16 +694,14 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      */
     public function runs(string|null $scheduleId, int $limit): array
     {
-        $this->ensureSchema();
-
         if ($scheduleId === null) {
             $rows = $this->connection->select(
-                sprintf('SELECT * FROM %s ORDER BY id DESC LIMIT ?', SchedulerSchema::RUNS_TABLE),
+                sprintf('SELECT * FROM %s ORDER BY id DESC LIMIT ?', $this->runs),
                 [$limit],
             );
         } else {
             $rows = $this->connection->select(
-                sprintf('SELECT * FROM %s WHERE schedule_id = ? ORDER BY id DESC LIMIT ?', SchedulerSchema::RUNS_TABLE),
+                sprintf('SELECT * FROM %s WHERE schedule_id = ? ORDER BY id DESC LIMIT ?', $this->runs),
                 [$scheduleId, $limit],
             );
         }
@@ -749,7 +719,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
     private function fetchByTick(DatabaseConnection $conn, string $scheduleId, string $tick): RunRecord|null
     {
         $row = $conn->selectOne(
-            sprintf('SELECT * FROM %s WHERE schedule_id = ? AND tick = ?', SchedulerSchema::RUNS_TABLE),
+            sprintf('SELECT * FROM %s WHERE schedule_id = ? AND tick = ?', $this->runs),
             [$scheduleId, $tick],
         );
 
@@ -760,7 +730,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      * Hydrate every schedule that parses: one damaged row is logged and
      * skipped, never allowed to stop every schedule on the host.
      *
-     * @param list<array<string, mixed>> $rows scheduler_schedules rows
+     * @param list<array<string, mixed>> $rows Rows of the schedules table
      *
      * @return list<ScheduleDefinition> The rows that parsed.
      */
@@ -805,7 +775,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
      * its definition or its resumption. Older stores carry no stamp and stay
      * expected as before.
      *
-     * @param array<string, mixed> $row A scheduler_schedules row
+     * @param array<string, mixed> $row A row of the schedules table
      *
      * @return ScheduleDefinition
      */
@@ -829,7 +799,7 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
     }
 
     /**
-     * @param array<string, mixed> $row A scheduler_runs row
+     * @param array<string, mixed> $row A row of the runs table
      *
      * @return RunRecord
      */
@@ -853,18 +823,5 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerStoreIn
             error: Columns::nullableString($row, 'error'),
             attempts: Columns::nullableString($row, 'attempts'),
         );
-    }
-
-    /**
-     * @throws SchemaMismatchException When the schema is absent or from another version.
-     *
-     * @return void
-     */
-    private function ensureSchema(): void
-    {
-        if (!$this->schemaVerified) {
-            $this->schema->assertInstalled();
-            $this->schemaVerified = true;
-        }
     }
 }

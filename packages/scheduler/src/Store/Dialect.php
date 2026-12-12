@@ -132,23 +132,6 @@ final readonly class Dialect
     }
 
     /**
-     * A lookup answering one row exactly when a named index exists on a table.
-     *
-     * @param string $table The table carrying the index
-     * @param string $index The index name
-     *
-     * @return string The SELECT statement with the table and index bindings.
-     */
-    public function indexLookup(string $table, string $index): string
-    {
-        return match ($this->driverName) {
-            'mysql' => 'SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? LIMIT 1',
-            'pgsql' => 'SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ? AND indexname = ? LIMIT 1',
-            default => "SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ? LIMIT 1",
-        };
-    }
-
-    /**
      * The statement that pins the claim transaction to READ COMMITTED, issued
      * as its first statement; or null where no pin is needed. PostgreSQL takes
      * a snapshot before the claim's row lock, which a stricter isolation would

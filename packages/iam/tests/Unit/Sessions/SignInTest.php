@@ -33,9 +33,9 @@ use PHPdot\Iam\Remember\RememberMe;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
 use PHPdot\Iam\Sessions\SignIn;
 use PHPdot\Iam\Sessions\StandingRevalidator;
-use PHPdot\Iam\Storage\IamSchema;
 use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\RecordingTracer;
 use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPdot\Iam\Tests\Unit\Authentication\ArraySession;
@@ -81,7 +81,7 @@ final class SignInTest extends TestCase
     {
         $config = new IamConfig();
         $connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
-        new IamSchema($connection, $config)->install();
+        new IamTables($connection, $config)->create();
 
         $this->clock = new TickingClock();
         $this->session = new ArraySession();

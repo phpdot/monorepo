@@ -36,6 +36,9 @@ final class SchedulerConfig
      * @param int $workIntervalSeconds Seconds between scheduler:work passes
      * @param string|null $commandCwd Working directory for commands, null for the runner's own
      * @param array<string, string> $env Extra environment for every command
+     * @param string $schedulesTable The schedules table, optionally with its schema
+     * @param string $runsTable The runs table, optionally with its schema
+     * @param string $catalogTable The catalog table, optionally with its schema
      *
      * @throws InvalidConfigurationException When the lease arithmetic cannot work.
      */
@@ -47,6 +50,9 @@ final class SchedulerConfig
         public int $workIntervalSeconds = 10,
         public string|null $commandCwd = null,
         public array $env = [],
+        public string $schedulesTable = 'scheduler_schedules',
+        public string $runsTable = 'scheduler_runs',
+        public string $catalogTable = 'scheduler_catalog',
     ) {
         $this->bootSalt = bin2hex(random_bytes(4));
 
@@ -67,6 +73,12 @@ final class SchedulerConfig
 
         if ($workIntervalSeconds < 1) {
             throw InvalidConfigurationException::forField('workIntervalSeconds', 'it must be at least 1');
+        }
+
+        foreach (['schedulesTable' => $schedulesTable, 'runsTable' => $runsTable, 'catalogTable' => $catalogTable] as $field => $table) {
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/D', $table) !== 1) {
+                throw InvalidConfigurationException::forField($field, 'it must be a plain table name, optionally with a schema');
+            }
         }
     }
 

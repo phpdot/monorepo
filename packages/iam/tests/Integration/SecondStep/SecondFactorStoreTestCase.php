@@ -16,7 +16,7 @@ use PHPdot\Database\DatabaseConnection;
 use PHPdot\Database\Exception\QueryException;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\SecondStep\DatabaseSecondFactorStore;
-use PHPdot\Iam\Storage\IamSchema;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -51,9 +51,9 @@ abstract class SecondFactorStoreTestCase extends TestCase
             self::markTestSkipped('database unreachable: ' . $unreachable->getMessage());
         }
 
-        $schema = new IamSchema($connection, self::config());
+        $schema = new IamTables($connection, self::config());
         $schema->drop();
-        $schema->install();
+        $schema->create();
 
         $this->connection = $connection;
         $this->store = new DatabaseSecondFactorStore($connection, self::config());
@@ -62,26 +62,8 @@ abstract class SecondFactorStoreTestCase extends TestCase
     protected function tearDown(): void
     {
         if ($this->connection !== null) {
-            new IamSchema($this->connection, self::config())->drop();
+            new IamTables($this->connection, self::config())->drop();
         }
-    }
-
-    #[Test]
-    public function installingAgainAddsTheTablesToASchemaThatHadOnlyTheOlderOnes(): void
-    {
-        $connection = $this->connection;
-        self::assertNotNull($connection);
-
-        $connection->schema()->dropIfExists('iam_test_totp');
-        $connection->schema()->dropIfExists('iam_test_backup_codes');
-        $schema = new IamSchema($connection, self::config());
-
-        self::assertFalse($schema->installed());
-
-        $schema->install();
-
-        self::assertTrue($schema->installed());
-        self::assertTrue($this->store->begin('ada', 'user', 'sealed-1', self::NOW));
     }
 
     #[Test]

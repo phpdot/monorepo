@@ -36,10 +36,10 @@ use PHPdot\Iam\Remember\DatabaseRememberTokenStore;
 use PHPdot\Iam\Remember\Event\RememberTokenReused;
 use PHPdot\Iam\Remember\RememberMe;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
-use PHPdot\Iam\Storage\IamSchema;
 use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
 use PHPdot\Iam\Tests\Support\FakeRememberedSignIn;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\RecordingDispatcher;
 use PHPdot\Iam\Tests\Support\RecordingTracer;
 use PHPdot\Iam\Tests\Support\TickingClock;
@@ -90,7 +90,7 @@ final class RememberMeMiddlewareTest extends TestCase
     {
         $config = new IamConfig(signOutRoute: 'auth.signout');
         $connection = $this->connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
-        new IamSchema($connection, $config)->install();
+        new IamTables($connection, $config)->create();
 
         $router = new Router(new ArrayContainer([]), new ResponseFactory());
         $router->setBaseUrl('https://app.test');

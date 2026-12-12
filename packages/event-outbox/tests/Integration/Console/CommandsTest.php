@@ -20,10 +20,13 @@ use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Contracts\Logs\WriterInterface;
 use PHPdot\Database\Connection\Sqlite\SqliteConfig;
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Database\Migration\Migration;
+use PHPdot\Database\Migration\MigrationFiles;
+use PHPdot\Database\Migration\MigrationWriter;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\ListenerProvider;
 use PHPdot\EventOutbox\Cli\FailedCommand;
-use PHPdot\EventOutbox\Cli\InstallCommand;
+use PHPdot\EventOutbox\Cli\MigrationCommand;
 use PHPdot\EventOutbox\Cli\MonitorCommand;
 use PHPdot\EventOutbox\Cli\PruneCommand;
 use PHPdot\EventOutbox\Cli\RelayCommand;
@@ -33,11 +36,12 @@ use PHPdot\EventOutbox\Config\EventOutboxConfig;
 use PHPdot\EventOutbox\EventSerializer;
 use PHPdot\EventOutbox\Relay;
 use PHPdot\EventOutbox\Store\DatabasePublicationStore;
-use PHPdot\EventOutbox\Store\OutboxSchema;
+use PHPdot\EventOutbox\Store\OutboxMigration;
 use PHPdot\EventOutbox\Tests\Support\AccountChanged;
 use PHPdot\EventOutbox\Tests\Support\ArrayTransport;
 use PHPdot\EventOutbox\Tests\Support\CountingListener;
 use PHPdot\EventOutbox\Tests\Support\Services;
+use PHPdot\EventOutbox\Tests\Support\TemporaryProject;
 use PHPdot\EventOutbox\Worker;
 use PHPdot\Logs\CoreTracer;
 use PHPdot\Logs\ScopeManager;
@@ -62,6 +66,8 @@ final class CommandsTest extends TestCase
 
     private Application $app;
 
+    private TemporaryProject $project;
+
     protected function setUp(): void
     {
         $config = new EventOutboxConfig(backoffSeconds: [0]);
@@ -70,6 +76,7 @@ final class CommandsTest extends TestCase
         $listeners->addListener(AccountChanged::class, CountingListener::class, async: true, attempts: 2);
 
         $this->connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
+        $this->project = new TemporaryProject();
         $this->store = new DatabasePublicationStore($this->connection, $config);
         $this->transport = new ArrayTransport();
         $this->listener = new CountingListener();
@@ -89,7 +96,7 @@ final class CommandsTest extends TestCase
         $this->app = new Application('events test', '0.1.0');
         $this->app->setAutoExit(false);
         $this->app->addCommands([
-            new InstallCommand(new OutboxSchema($this->connection, $config)),
+            new MigrationCommand(new MigrationWriter($this->project), $config),
             new RelayCommand(new Relay($this->store, $this->transport, $config), $config),
             new WorkCommand($this->transport, new Worker($this->store, $serializer, $listeners, $services)),
             new FailedCommand($this->store),
@@ -98,7 +105,27 @@ final class CommandsTest extends TestCase
             new MonitorCommand($this->store),
         ]);
 
-        self::assertSame(0, $this->console('events:install')[0]);
+        self::assertSame(0, $this->console('events:migration')[0]);
+        self::assertFalse($this->connection->schema()->hasTable($config->table), 'the command never touches the database');
+
+        [$exit, $said] = $this->console('events:migration');
+        $written = new MigrationFiles()->under($this->project->get('database') . '/migrations');
+        $file = (string) reset($written);
+
+        self::assertSame(0, $exit);
+        self::assertCount(1, $written, 'a second run writes nothing');
+        self::assertStringContainsString('Already there: ' . $file, $said);
+        self::assertStringEndsWith('_' . OutboxMigration::NAME . '.php', $file);
+        self::assertSame(OutboxMigration::source($config), file_get_contents($file));
+
+        $migration = require $file;
+        self::assertInstanceOf(Migration::class, $migration);
+        $migration->up($this->connection->schema());
+    }
+
+    protected function tearDown(): void
+    {
+        $this->project->remove();
     }
 
     #[Test]

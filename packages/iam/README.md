@@ -228,8 +228,20 @@ Lengths, the prefix and the reserved words come from the `iam` configuration
 
 ## Devices, sessions and remember-me
 
-`iam:install` creates the tables (`iam_sessions`, `iam_remember_tokens`, `iam_known_devices`, `iam_totp`,
-`iam_backup_codes`, `iam_signin_codes`, `iam_passkeys`, `iam_signin_links`; the prefix is the `tablePrefix` setting). Running it again adds the ones a schema does not have yet. The ready stores need `phpdot/database`; any other store implements the same contracts.
+iam never touches the database: it creates no table and runs no migration. Its tables (`iam_sessions`,
+`iam_remember_tokens`, `iam_known_devices`, `iam_totp`, `iam_backup_codes`, `iam_signin_codes`, `iam_passkeys`,
+`iam_signin_links`; the prefix is the `tablePrefix` setting: `auth.` alone gives `auth.sessions`, `auth.iam_` gives `auth.iam_sessions`) are made by
+a migration the project keeps:
+
+```bash
+php dot iam:migration     # writes database/migrations/<year>/<month>/<date>_iam_keeps_its_records.php
+php dot database:migrate
+```
+
+The command writes the file once, with the table names the configuration gives at that moment; run again, it finds
+the migration by its name and writes nothing. The file is the project's from then on: put the tables in a schema of
+its own, add roles, grants and row level security, and keep `tablePrefix` naming the same tables. The ready stores
+need `phpdot/database`; any other store implements the same contracts.
 
 ```php
 // a sign-in completed: register it, remember the browser

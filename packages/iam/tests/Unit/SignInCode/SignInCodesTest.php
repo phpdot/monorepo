@@ -34,8 +34,8 @@ use PHPdot\Iam\Devices\KnownDevices;
 use PHPdot\Iam\Identities\Types\UserIdentity;
 use PHPdot\Iam\SignInCode\DatabaseSignInCodeStore;
 use PHPdot\Iam\SignInCode\SignInCodes;
-use PHPdot\Iam\Storage\IamSchema;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\RecordingTracer;
 use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPdot\Iam\Tests\Unit\Authentication\FakeStage;
@@ -69,7 +69,7 @@ final class SignInCodesTest extends TestCase
     {
         $config = new IamConfig();
         $this->connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
-        new IamSchema($this->connection, $config)->install();
+        new IamTables($this->connection, $config)->create();
 
         $this->clock = new TickingClock();
         $this->known = new KnownDevices(new DatabaseKnownDeviceStore($this->connection, $config), $this->clock);

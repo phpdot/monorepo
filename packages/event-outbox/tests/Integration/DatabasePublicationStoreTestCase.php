@@ -20,7 +20,7 @@ use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\EventOutbox\Config\EventOutboxConfig;
 use PHPdot\EventOutbox\Store\DatabasePublicationStore;
-use PHPdot\EventOutbox\Store\OutboxSchema;
+use PHPdot\EventOutbox\Tests\Support\OutboxTable;
 use PHPdot\EventOutbox\Tests\Support\PublicationStoreContract;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -63,9 +63,9 @@ abstract class DatabasePublicationStoreTestCase extends PublicationStoreContract
 
         $this->config = new EventOutboxConfig(self::TABLE, $config->relayBatch, $config->relayIntervalMs, $config->queuedLeaseSeconds, $config->processingLeaseSeconds, $config->backoffSeconds);
 
-        $schema = new OutboxSchema($this->connection, $this->config);
+        $schema = new OutboxTable($this->connection, $this->config);
         $schema->drop();
-        $schema->install();
+        $schema->create();
 
         return new DatabasePublicationStore($this->connection, $this->config);
     }
@@ -77,7 +77,7 @@ abstract class DatabasePublicationStoreTestCase extends PublicationStoreContract
                 $this->connection->rollBack();
             }
 
-            new OutboxSchema($this->connection, $this->config)->drop();
+            new OutboxTable($this->connection, $this->config)->drop();
         }
     }
 
@@ -156,16 +156,13 @@ abstract class DatabasePublicationStoreTestCase extends PublicationStoreContract
     }
 
     #[Test]
-    public function installingAgainKeepsWhatIsThere(): void
+    public function theWrittenMigrationTakesTheTableAwayAgain(): void
     {
-        $publication = $this->recorded('e1', 'SendMail');
-        $schema = new OutboxSchema($this->connection, $this->config);
+        $this->recorded('e1', 'SendMail');
 
-        $schema->install();
-        $schema->install();
+        new OutboxTable($this->connection, $this->config)->drop();
 
-        self::assertTrue($schema->installed());
-        self::assertNotNull($this->find($publication->id));
+        self::assertFalse($this->connection->schema()->hasTable($this->config->table));
     }
 
     #[Test]

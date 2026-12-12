@@ -56,7 +56,7 @@ after it still run.
 
 | Command | Job |
 |---|---|
-| `scheduler:install` | Create or upgrade the scheduler tables and their indexes (idempotent) |
+| `scheduler:migration` | Write the migration for the scheduler's tables into the project's `database/migrations`, once |
 | `scheduler:define` | Create or update a schedule: `scheduler:define reports:generate 'dot reports:generate' --every=1m` |
 | `scheduler:sync` | Reconcile the catalog of `#[Scheduled]` commands — the interface's menu of what *can* run |
 | `scheduler:list` | Every schedule and when it next fires |
@@ -120,10 +120,7 @@ adopting it again.
 
 Re-applying an unchanged schedule writes nothing, so a schedule defined at
 every deploy does not reset when it became expected to fire. Retention
-(`--days`, never less than one) is measured from each run's start. The indexes
-the claim and the monitor read are created by `scheduler:install` on an existing
-store without moving the schema stamp, so servers on the previous release keep
-working beside it.
+(`--days`, never less than one) is measured from each run's start.
 
 ## Trust boundary
 
@@ -175,7 +172,16 @@ attribute on `SchedulerConfig` is inert until a phpdot application reflects it.
 
 ```bash
 composer require phpdot/scheduler
+php dot scheduler:migration   # writes database/migrations/<year>/<month>/<date>_the_scheduler_keeps_its_schedules_and_runs.php
+php dot database:migrate
 ```
+
+The scheduler never touches the database's shape: it creates no table, runs no migration and never checks what the
+tables look like. Its tables are named by `SchedulerConfig` (`schedulesTable`, `runsTable`, `catalogTable`; by default
+`scheduler_schedules`, `scheduler_runs`, `scheduler_catalog`; `jobs.scheduler_runs` puts one in a schema), and
+`RelationalStore` takes the same configuration. `scheduler:migration` writes the migration for those names into the
+project once; run again, it finds it by its name and writes nothing. The file is the project's from then on (schema,
+roles, grants, row level security); keep the table settings naming the same tables.
 
 ## Status
 

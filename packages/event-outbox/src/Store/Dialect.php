@@ -67,18 +67,4 @@ final readonly class Dialect
             ? ' ON DUPLICATE KEY UPDATE event_id = event_id'
             : ' ON CONFLICT (event_id, listener) DO NOTHING';
     }
-
-    /**
-     * The catalog query that finds an index by table and name.
-     *
-     * @return string
-     */
-    public function indexLookup(): string
-    {
-        return match ($this->driver) {
-            'mysql' => 'SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? LIMIT 1',
-            'pgsql' => 'SELECT 1 FROM pg_indexes WHERE tablename = ? AND indexname = ? LIMIT 1',
-            default => "SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ? LIMIT 1",
-        };
-    }
 }

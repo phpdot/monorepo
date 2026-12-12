@@ -14,8 +14,8 @@ namespace PHPdot\OAuth2\Client\Tests\Integration;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\OAuth2\Client\Config\OAuth2ClientConfig;
 use PHPdot\OAuth2\Client\Contract\ConnectionStoreInterface;
-use PHPdot\OAuth2\Client\Store\ConnectionSchema;
 use PHPdot\OAuth2\Client\Store\DatabaseConnectionStore;
+use PHPdot\OAuth2\Client\Tests\Support\ConnectionsTable;
 use PHPdot\OAuth2\Client\Tests\Support\ConnectionStoreContract;
 use PHPUnit\Framework\Attributes\Test;
 use Throwable;
@@ -62,19 +62,21 @@ abstract class DatabaseConnectionStoreTestCase extends ConnectionStoreContract
     protected function tearDown(): void
     {
         if ($this->connection !== null) {
-            new ConnectionSchema($this->connection, self::config())->drop();
+            new ConnectionsTable($this->connection, self::config())->drop();
         }
     }
 
     #[Test]
-    public function installingTwiceIsHarmless(): void
+    public function theWrittenMigrationTakesTheTableAwayAgain(): void
     {
-        $schema = new ConnectionSchema($this->database(), self::config());
+        $database = $this->database();
         $this->store()->save(self::connection('c1'), self::NOW);
-        $schema->install();
 
-        self::assertTrue($schema->installed());
         self::assertNotNull($this->store()->find('c1'));
+
+        new ConnectionsTable($database, self::config())->drop();
+
+        self::assertFalse($database->schema()->hasTable(self::config()->table));
     }
 
     private function database(): DatabaseConnection
@@ -94,9 +96,9 @@ abstract class DatabaseConnectionStoreTestCase extends ConnectionStoreContract
             self::markTestSkipped('database unreachable: ' . $unreachable->getMessage());
         }
 
-        $schema = new ConnectionSchema($connection, self::config());
+        $schema = new ConnectionsTable($connection, self::config());
         $schema->drop();
-        $schema->install();
+        $schema->create();
 
         return $this->connection = $connection;
     }

@@ -14,7 +14,7 @@ namespace PHPdot\Iam\Tests\Integration\SignInCode;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\SignInCode\DatabaseSignInCodeStore;
-use PHPdot\Iam\Storage\IamSchema;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -49,9 +49,9 @@ abstract class SignInCodeStoreTestCase extends TestCase
             self::markTestSkipped('database unreachable: ' . $unreachable->getMessage());
         }
 
-        $schema = new IamSchema($connection, self::config());
+        $schema = new IamTables($connection, self::config());
         $schema->drop();
-        $schema->install();
+        $schema->create();
 
         $this->connection = $connection;
         $this->store = new DatabaseSignInCodeStore($connection, self::config());
@@ -60,7 +60,7 @@ abstract class SignInCodeStoreTestCase extends TestCase
     protected function tearDown(): void
     {
         if ($this->connection !== null) {
-            new IamSchema($this->connection, self::config())->drop();
+            new IamTables($this->connection, self::config())->drop();
         }
     }
 

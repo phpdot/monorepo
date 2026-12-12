@@ -23,8 +23,8 @@ use PHPdot\Iam\Remember\Redemption;
 use PHPdot\Iam\Remember\RememberMe;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
 use PHPdot\Iam\Sessions\DeviceEntry;
-use PHPdot\Iam\Storage\IamSchema;
 use PHPdot\Iam\Tests\Support\ArrayCache;
+use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -77,9 +77,9 @@ abstract class RememberTestCase extends TestCase
         }
 
         $config = self::config();
-        $schema = new IamSchema($connection, $config);
+        $schema = new IamTables($connection, $config);
         $schema->drop();
-        $schema->install();
+        $schema->create();
 
         $this->connection = $connection;
         $this->clock = new TickingClock();
@@ -94,7 +94,7 @@ abstract class RememberTestCase extends TestCase
     protected function tearDown(): void
     {
         if ($this->connection !== null) {
-            new IamSchema($this->connection, self::config())->drop();
+            new IamTables($this->connection, self::config())->drop();
         }
     }
 
