@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Scans for #[Listener] attributes and returns discovered listener entries.
  *
- * Framework implements this using its attribute scanner (e.g. phpdot/attribute).
+ * AttributeListenerDiscovery implements it over the directories of config/event.php.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT

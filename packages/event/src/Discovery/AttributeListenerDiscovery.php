@@ -6,8 +6,8 @@ declare(strict_types=1);
  * The discovery the #[Listener] attribute always promised: scan directories
  * with phpdot/attribute, read every class-level Listener attribute (they are
  * repeatable — one handler may listen to many events), and answer the
- * ListenerEntry list the provider loads at boot. Fail-loud: a declared event
- * that is not a class is a boot error naming the listener, never a silent
+ * ListenerEntry list the provider loads. Fail-loud: a declared event
+ * that is not a class is an error naming the listener, never a silent
  * listener that never fires.
  *
  * @author Omar Hamdan <omar@phpdot.com>
@@ -22,6 +22,7 @@ use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Event\Attribute\Listener;
 use PHPdot\Event\Contract\ListenerDiscoveryInterface;
 use PHPdot\Event\DTO\ListenerEntry;
+use PHPdot\Event\Exception\EventException;
 use PHPdot\Event\Exception\ListenerException;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -38,10 +39,19 @@ final class AttributeListenerDiscovery implements ListenerDiscoveryInterface
     /**
      * Discover every listener entry in the scanned directories.
      *
+     * @throws EventException When a directory does not exist
+     * @throws ListenerException When a listener is declared wrongly
+     *
      * @return list<ListenerEntry>
      */
     public function discover(): array
     {
+        foreach ($this->directories as $directory) {
+            if (!is_dir($directory)) {
+                throw new EventException("The listener directory '{$directory}' does not exist");
+            }
+        }
+
         $entries = [];
 
         foreach ($this->registry()->findClassAttributes(Listener::class) as $result) {
@@ -89,7 +99,7 @@ final class AttributeListenerDiscovery implements ListenerDiscoveryInterface
      * The typed-listener law: the handler's __invoke must declare exactly one
      * parameter accepting the event — the event class itself, a parent, an
      * interface, or an untyped parameter. A handler that cannot receive its
-     * event is a boot error, never a listener that silently never fires or a
+     * event is an error, never a listener that silently never fires or a
      * catch-all behind an untyped door.
      *
      * @param string $handlerClass The listener class

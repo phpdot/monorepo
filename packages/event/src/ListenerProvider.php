@@ -31,8 +31,8 @@ use Psr\EventDispatcher\ListenerProviderInterface;
 use Throwable;
 
 /**
- * Boot-built and then read-only for the worker's life: load(), loadFromRepository(),
- * addListener(), and removeListeners() belong to boot (or tests). A runtime write
+ * Built once and then read-only for the worker's life: load(), loadFromRepository(),
+ * addListener(), and removeListeners() belong to that building (or tests). A runtime write
  * lands in one Swoole worker only — invisible to the others and gone on reload.
  */
 #[Singleton]
@@ -143,7 +143,7 @@ final class ListenerProvider implements ListenerProviderInterface
     }
 
     /**
-     * Bulk load from discovery results (boot time).
+     * Bulk load from discovery results.
      *
      * @param list<ListenerEntry> $entries
      *
@@ -160,7 +160,7 @@ final class ListenerProvider implements ListenerProviderInterface
     }
 
     /**
-     * Refuse, at boot, an async listener whose publications could not be recorded: no publication
+     * Refuse an async listener whose publications could not be recorded: no publication
      * store or serializer bound, or an event the serializer cannot store. Checked only when the
      * provider was given a container to ask.
      *

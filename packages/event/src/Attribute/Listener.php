@@ -6,8 +6,8 @@ declare(strict_types=1);
  * Marks a class as an event listener.
  *
  * The handler declares what it handles — no central configuration file.
- * Discovery finds all listeners at boot time, caches the mapping,
- * and the runtime dispatcher uses zero-cost in-memory lookups.
+ * Discovery finds all listeners once, when the provider is built,
+ * and the dispatcher looks them up in memory.
  *
  * Repeatable: one handler can listen to multiple events via multiple attributes.
  *

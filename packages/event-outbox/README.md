@@ -31,7 +31,7 @@ written first, always, and the queue only carries an id.
 | `symfony/console` | `^8.0` |
 
 A `PublicationTransportInterface` carries the ids from the relay to the workers; this package
-ships none. A `CipherInterface` is needed only for events with `#[Sensitive]` parameters.
+ships none, and `phpdot/rabbitmq` binds one once it is installed. A `CipherInterface` is needed only for events with `#[Sensitive]` parameters.
 
 ## Installation
 
@@ -125,7 +125,7 @@ nullable or not. Carry ids, not objects.
 - Nothing but the named event and its envelope is ever built, and a stored value of the wrong
   type is refused.
 - A `#[Sensitive]` parameter (a `string`) is encrypted with the bound `CipherInterface` before it
-  is stored. Without a cipher such an event is refused at boot — never stored in the clear.
+  is stored. Without a cipher such an event is refused when the listeners are loaded — never stored in the clear.
 - The payload is cleared when the publication completes; the row stays as the record.
 
 ### Commands

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPdot\Event\Tests\Integration;
 
 use PHPdot\Event\Discovery\AttributeListenerDiscovery;
+use PHPdot\Event\Exception\EventException;
 use PHPdot\Event\Exception\ListenerException;
 use PHPdot\Event\Tests\Fixtures\Discovery\Valid\OrderPlaced;
 use PHPdot\Event\Tests\Fixtures\Discovery\Valid\UserRegistered;
@@ -99,5 +100,14 @@ final class AttributeListenerDiscoveryTest extends TestCase
         } finally {
             rmdir($empty);
         }
+    }
+
+    #[Test]
+    public function aDirectoryThatDoesNotExistFailsLoud(): void
+    {
+        $this->expectException(EventException::class);
+        $this->expectExceptionMessage("'/no/such/place' does not exist");
+
+        (new AttributeListenerDiscovery([self::VALID, '/no/such/place']))->discover();
     }
 }

@@ -60,23 +60,34 @@ final class SendWelcomeEmail
 
 ### Discovery and wiring
 
-The attribute is the whole registration — `AttributeListenerDiscovery` scans with
-`phpdot/attribute` and answers the entries boot loads. Nothing else re-states the binding:
+The attribute is the whole registration. In a phpdot application the only thing to set is where
+the listeners are:
+
+```php
+// config/event.php
+'paths' => glob(dirname(__DIR__) . '/app/*', GLOB_ONLYDIR) ?: [],
+```
+
+The package's `di.php` binds `ListenerDiscoveryInterface` to `AttributeListenerDiscovery` over those
+directories, and the `ListenerProvider` the container builds already holds what it found; the
+PSR-14 interfaces resolve to it and to `EventDispatcher`. They are loaded when the provider is first asked for; get
+`ListenerProvider` from the container as a worker starts to see a wrong listener then and not at the first dispatch.
+An `EventSerializerInterface` you bind yourself must be a singleton, as the provider is. Bind either id yourself to find or load
+listeners another way. `event:list` prints the discovered surface (event, listener, order, mode),
+with `--event <name>` to filter.
+
+Without a container, the same by hand:
 
 ```php
 use PHPdot\Event\Discovery\AttributeListenerDiscovery;
 use PHPdot\Event\ListenerProvider;
 
 $discovery = new AttributeListenerDiscovery([$appPath . '/Listeners', $srcPath]);
-$provider = new ListenerProvider($container);
+$provider = new ListenerProvider();
 $provider->load($discovery->discover());
 ```
 
-Every service carries `#[Singleton]`/`#[Binds]` — in a phpdot application the PSR-14 interfaces
-resolve from the container; `event:list` prints the discovered surface (event, listener, order,
-mode) with `--event <name>` to filter.
-
-Fail-loud at boot: a declared event that is not a class, a priority outside 0-10, an async
+Fail-loud when the listeners are loaded: a directory that does not exist, a declared event that is not a class, a priority outside 0-10, an async
 listener of an event that is not an `AsyncEventInterface`, a negative delay or fewer than one attempt is a
 `ListenerException` naming the listener — never a silent listener that never fires.
 
@@ -140,7 +151,7 @@ with retries. The store, the serializer, the relay and the worker are `phpdot/ev
 - There is **no order** between async listeners. If two effects need an order, one listener
   does both.
 
-At boot — when the listener table is loaded into a `ListenerProvider` that has a container — an
+When the listeners are loaded into a `ListenerProvider` that has a container, an
 async listener with no `PublicationStoreInterface` or `EventSerializerInterface` bound, or whose
 event the serializer cannot store, is a `ListenerException`. At dispatch the same conditions are
 an `AsyncDispatchException`, as is a store that fails to record: the caller's transaction rolls
