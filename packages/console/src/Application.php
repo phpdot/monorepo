@@ -120,13 +120,11 @@ final class Application
 
             $attribute = $attributes[0]->newInstance();
 
-            $name = $attribute->name;
-
-            if ($name === '') {
-                continue;
+            foreach (explode('|', $attribute->name) as $name) {
+                if ($name !== '') {
+                    $this->commandMap[$name] = $class;
+                }
             }
-
-            $this->commandMap[$name] = $class;
         }
 
         $this->wireCommands();

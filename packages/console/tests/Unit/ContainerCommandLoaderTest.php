@@ -9,6 +9,7 @@ use PHPdot\Console\Tests\Fixtures\GreetCommand;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use Symfony\Component\Console\Command\LazyCommand;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 
 final class ContainerCommandLoaderTest extends TestCase
@@ -45,7 +46,9 @@ final class ContainerCommandLoaderTest extends TestCase
 
         $command = $loader->get('greet');
 
-        self::assertInstanceOf(GreetCommand::class, $command);
+        self::assertInstanceOf(LazyCommand::class, $command);
+        self::assertSame(['greet', 'Greet someone'], [$command->getName(), $command->getDescription()]);
+        self::assertInstanceOf(GreetCommand::class, $command->getCommand());
     }
 
     #[Test]

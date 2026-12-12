@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Lazily loads commands from the DI container by service id.
+ * Lazily loads commands from the DI container by service id: a command is described from its
+ * #[AsCommand] for listing, and built only when it runs.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -12,7 +13,10 @@ declare(strict_types=1);
 namespace PHPdot\Console;
 
 use Psr\Container\ContainerInterface;
+use ReflectionClass;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command as SymfonyCommand;
+use Symfony\Component\Console\Command\LazyCommand;
 use Symfony\Component\Console\CommandLoader\CommandLoaderInterface;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 
@@ -32,10 +36,11 @@ final class ContainerCommandLoader implements CommandLoaderInterface
     ) {}
 
     /**
-     * Resolve a command by name from the container.
+     * The command by name, as Symfony's LazyCommand described by its #[AsCommand]: listing reads the
+     * name, aliases, description and hidden flag without building anything. The command is built from
+     * the container only when it runs; one that cannot be built fails alone, with the container's message.
      *
-     * @throws CommandNotFoundException If the command is not in the map, or the
-     *                                  resolved object is not a command
+     * @throws CommandNotFoundException If the command is not in the map
      */
     public function get(string $name): SymfonyCommand
     {
@@ -43,6 +48,45 @@ final class ContainerCommandLoader implements CommandLoaderInterface
             throw new CommandNotFoundException(sprintf('Command "%s" does not exist.', $name));
         }
 
+        $declared = self::declared($this->commandMap[$name]);
+        $modification = $this->modifications[$name] ?? [];
+        $named = $modification['name'] ?? ($declared['name'] !== '' ? $declared['name'] : $name);
+        $aliases = $named === $name || in_array($name, $declared['aliases'], true) ? $declared['aliases'] : [...$declared['aliases'], $name];
+
+        return new LazyCommand(
+            $named,
+            $aliases,
+            $modification['description'] ?? $declared['description'],
+            $declared['hidden'],
+            fn(): SymfonyCommand => $this->build($name),
+        );
+    }
+
+    /**
+     * Check if a command exists in the map.
+     */
+    public function has(string $name): bool
+    {
+        return isset($this->commandMap[$name]);
+    }
+
+    /**
+     * Get all registered command names.
+     *
+     * @return list<string>
+     */
+    public function getNames(): array
+    {
+        return array_keys($this->commandMap);
+    }
+
+    /**
+     * Resolve the command from the container, the first time it is about to run.
+     *
+     * @throws CommandNotFoundException If the resolved object is not a command
+     */
+    private function build(string $name): SymfonyCommand
+    {
         $command = $this->container->get($this->commandMap[$name]);
 
         if (!$command instanceof SymfonyCommand) {
@@ -81,20 +125,31 @@ final class ContainerCommandLoader implements CommandLoaderInterface
     }
 
     /**
-     * Check if a command exists in the map.
-     */
-    public function has(string $name): bool
-    {
-        return isset($this->commandMap[$name]);
-    }
-
-    /**
-     * Get all registered command names.
+     * What a command's #[AsCommand] says of it, read without building it: its own name (an alias
+     * in the map still names the command), aliases, description and whether it is hidden.
      *
-     * @return list<string>
+     * @param class-string<SymfonyCommand> $class
+     *
+     * @return array{name: string, aliases: list<string>, description: string, hidden: bool}
      */
-    public function getNames(): array
+    private static function declared(string $class): array
     {
-        return array_keys($this->commandMap);
+        $attribute = new ReflectionClass($class)->getAttributes(AsCommand::class)[0] ?? null;
+
+        if ($attribute === null) {
+            return ['name' => '', 'aliases' => [], 'description' => '', 'hidden' => false];
+        }
+
+        $command = $attribute->newInstance();
+        $names = explode('|', $command->name);
+        $hidden = $names[0] === '';
+
+        if ($hidden) {
+            array_shift($names);
+        }
+
+        $name = (string) array_shift($names);
+
+        return ['name' => $name, 'aliases' => array_values(array_filter($names, static fn(string $alias): bool => $alias !== '')), 'description' => $command->description ?? '', 'hidden' => $hidden];
     }
 }

@@ -85,6 +85,12 @@ $app->discover([__DIR__ . '/src/Command']);
 $app->run();
 ```
 
+With a container, a command is built only when it runs. Listing (`list`, and Symfony's `has()` and `all()`) gets
+Symfony's `LazyCommand`, described from the class's `#[AsCommand]` (name, aliases, description, hidden), so it
+never builds a command and never touches its dependencies. A command whose dependency nothing binds is still
+listed; running it fails alone, with the container's message naming what is missing. `help <command>` builds the
+command, since its arguments and options live on it.
+
 ### Auto-binding via phpdot/config
 
 `ConsoleConfig` carries `#[Config('console')]`, so `phpdot/config` hydrates it from `config/console.php`:
@@ -237,7 +243,8 @@ graph TD
     CC -->|caches| MAP
 
     CCL -->|implements| CLI[CommandLoaderInterface]
-    CCL -->|resolves via| PSR[PSR-11 Container]
+    CCL -->|lists as| LAZY["LazyCommand from #[AsCommand]"]
+    CCL -->|builds on run via| PSR[PSR-11 Container]
     CCL -->|uses| MAP
 
     SA -->|runs| CMD[Command instances]
