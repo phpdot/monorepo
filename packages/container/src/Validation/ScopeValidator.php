@@ -32,12 +32,13 @@ final class ScopeValidator
      * Validate the dependency graph.
      *
      * @param array<string, Scope> $scopes Map of service ID → scope
+     * @param array<string, true> $followed Singletons the container constructs itself: SingletonValidator follows what they really receive
      *
      * @throws ScopeMismatchException
      *
      * @return void
      */
-    public function validate(array $scopes): void
+    public function validate(array $scopes, array $followed = []): void
     {
         foreach ($scopes as $id => $scope) {
             if ($scope === Scope::TRANSIENT) {
@@ -48,7 +49,7 @@ final class ScopeValidator
                 continue;
             }
 
-            $this->validateDependencies($id, $scope, $scopes);
+            $this->validateDependencies($id, $scope, $scopes, isset($followed[$id]));
         }
     }
 
@@ -60,10 +61,11 @@ final class ScopeValidator
      * @param class-string $id
      * @param array<string, Scope> $scopes
      * @param Scope $scope
+     * @param bool $followed
      *
      * @return void
      */
-    private function validateDependencies(string $id, Scope $scope, array $scopes): void
+    private function validateDependencies(string $id, Scope $scope, array $scopes, bool $followed): void
     {
         $reflection = new ReflectionClass($id);
         $constructor = $reflection->getConstructor();
@@ -89,7 +91,7 @@ final class ScopeValidator
 
             $depScope = $scopes[$depId] ?? null;
 
-            if ($depScope === null) {
+            if ($depScope === null || ($followed && $depScope === Scope::SCOPED)) {
                 continue;
             }
 

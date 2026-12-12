@@ -282,6 +282,43 @@ class Mailer
 }
 ```
 
+### Optional Parameters
+
+A constructor parameter with a default is still a dependency. PHP-DI skips it; this container does not:
+
+```php
+final class SessionAuthenticator
+{
+    public function __construct(
+        private readonly Session $session,
+        private readonly Revalidator $revalidator = new TrustingRevalidator(),
+    ) { }
+}
+```
+
+| `Revalidator` is | The parameter receives |
+|---|---|
+| bound, or a class the container can autowire | the container's |
+| not bound | its default |
+| bound, but building it fails | nothing: the failure is thrown, never replaced by the default |
+
+The rule is the same for singleton, scoped and transient entries, for `DI\autowire()`, for `make()`, for a binding made with `when()`, and for a nullable parameter; it is read when the object is built. A definition given to `phpdi()->set()` on a built container is outside it: a broken one, or one for a concrete class, leaves the default. PHP's own classes (`DateTimeImmutable`, `Closure`) and classes whose constructor needs a value nobody can give are not autowirable, so their default stays. `constructorParameter()` and `#[Inject]` win over the type. A parameter of the class's own type (a parent, a next) keeps its default.
+
+A service bound to the interface it wraps must be given what it wraps, or it would receive itself. The container refuses that with `Circular dependency: …`:
+
+```php
+Revalidator::class => scoped(static fn (ContainerInterface $c): Revalidator
+    => new StandingRevalidator(inner: $c->get(AccountRevalidator::class))),
+```
+
+In a factory written by hand, `optional()` gives the arguments the container provides and leaves the others out:
+
+```php
+use function PHPdot\Container\optional;
+
+new Mailer(...optional($c, ['logger' => LoggerInterface::class]), transport: $c->get(Transport::class));
+```
+
 ### Loading Definitions from a File
 
 `addDefinitionsFromFile()` loads a PHP file that returns an array of definitions and merges it into the builder. Throws if the file is missing or doesn't return an array — silent no-ops hide bugs.
@@ -335,28 +372,43 @@ $builder->addDefinitions([
 
 ### Scope Validation
 
-The builder validates dependencies at build time. A Singleton cannot depend on a Scoped service — that would hold a stale reference:
+A singleton never receives a scoped service: it would keep the first request's and hand one person's data to the
+next. `build()` refuses it:
 
 ```php
 #[Singleton]
 class UserCache {
     public function __construct(
-        private AuthUser $user, // Scoped — this is a bug!
+        private Greeting $greeting, // nobody registered Greeting, and it needs AuthUser, which is scoped
     ) {}
 }
 ```
 
-Build-time error:
-
 ```
 ScopeMismatchException:
   Service "UserCache" is registered as singleton
-  but depends on "AuthUser" which is scoped.
+  but depends on "AuthUser" which is scoped, through Greeting.
 
   Solutions:
   - Change UserCache to scoped
   - Inject DI\FactoryInterface and resolve at call-time
 ```
+
+The check follows what the container would really inject, required and optional: through interface bindings,
+`#[Inject]` names, unions, `when()` bindings, transients, classes nobody registered, and every PHP-DI definition
+(`DI\autowire()`, `lazy()`, `DI\create()`, `DI\get()`, lists, wildcards). It loads the classes it follows.
+
+| A scoped service reaches a singleton | Refused |
+|---|---|
+| through constructors, bindings and definitions | by `build()` |
+| through a factory written by hand, or a `when()` binding that is one | when the factory runs, by `get()`, `make()`, `call()` and `optional()`; by `build()` already when the entry's id is a class whose constructor asks for the scoped type |
+| in a coroutine the factory started, or taken from something other than the container | not seen: do not do it |
+| through a definition given to `phpdi()->set()` on a built container | when it is built |
+| with `withScopeValidation(false)` | never |
+
+A factory that calls the entry's own constructor with what the container provides can say so with
+`new ScopedDefinition(..., constructs: true)`, and `build()` checks it as well. phpdot/package's generated
+definitions do.
 
 ### Escaping Scope Rules
 
@@ -376,6 +428,10 @@ class RateLimiter {
     }
 }
 ```
+
+This works once the singleton is built. While a singleton is being built, every scoped service is refused, also to
+another service it calls: the container cannot tell one used for a moment from one that is kept. So a constructor
+or factory of a singleton does not log, dispatch or call anything that looks up the request.
 
 ### Inheriting a Scoped Service in Child Execution Units
 

@@ -63,6 +63,43 @@ final readonly class ContextualContainer implements ContainerInterface, FactoryI
     }
 
     /**
+     * Whether the consumer has a binding of its own for the id.
+     *
+     * @param string $id
+     *
+     * @return bool
+     */
+    public function binds(string $id): bool
+    {
+        return isset($this->bindings[$id]);
+    }
+
+    /**
+     * What the consumer receives for the id: its own binding, or the id itself.
+     *
+     * @param string $id
+     *
+     * @return string|Closure
+     */
+    public function target(string $id): string|Closure
+    {
+        return $this->bindings[$id] ?? $id;
+    }
+
+    /**
+     * Whether an optional dependency on this id is injected for the consumer.
+     *
+     * @param string $id
+     * @param bool $required
+     *
+     * @return bool
+     */
+    public function provides(string $id, bool $required = false): bool
+    {
+        return isset($this->bindings[$id]) || $this->inner->provides($id, $required);
+    }
+
+    /**
      * Create a fresh instance by name via the inner container.
      *
      * @param array<mixed> $parameters

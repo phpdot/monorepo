@@ -13,6 +13,7 @@ namespace PHPdot\Package\Scanner;
 
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Config;
+use PHPdot\Container\Attribute\Inject;
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Container\Attribute\Transient;
@@ -25,6 +26,7 @@ use ReflectionClass;
 use ReflectionIntersectionType;
 use ReflectionNamedType;
 use ReflectionType;
+use ReflectionUnionType;
 use Throwable;
 
 final class PackageScanner
@@ -238,6 +240,7 @@ final class PackageScanner
             paramDescriptions: $paramDescriptions,
             inherit: $scope === Scope::SCOPED && $this->inherits($ref),
             definitions: $definitions,
+            optionalParams: $configName === null ? $this->resolveOptionalParams($ref) : [],
         );
     }
 
@@ -280,52 +283,69 @@ final class PackageScanner
     }
 
     /**
-     * Constructor params as name => resolvable type FQCN. Builtin/union params,
-     * and optional params whose type is not a constructible class (interface,
-     * private ctor), are skipped so their default applies; the generator emits
-     * named arguments, so a skipped param never shifts the others.
+     * Required constructor params as name => entry id: the #[Inject] name, or the type. Builtin and union params
+     * nobody named are skipped; the generator emits named arguments, so a skipped param never shifts the others.
      *
      * @param ReflectionClass<object> $ref
      *
-     * @return array<string, class-string>
+     * @return array<string, string>
      */
     private function resolveParams(ReflectionClass $ref): array
     {
-        $constructor = $ref->getConstructor();
-
-        if ($constructor === null) {
-            return [];
-        }
-
         $params = [];
 
-        foreach ($constructor->getParameters() as $param) {
-            $class = $this->resolvableClass($param->getType());
-
-            if ($class === null) {
+        foreach ($ref->getConstructor()?->getParameters() ?? [] as $param) {
+            if ($param->isOptional()) {
                 continue;
             }
 
-            if ($param->isOptional() && !$this->isConstructible($class)) {
-                continue;
-            }
+            $inject = $param->getAttributes(Inject::class);
+            $class = $inject !== [] ? $inject[0]->newInstance()->name : $this->resolvableClass($param->getType());
 
-            $params[$param->getName()] = $class;
+            if ($class !== null) {
+                $params[$param->getName()] = $class;
+            }
         }
 
         return $params;
     }
 
     /**
-     * Whether the class can be instantiated by the container.
+     * Optional constructor params as name => the entry ids that may fill it. Only the built container knows which
+     * of them it provides, so the choice between the entry and the default is left to it. An intersection keeps its
+     * default, as it does when the container autowires.
      *
-     * @param class-string $class
+     * @param ReflectionClass<object> $ref
      *
-     * @return bool
+     * @return array<string, non-empty-list<string>>
      */
-    private function isConstructible(string $class): bool
+    private function resolveOptionalParams(ReflectionClass $ref): array
     {
-        return class_exists($class) && new ReflectionClass($class)->isInstantiable();
+        $params = [];
+
+        foreach ($ref->getConstructor()?->getParameters() ?? [] as $param) {
+            if (!$param->isOptional() || $param->isVariadic()) {
+                continue;
+            }
+
+            $inject = $param->getAttributes(Inject::class);
+            $type = $param->getType();
+            $ids = $inject !== [] ? [$inject[0]->newInstance()->name] : [];
+
+            if ($inject === []) {
+                foreach ($type instanceof ReflectionUnionType ? $type->getTypes() : [$type] as $member) {
+                    if ($member instanceof ReflectionNamedType && !$member->isBuiltin() && $member->getName() !== $ref->getName()) {
+                        $ids[] = $member->getName();
+                    }
+                }
+            }
+
+            if ($ids !== []) {
+                $params[$param->getName()] = $ids;
+            }
+        }
+
+        return $params;
     }
 
     /**

@@ -247,6 +247,8 @@ return [
 
 ---
 
+An optional constructor parameter is written as `...\PHPdot\Container\optional($c, ['name' => Type::class])`: the built container gives it what is bound for the type, and only when it has nothing does the default apply. A parameter with `#[Inject('name')]` receives the entry of that name, required or optional, and `constructs: true` tells the container that the factory calls the class's own constructor, so `build()` checks its scopes.
+
 ### Generated Manifest
 
 The `vendor/phpdot/manifest.php` file contains hand-formatted package metadata plus an `ownedConfigs` ledger used to detect orphaned config files when packages are removed:

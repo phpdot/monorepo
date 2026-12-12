@@ -17,7 +17,9 @@ use DI\ContainerBuilder as PHPDIBuilder;
 use DI\FactoryInterface;
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Container\Context\ArrayContextProvider;
+use PHPdot\Container\Definition\AutowiringBuilder;
 use PHPdot\Container\Definition\DefinitionCompiler;
+use PHPdot\Container\Definition\ReadableContainer;
 use PHPdot\Container\Definition\ScopedDefinition;
 use PHPdot\Container\Exception\ContainerException;
 use PHPdot\Container\Scanner\AttributeScanner;
@@ -69,7 +71,8 @@ final class ContainerBuilder
     }
 
     /**
-     * Enable or disable build-time scope validation.
+     * Enable or disable scope validation, at build and while a singleton's factory runs. Without it a singleton may
+     * keep the first request's objects.
      *
      * @param bool $enabled
      *
@@ -157,6 +160,8 @@ final class ContainerBuilder
         foreach ($definitions as $id => $definition) {
             if ($definition instanceof ScopedDefinition) {
                 $this->scopeMap[$id] = $definition->scope;
+            } elseif (($this->scopeMap[$id] ?? null) === Scope::SINGLETON) {
+                unset($this->scopeMap[$id]);
             }
         }
 
@@ -300,12 +305,26 @@ final class ContainerBuilder
          * @var list<string>
          */
         $phpdiIds = [];
+        /**
+         * @var array<string, Closure|null> The factories that call the entry's own constructor
+         */
+        $constructed = [];
+        /**
+         * @var array<string, true>
+         */
+        $followed = [];
         $compiler = new DefinitionCompiler();
 
         foreach ($this->definitionBatches as $batch) {
             $phpdiDefs = [];
 
             foreach ($batch as $id => $definition) {
+                unset($followed[$id]);
+
+                if ($definition instanceof ScopedDefinition && $definition->scope === Scope::SINGLETON && ($definition->factory === null || $definition->constructs)) {
+                    $followed[$id] = true;
+                }
+
                 if ($definition instanceof ScopedDefinition && $definition->scope === Scope::SCOPED) {
                     $scopedEntries[$id] = $definition;
                 } elseif ($definition instanceof ScopedDefinition && $definition->scope === Scope::TRANSIENT) {
@@ -325,8 +344,10 @@ final class ContainerBuilder
                             $definition->implementation,
                             $wrapped,
                             $definition->onDestroy,
+                            constructs: $definition->constructs,
                         );
                     }
+                    $constructed[$id] = $definition->constructs ? $definition->factory : null;
                     $phpdiDefs[$id] = $compiler->compileSingleton($id, $definition);
                 } else {
                     $phpdiIds[] = $id;
@@ -341,13 +362,12 @@ final class ContainerBuilder
 
         if ($this->scopeValidation && $this->scopeMap !== []) {
             $validator = new ScopeValidator();
-            $validator->validate($this->scopeMap);
+            $validator->validate($this->scopeMap, $followed);
         }
 
-        $container = new ScopedContainer($contextProvider, $this->contextualBindings);
+        $container = new ScopedContainer($contextProvider, $this->contextualBindings, $this->scopeValidation);
 
-        $phpdiBuilder = new PHPDIBuilder();
-        $phpdiBuilder->wrapContainer($container);
+        $phpdiBuilder = new AutowiringBuilder($container);
 
         foreach ($phpdiDefBatches as $batch) {
             $phpdiBuilder->addDefinitions($batch);
@@ -373,13 +393,14 @@ final class ContainerBuilder
         }
 
         $phpdi = $phpdiBuilder->build();
-        $container->setPhpDi($phpdi);
+        $container->setPhpDi($phpdi, $phpdiBuilder->wildcards());
 
         $phpdi->set(ContainerInterface::class, $container);
         $phpdi->set(FactoryInterface::class, $container);
 
         foreach ($phpdiIds as $id) {
-            $container->registerPhpDiId($id);
+            $factory = $constructed[$id] ?? null;
+            $container->registerPhpDiId($id, $factory !== null && $phpdi instanceof ReadableContainer && $phpdi->calls($id, $factory));
         }
 
         $container->registerPhpDiId(ContextProviderInterface::class);
@@ -394,11 +415,16 @@ final class ContainerBuilder
                 $definition->implementation,
                 $definition->onDestroy,
                 $definition->inherit,
+                $definition->constructs,
             );
         }
 
         foreach ($transientEntries as $id => $definition) {
-            $container->registerTransient($id, $definition->factory, $definition->implementation);
+            $container->registerTransient($id, $definition->factory, $definition->implementation, $definition->constructs);
+        }
+
+        if ($this->scopeValidation) {
+            $container->validate();
         }
 
         return $container;

@@ -220,8 +220,20 @@ final class DefinitionGenerator
         }
 
         $gets = [];
+
+        if ($scanned->optionalParams !== []) {
+            $gets[] = '            ...\PHPdot\Container\optional($c, [';
+
+            foreach ($scanned->optionalParams as $name => $ids) {
+                $entries = array_map($this->entry(...), $ids);
+                $gets[] = "                '{$name}' => " . (count($entries) === 1 ? $entries[0] : '[' . implode(', ', $entries) . ']') . ',';
+            }
+
+            $gets[] = '            ]),';
+        }
+
         foreach ($scanned->params as $name => $param) {
-            $gets[] = "            {$name}: \$c->get({$this->fqcn($param)}::class),";
+            $gets[] = "            {$name}: \$c->get({$this->entry($param)}),";
         }
         $getLines = implode("\n", $gets);
 
@@ -233,6 +245,7 @@ final class DefinitionGenerator
                         => new {$fqcn}(
             {$getLines}
                         ),
+                    constructs: true,
                 ),
 
             PHP;
@@ -278,6 +291,18 @@ final class DefinitionGenerator
             Scope::SCOPED => 'Scope::SCOPED',
             Scope::TRANSIENT => 'Scope::TRANSIENT',
         };
+    }
+
+    /**
+     * An entry id as code: a class constant for a type, a string for a named entry.
+     *
+     * @param string $id
+     *
+     * @return string
+     */
+    private function entry(string $id): string
+    {
+        return class_exists($id) || interface_exists($id) ? $this->fqcn($id) . '::class' : var_export($id, true);
     }
 
     /**

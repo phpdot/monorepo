@@ -16,12 +16,15 @@ use PHPdot\Package\Tests\Fixtures\IntersectionService;
 use PHPdot\Package\Tests\Fixtures\NoAttributeClass;
 use PHPdot\Package\Tests\Fixtures\OptionalConcreteService;
 use PHPdot\Package\Tests\Fixtures\OptionalDependencyService;
+use PHPdot\Package\Tests\Fixtures\OptionalEveryKindService;
 use PHPdot\Package\Tests\Fixtures\SampleConfig;
 use PHPdot\Package\Tests\Fixtures\SampleInstallHook;
 use PHPdot\Package\Tests\Fixtures\SampleInterface;
 use PHPdot\Package\Tests\Fixtures\SampleLoader;
 use PHPdot\Package\Tests\Fixtures\SampleService;
+use PHPdot\Package\Tests\Fixtures\SecondInterface;
 use PHPdot\Package\Tests\Fixtures\SimpleService;
+use PHPdot\Package\Tests\Fixtures\StringMode;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -406,25 +409,42 @@ final class PackageScannerTest extends TestCase
     }
 
     #[Test]
-    public function it_skips_optional_params_with_non_constructible_types(): void
+    public function it_leaves_an_optional_interface_to_the_container(): void
     {
         $results = $this->scanner->scanDirectory($this->fixturesDir, 'PHPdot\\Package\\Tests\\Fixtures\\', 'test/pkg');
         $found = $this->findByClass($results, OptionalDependencyService::class);
 
         self::assertNotNull($found);
         self::assertSame(['service' => SimpleService::class], $found->params);
+        self::assertSame(['optional' => [SampleInterface::class]], $found->optionalParams);
     }
 
     #[Test]
-    public function it_injects_optional_params_with_constructible_types(): void
+    public function it_leaves_an_optional_class_to_the_container(): void
     {
         $results = $this->scanner->scanDirectory($this->fixturesDir, 'PHPdot\\Package\\Tests\\Fixtures\\', 'test/pkg');
         $found = $this->findByClass($results, OptionalConcreteService::class);
 
         self::assertNotNull($found);
+        self::assertSame(['required' => SampleInterface::class], $found->params);
+        self::assertSame(['optional' => [SimpleService::class]], $found->optionalParams);
+    }
+
+    #[Test]
+    public function it_reads_named_entries_unions_and_every_class_type(): void
+    {
+        $results = $this->scanner->scanDirectory($this->fixturesDir, 'PHPdot\\Package\\Tests\\Fixtures\\', 'test/pkg');
+        $found = $this->findByClass($results, OptionalEveryKindService::class);
+
+        self::assertNotNull($found);
         self::assertSame(
-            ['required' => SampleInterface::class, 'optional' => SimpleService::class],
-            $found->params,
+            [
+                'named' => ['sample.named'],
+                'either' => [SampleInterface::class, SecondInterface::class],
+                'closure' => [\Closure::class],
+                'mode' => [StringMode::class],
+            ],
+            $found->optionalParams,
         );
     }
 

@@ -29,6 +29,7 @@ final class ScopedDefinition
      * @param Closure(object, ContainerInterface): void|null $onDestroy Fires when the context ends.
      * @param Scope $scope
      * @param bool $inherit Whether a child execution unit reads the instance its nearest living ancestor holds.
+     * @param bool $constructs Whether the factory calls the entry's own constructor with what the container provides, so its parameters tell what it receives.
      *
      * @throws ContainerException When inherit is set on an entry that is not scoped, or that has a destroy callback.
      */
@@ -38,6 +39,7 @@ final class ScopedDefinition
         public readonly Closure|null $factory = null,
         public readonly Closure|null $onDestroy = null,
         public readonly bool $inherit = false,
+        public readonly bool $constructs = false,
     ) {
         if ($inherit && $scope !== Scope::SCOPED) {
             throw new ContainerException('Only a scoped entry can be inherited by child execution units.');
@@ -59,6 +61,6 @@ final class ScopedDefinition
      */
     public function withOnDestroy(Closure $callback): self
     {
-        return new self($this->scope, $this->implementation, $this->factory, $callback, $this->inherit);
+        return new self($this->scope, $this->implementation, $this->factory, $callback, $this->inherit, $this->constructs);
     }
 }

@@ -20,7 +20,7 @@ final readonly class ScannedClass
      *
      * @param class-string $class Fully qualified class name
      * @param Scope|null $scope Container scope, or null for a non-service (e.g. install-hook-only) class
-     * @param array<string, class-string> $params Required constructor params as name => resolvable type FQCN
+     * @param array<string, string> $params Required constructor params as name => entry id: the #[Inject] name, or the type
      * @param list<class-string> $binds Interface FQCNs from #[Binds]
      * @param string|null $configName Config file name from #[Config], or null
      * @param string $package Composer package name
@@ -28,6 +28,7 @@ final readonly class ScannedClass
      * @param bool $installHook Whether the class is an #[InstallHook] handler
      * @param bool $inherit Whether #[Scoped] asks child execution units to read the ancestor's instance
      * @param bool $definitions Whether the class is a #[Definitions] provider
+     * @param array<string, non-empty-list<string>> $optionalParams Optional constructor params as name => the entry ids that may fill it
      */
     public function __construct(
         public string $class,
@@ -40,5 +41,6 @@ final readonly class ScannedClass
         public bool $installHook = false,
         public bool $inherit = false,
         public bool $definitions = false,
+        public array $optionalParams = [],
     ) {}
 }

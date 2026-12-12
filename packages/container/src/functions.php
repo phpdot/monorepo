@@ -15,6 +15,7 @@ use Closure;
 use Composer\Autoload\ClassLoader;
 use PHPdot\Container\Definition\ScopedDefinition;
 use PHPdot\Container\Exception\ContainerException;
+use Psr\Container\ContainerInterface;
 
 /**
  * Mark a definition as Singleton (cached forever).
@@ -37,7 +38,7 @@ function singleton(string|Closure|null $implementation = null): ScopedDefinition
  * Swoole, reset() in FPM/CLI — receiving the cached instance and container.
  *
  * @param class-string|Closure|null $implementation
- * @param Closure(object, \Psr\Container\ContainerInterface): void|null $onDestroy Fires at context end.
+ * @param Closure(object, ContainerInterface): void|null $onDestroy Fires at context end.
  * @param bool $inherit Whether a child execution unit reads the instance its nearest living ancestor holds.
  */
 function scoped(
@@ -69,6 +70,31 @@ function transient(string|Closure|null $implementation = null): ScopedDefinition
     }
 
     return new ScopedDefinition(Scope::TRANSIENT, implementation: $implementation);
+}
+
+/**
+ * The optional constructor arguments the container provides, by parameter name; the others are left out, so their
+ * defaults apply. An entry that is bound but fails to build throws. Spread it: new Mailer(...optional($c, [...])).
+ *
+ * @param ContainerInterface $container
+ * @param array<string, string|list<string>> $parameters Parameter name => entry id, or the ids of a union in order
+ *
+ * @return array<string, mixed>
+ */
+function optional(ContainerInterface $container, array $parameters): array
+{
+    $ours = $container instanceof ScopedContainer || $container instanceof ContextualContainer ? $container : null;
+    $arguments = [];
+
+    foreach ($parameters as $name => $ids) {
+        $id = array_find((array) $ids, static fn(string $id): bool => $ours?->provides($id) ?? $container->has($id));
+
+        if ($id !== null) {
+            $arguments[$name] = $container->get($id);
+        }
+    }
+
+    return $arguments;
 }
 
 /**
