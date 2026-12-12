@@ -77,8 +77,9 @@ $scope->session(); // the request's session; throws SessionException when none w
 $scope->current(); // the same session, or null when none was set
 ```
 
-A container can then bind the contract to the holder:
-`SessionInterface::class => scoped(fn ($c) => $c->get(SessionScope::class)->session())`.
+In a phpdot application the package binds the contract to the holder (`di.php`), so a service asks for
+`PHPdot\Contracts\Session\SessionInterface` and receives the request's session, or a `SessionException` when none
+was set. The application binds nothing; binding the same id overrides it.
 
 ### CSRF and lifecycle
 
