@@ -13,15 +13,22 @@ namespace PHPdot\Iam\Tests\Integration\Sessions;
 
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Iam\Config\IamConfig;
+use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
 use PHPdot\Iam\Sessions\DatabaseSessionRegistry;
+use PHPdot\Iam\Storage\IamMigration;
 use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\SessionRegistryContract;
+use PHPdot\Iam\Tests\Support\WrittenMigrations;
 use PHPUnit\Framework\Attributes\Test;
 use Throwable;
 
 abstract class DatabaseSessionRegistryTestCase extends SessionRegistryContract
 {
+    private const string DEVICE = '3b9e7f1a-0c2d-4e5f-8a6b-7c8d9e0f1a2b';
+
+    private const string OTHER_DEVICE = '4c0f8a2b-1d3e-4f6a-9b7c-8d9e0f1a2b3c';
+
     private DatabaseConnection|null $connection = null;
 
     abstract protected function createConnection(): DatabaseConnection;
@@ -81,6 +88,36 @@ abstract class DatabaseSessionRegistryTestCase extends SessionRegistryContract
 
         self::assertFalse($database->schema()->hasTable($table));
         self::assertFalse($database->schema()->hasTable(self::config()->tablePrefix . 'signin_links'));
+    }
+
+    #[Test]
+    public function devicesKnownBeforeTheLastUseWasKeptCountFromWhenTheyWereMade(): void
+    {
+        $database = $this->database();
+        $config = self::config();
+        $table = $config->tablePrefix . 'known_devices';
+        $later = WrittenMigrations::load(IamMigration::KNOWN_DEVICES_USED, IamMigration::all($config)[IamMigration::KNOWN_DEVICES_USED]);
+
+        $later->down($database->schema());
+        self::assertNotContains('used_at', $database->schema()->getColumnListing($table), 'as a project that ran only the first migration');
+
+        $database->table($table)->insert(['id' => str_repeat('a', 32), 'identity_id' => 'ada', 'identity_type' => 'user', 'device_id' => self::DEVICE, 'carried_from' => null, 'created_at' => 1_000_000, 'forgotten_at' => null]);
+        $later->up($database->schema());
+
+        $store = new DatabaseKnownDeviceStore($database, $config);
+
+        self::assertSame([true, false], [$store->knows('ada', 'user', self::DEVICE, 1_000_000), $store->knows('ada', 'user', self::DEVICE, 1_000_001)]);
+
+        $store->remember('ada', 'user', self::DEVICE, 2_000_000);
+        $store->carry(self::DEVICE, self::OTHER_DEVICE, 'bob', 'user', 2_500_000);
+
+        self::assertSame([true, false], [$store->knows('ada', 'user', self::OTHER_DEVICE, 2_000_000), $store->knows('ada', 'user', self::OTHER_DEVICE, 2_000_001)], 'a carried device is as recently used as the one it came from');
+
+        $store->forget('ada', 'user', self::DEVICE, 3_000_000);
+        self::assertFalse($store->knows('ada', 'user', self::DEVICE, 0));
+
+        $store->remember('ada', 'user', self::DEVICE, 3_100_000);
+        self::assertTrue($store->knows('ada', 'user', self::DEVICE, 3_100_000), 'remembered again: known, and used now');
     }
 
     private function database(): DatabaseConnection

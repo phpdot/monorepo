@@ -60,6 +60,8 @@ final class SignInTest extends TestCase
 
     private DeviceScope $scope;
 
+    private DatabaseKnownDeviceStore $store;
+
     private SessionAuthenticator $authenticator;
 
     private RecordingTracer $tracer;
@@ -87,9 +89,9 @@ final class SignInTest extends TestCase
         $this->session = new ArraySession();
         $this->registry = new DatabaseSessionRegistry($connection, $this->clock, $config);
         $tokens = new DatabaseRememberTokenStore($connection, $config);
-        $store = new DatabaseKnownDeviceStore($connection, $config);
+        $store = $this->store = new DatabaseKnownDeviceStore($connection, $config);
         $this->remember = new RememberMe($tokens, $this->registry, $this->clock, $config);
-        $this->known = new KnownDevices($store, $this->clock);
+        $this->known = new KnownDevices($store, $this->clock, $config);
         $this->scope = new DeviceScope();
         $this->scope->set(new Device(self::BROWSER, '198.51.100.7', DeviceLabelsTest::EDGE_ON_WINDOWS, 'Amman', 'JO'));
         $this->tracer = new RecordingTracer();
@@ -271,7 +273,59 @@ final class SignInTest extends TestCase
     }
 
     #[Test]
-    public function signingOutEndsTheSessionAndEverythingElseOfThePersonOnThisDevice(): void
+    public function aDeviceUnusedForNinetyDaysIsAskedAgainAndEverySignInOnItStampsItUsed(): void
+    {
+        $this->signIn->enter(new UserIdentity('ada'), 'password');
+        $device = (string) $this->scope->current()?->id;
+
+        $this->clock->pass(89 * 86400);
+        self::assertTrue($this->known->knows('ada', 'user', $device));
+
+        $this->signIn->leave();
+        $this->signIn->enter(new UserIdentity('ada'), 'password');
+        self::assertSame($device, $this->scope->current()?->id, 'known still: no fresh id');
+
+        $this->clock->pass(89 * 86400);
+        self::assertTrue($this->known->knows('ada', 'user', $device), 'the sign-in on day 89 stamped it used');
+
+        $this->clock->pass(2 * 86400);
+        self::assertFalse($this->known->knows('ada', 'user', $device), 'ninety days unused: asked again, though nothing ran');
+
+        $this->signIn->leave();
+        $this->signIn->enter(new UserIdentity('ada'), 'password');
+        self::assertNotSame($device, $this->scope->current()?->id, 'a device asked again is given a fresh id, as one never seen');
+    }
+
+    #[Test]
+    public function aRememberedBrowserComingBackStampsItsDeviceUsed(): void
+    {
+        $registered = (string) $this->signIn->enter(new UserIdentity('ada'), 'password');
+        $device = (string) $this->scope->current()?->id;
+        $cookie = (string) $this->remember->issue('ada', 'user', $device, $registered);
+
+        $this->clock->pass(29 * 86400);
+        $this->scope->keepDevice();
+        $this->scope->set(new Device($device));
+        self::assertNotNull($this->signIn->reenter($this->remember->redeem($cookie) ?? self::fail('the cookie should stand')));
+
+        $this->clock->pass(89 * 86400);
+        self::assertTrue($this->known->knows('ada', 'user', $device));
+    }
+
+    #[Test]
+    public function aShorterKnownDeviceDaysAsksSooner(): void
+    {
+        $this->signIn->enter(new UserIdentity('ada'), 'password');
+        $device = (string) $this->scope->current()?->id;
+        $short = new KnownDevices($this->store, $this->clock, new IamConfig(knownDeviceDays: 7));
+
+        $this->clock->pass(8 * 86400);
+
+        self::assertSame([true, false], [$this->known->knows('ada', 'user', $device), $short->knows('ada', 'user', $device)]);
+    }
+
+    #[Test]
+    public function signingOutEndsTheSessionAndTheRememberTokenOnThisDeviceAndKeepsItKnown(): void
     {
         $registered = (string) $this->signIn->enter(new UserIdentity('ada'), 'password');
         $device = (string) $this->scope->current()?->id;
@@ -282,7 +336,7 @@ final class SignInTest extends TestCase
 
         self::assertSame('signed_out', $this->registry->find($registered)?->revokedReason);
         self::assertNull($this->remember->proved($cookie));
-        self::assertFalse($this->known->knows('ada', 'user', $device), 'the next sign-in from here is from a new device again');
+        self::assertTrue($this->known->knows('ada', 'user', $device), 'the next sign-in from here asks for no code');
         self::assertNotNull($this->registry->stands($elsewhere, 'ada', 'user'));
         self::assertSame([null, null, null], [$this->authenticator->current(), $this->signIn->current(), $this->scope->session()]);
         self::assertSame('signout.done', $this->tracer->logs[1]['message']);

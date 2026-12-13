@@ -13,6 +13,8 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Http;
 
 use PHPdot\Contracts\Crypt\SignerInterface;
+use PHPdot\Http\Config\HttpConfig;
+use PHPdot\Http\Message\Request;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\Device;
 use PHPdot\Iam\Devices\DeviceCookie;
@@ -31,6 +33,7 @@ final readonly class DeviceMiddleware implements MiddlewareInterface
         private IdentityContext $context,
         private SignerInterface $signer,
         private IamConfig $config,
+        private HttpConfig|null $http = null,
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -57,25 +60,20 @@ final readonly class DeviceMiddleware implements MiddlewareInterface
     }
 
     /**
-     * The address and the place are believed only as far as the request itself can vouch for
-     * them: the address it resolved behind its trusted proxies, and the place headers only
-     * when the peer is one of those proxies.
+     * The address and the place are believed only as far as phpdot/http's trusted proxies vouch for them; without its
+     * configuration, the peer that connected and no place.
      */
     private function device(ServerRequestInterface $request, string $id): Device
     {
-        $peer = $request->getServerParams()['REMOTE_ADDR'] ?? null;
-        $ip = method_exists($request, 'ip') ? $request->ip() : $peer;
-        $ip = is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : '';
-        $trusted = method_exists($request, 'isTrustedProxy') && $request->isTrustedProxy() === true;
-        $city = $trusted && $this->config->cityHeader !== '' ? trim($request->getHeaderLine($this->config->cityHeader)) : '';
-        $country = $trusted && $this->config->countryHeader !== '' ? strtoupper(trim($request->getHeaderLine($this->config->countryHeader))) : '';
+        $through = $this->http === null ? null : new Request($request, $this->http);
+        $ip = $through?->ip() ?? $request->getServerParams()['REMOTE_ADDR'] ?? null;
 
         return new Device(
             id: $id,
-            ip: $ip,
+            ip: is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : '',
             agent: mb_substr(mb_scrub($request->getHeaderLine('User-Agent')), 0, 500),
-            city: $city === '' ? null : mb_substr(mb_scrub($city), 0, 100),
-            country: preg_match('/^[A-Z]{2}$/D', $country) === 1 && $country !== 'XX' ? $country : null,
+            city: $through?->city(),
+            country: $through?->country(),
         );
     }
 }

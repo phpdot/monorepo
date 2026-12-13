@@ -54,6 +54,19 @@ final readonly class SignedInDevices
     }
 
     /**
+     * Signs the identity out on this device as the person does it themselves: its sessions and remember tokens end,
+     * and the device stays known, so the next sign-in here asks for no code. The tokens go first.
+     *
+     * @return list<string> The ids of the sessions that were ended
+     */
+    public function leave(string $identityId, string $identityType, string $deviceId, string $reason): array
+    {
+        $this->tokens->revoke($identityId, $identityType, $deviceId, null, $this->now());
+
+        return $this->sessions->endDevice($identityId, $identityType, $deviceId, $reason);
+    }
+
+    /**
      * Signs every device out but the session, its device and the remember token named, and
      * voids every sign-in of the identity still waiting for a step.
      *

@@ -39,24 +39,55 @@ final class MigrationCommandTest extends TestCase
     }
 
     #[Test]
-    public function itWritesTheMigrationOnceAndASecondRunWritesNothing(): void
+    public function itWritesEachMigrationOnceInOrderAndASecondRunWritesNothing(): void
     {
         $config = new IamConfig();
 
         [$code, $said] = $this->command($config);
-        $files = new MigrationFiles()->under($this->project->get('database') . '/migrations');
-        $file = (string) reset($files);
+        $files = array_values(new MigrationFiles()->under($this->project->get('database') . '/migrations'));
 
         self::assertSame(0, $code);
-        self::assertStringContainsString('Written: ' . $file, $said);
-        self::assertStringEndsWith('_' . IamMigration::NAME . '.php', $file);
-        self::assertSame(IamMigration::source($config), file_get_contents($file));
+        self::assertCount(2, $files);
+        self::assertStringEndsWith('_' . IamMigration::NAME . '.php', $files[0]);
+        self::assertStringEndsWith('_' . IamMigration::KNOWN_DEVICES_USED . '.php', $files[1], 'the later one runs after the first');
+        self::assertSame(array_values(IamMigration::all($config)), array_map(file_get_contents(...), $files));
+
+        foreach ($files as $file) {
+            self::assertStringContainsString('Written: ' . $file, $said);
+        }
 
         [$code, $said] = $this->command($config);
 
         self::assertSame(0, $code);
-        self::assertStringContainsString('Already there: ' . $file, $said);
-        self::assertCount(1, new MigrationFiles()->under($this->project->get('database') . '/migrations'));
+        self::assertStringContainsString('Already there: ' . $files[1], $said);
+        self::assertCount(2, new MigrationFiles()->under($this->project->get('database') . '/migrations'));
+    }
+
+    /**
+     * Files written in the same second run in the order of their names: a later migration's name sorts after.
+     */
+    #[Test]
+    public function theMigrationsNamesSortInTheOrderTheyRun(): void
+    {
+        $names = array_keys(IamMigration::all(new IamConfig()));
+        $sorted = $names;
+        sort($sorted, SORT_STRING);
+
+        self::assertSame($sorted, $names);
+    }
+
+    #[Test]
+    public function aProjectThatHasTheFirstIsGivenOnlyTheLaterOne(): void
+    {
+        $config = new IamConfig();
+        new MigrationWriter($this->project)->write(IamMigration::NAME, IamMigration::source($config));
+
+        [, $said] = $this->command($config);
+        $files = array_values(new MigrationFiles()->under($this->project->get('database') . '/migrations'));
+
+        self::assertCount(2, $files);
+        self::assertStringContainsString('Already there: ' . $files[0], $said);
+        self::assertStringContainsString('Written: ' . $files[1], $said);
     }
 
     #[Test]

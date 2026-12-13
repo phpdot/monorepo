@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * iam's tables for a test, made by the very migration `iam:migration` writes into a project: written
+ * iam's tables for a test, made by the very migrations `iam:migration` writes into a project: written
  * through MigrationWriter, loaded, and run up or down on the test's database.
  *
  * @author Omar Hamdan <omar@phpdot.com>
@@ -19,22 +19,35 @@ use PHPdot\Iam\Storage\IamMigration;
 
 final readonly class IamTables
 {
-    private Migration $migration;
+    /**
+     * @var list<Migration>
+     */
+    private array $migrations;
 
     public function __construct(
         private DatabaseConnection $connection,
         IamConfig $config,
     ) {
-        $this->migration = WrittenMigrations::load(IamMigration::NAME, IamMigration::source($config));
+        $migrations = [];
+
+        foreach (IamMigration::all($config) as $name => $source) {
+            $migrations[] = WrittenMigrations::load($name, $source);
+        }
+
+        $this->migrations = $migrations;
     }
 
     public function create(): void
     {
-        $this->migration->up($this->connection->schema());
+        foreach ($this->migrations as $migration) {
+            $migration->up($this->connection->schema());
+        }
     }
 
     public function drop(): void
     {
-        $this->migration->down($this->connection->schema());
+        foreach (array_reverse($this->migrations) as $migration) {
+            $migration->down($this->connection->schema());
+        }
     }
 }

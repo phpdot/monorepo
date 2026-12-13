@@ -26,10 +26,11 @@ interface SignInCodeStoreInterface
     public function issue(string $identityId, string $identityType, string $marker, int $expiresAt, int $issuedAt): string;
 
     /**
-     * Ends every code of the identity that could still be used and is earlier than this one. A later one belongs
-     * to a newer send, which ends this one itself.
+     * Ends every code of this waiting sign-in that could still be used and is earlier than this one. A later one
+     * belongs to a newer send, which ends this one itself. Codes of the identity's other sign-ins are left alone:
+     * a send from one device never ends the code another device waits on.
      */
-    public function keepOnly(string $identityId, string $identityType, string $codeId, int $now): void;
+    public function keepOnly(string $identityId, string $identityType, string $marker, string $codeId, int $now): void;
 
     /**
      * Ends one code, unused.
@@ -37,11 +38,11 @@ interface SignInCodeStoreInterface
     public function drop(string $codeId, int $now): void;
 
     /**
-     * The latest code of the identity that can still be used.
+     * The latest code of this waiting sign-in that can still be used.
      *
-     * @return array{id: string, marker: string}|null
+     * @return string|null The id of the code
      */
-    public function waiting(string $identityId, string $identityType, int $now): array|null;
+    public function waiting(string $identityId, string $identityType, string $marker, int $now): string|null;
 
     /**
      * Whether that code is the identity's and can still be used.

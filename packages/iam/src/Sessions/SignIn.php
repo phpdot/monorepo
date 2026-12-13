@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Completes a sign-in, whatever proved it: the browser's session is renewed, the sign-in is registered, and the browser becomes a known device — under a fresh device id when it was not one. Signing out undoes all of it.
+ * Completes a sign-in, whatever proved it: the browser's session is renewed, the sign-in is registered, and the browser becomes a known device — under a fresh device id when it was not one, and stamped used when it was. Signing out ends the sign-in; the device stays known.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -166,8 +166,8 @@ final readonly class SignIn implements RememberedSignInInterface
     }
 
     /**
-     * Signs this browser out: its registered session, and for the identity everything else on
-     * this device — sessions, remember tokens and the known-device record.
+     * Signs this browser out: its registered session, and for the identity its other sessions and
+     * remember tokens on this device. The device stays known; forgetting it is SignedInDevices::signOut().
      */
     public function leave(string $reason = 'signed_out'): void
     {
@@ -180,7 +180,7 @@ final readonly class SignIn implements RememberedSignInInterface
         }
 
         if ($identity !== null && $device !== null) {
-            $this->devices->signOut((string) $identity->id(), $identity->type(), $device, $reason);
+            $this->devices->leave((string) $identity->id(), $identity->type(), $device, $reason);
         }
 
         $this->session->remove(self::SESSION_KEY);

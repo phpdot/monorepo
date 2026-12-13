@@ -231,12 +231,14 @@ iam never touches the database: it creates no table and runs no migration. Its t
 a migration the project keeps:
 
 ```bash
-php dot iam:migration     # writes database/migrations/<year>/<month>/<date>_iam_keeps_its_records.php
+php dot iam:migration     # writes database/migrations/<year>/<month>/<date>_iam_keeps_its_records.php, then the later ones
 php dot database:migrate
 ```
 
-The command writes the file once, with the table names the configuration gives at that moment; run again, it finds
-the migration by its name and writes nothing. The file is the project's from then on: put the tables in a schema of
+The command writes each migration once, in order, with the table names the configuration gives at that moment; run
+again, it finds each by its name and writes only those a project does not have yet. After updating iam, run it again:
+`iam_known_devices_remember_their_last_use` adds a known device's `used_at`, the rows already there starting from
+when they were made. The file is the project's from then on: put the tables in a schema of
 its own, add roles, grants and row level security, and keep `tablePrefix` naming the same tables. The ready stores
 need `phpdot/database`; any other store implements the same contracts.
 
@@ -258,7 +260,8 @@ foreach ($signedInDevices->list($id, $type, $thisDevice) as $entry) {
     $entry->system;     // 'macOS', or null when not known
     $entry->handheld;   // true for a phone or a tablet
 }
-$signedInDevices->signOut($id, $type, $deviceId, 'signed_out_by_person');
+$signedInDevices->leave($id, $type, $deviceId, 'signed_out');            // the person signs out here: the device stays known
+$signedInDevices->signOut($id, $type, $deviceId, 'signed_out_by_person'); // signed out from the list: the device is forgotten
 $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed');
 ```
 
@@ -275,8 +278,15 @@ $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed')
   implements.
 - `Sessions\SessionStanding` answers the realtime `SocketStandingInterface` from the registry; a socket names its
   session in the identity attribute `session`.
-- The device cookie is signed with a `SignerInterface` (`Devices\DeviceCookie`); the place headers named in
-  `cityHeader` / `countryHeader` are to be believed only when the request came through a trusted proxy.
+- **Signing out keeps the device known.** `Sessions\SignIn::leave()` ends this browser's session and, on this device,
+  the identity's other sessions and remember tokens; the next sign-in here asks for no code. Forgetting a device at
+  once is `signOut()` (from the list of devices) and `signOutAll()`.
+- **A known device is one used lately.** Every full sign-in and every remembered return stamps the device used;
+  `KnownDevices::knows()` is true only for a device not forgotten and used within `knownDeviceDays` (90). It is
+  judged when asked: nothing has to run for an unused device to be asked again.
+- The device cookie is signed with a `SignerInterface` (`Devices\DeviceCookie`). The address and the place (city
+  and country) come from `phpdot/http`'s `Request`: give `DeviceMiddleware` the `HttpConfig`, whose trusted proxies
+  and `cityHeader` / `countryHeader` say what is believed. Without it, the address is the peer and there is no place.
 - `Http\DeviceMiddleware` does that reading: it runs first, puts the request's device on `DeviceScope` and the
   request's details on the identity context, and sends the device cookie to a browser that has none.
 
@@ -390,7 +400,9 @@ For a sign-in the policy wants confirmed by a code sent to the person, such as a
 `KnownDevices` has not seen:
 
 ```php
-$result = $engine->attempt(new PasswordCredentials($email, $password));
+$result = $engine->attempt(new PasswordCredentials($email, $password), [
+    SignInCodes::DEVICE => $deviceScope->current()->id,   // the device this sign-in begins on
+]);
 
 if ($result->isPending() && $result->pendingAuth()->current()->metBy(SignInCodes::FACTOR)) {
     $codes->send($result->pendingAuth());              // again to send again
@@ -403,14 +415,26 @@ $engine->attempt(new SignInCodeCredentials($typed));   // Stages\EmailCodeStage
   the code, never the code, and answers whether the message will be sent. Put the id in a background event; its
   listener asks `SignInCodes::reveal($identityId, $identityType, $codeId)` for the code when it writes the message,
   and writes nothing when that is null: the code was used, ended by a later one, or ran out. The package knows no
-  address and sends no mail; how often a person may be written to is yours to limit in the delivery. A code it did
-  not take is dropped and the one before it stays good. When the delivery writes to the database, put `send()` in a
+  address and sends no mail. A code it did not take is dropped and the one before it stays good. When the delivery writes to the database, put `send()` in a
   transaction so the code and its event are kept together; a write that fails there then throws and undoes both.
   Lock the person's row first in that transaction, so two sends for one person wait for each other.
+- **A sign-in is bound to the device it began on.** Give the request's device id as `SignInCodes::DEVICE` with the
+  password; codes are sent and answered only from that device, and a sign-in without it is sent none. A browser
+  that drops its device cookie is no new device with sends of its own: it proves the password again, which the
+  sign-in throttle counts. A send ends only the earlier codes of its own sign-in, never the code another device
+  waits on. `isOnItsDevice($waiting)` tells the page to ask for the password again rather than for a code. Codes sent
+  before this binding name no device and no longer work: a sign-in waiting at the update starts again.
+- **Sends are counted for the identity on each device** (the device cookie's id): at least
+  `signInCodeResendSeconds` (300) apart, and at most `signInCodeDailySends` (3) in a day; the first, at sign-in,
+  counts. A send held back answers false without asking the delivery; `wait($identityId, $identityType)` says how
+  many seconds are left. Per device, so whoever knows the password and spends the sends from their own device never
+  holds back the owner's.
 - **A code finishes only the sign-in it was sent for**, once, within `signInCodeSeconds` (600). It is six digits
   made from its row's id with a `SignerInterface`; the code itself is stored nowhere.
-- **Answers are counted for the identity**, from any browser: `signInCodeAttempts` (5) in the window and
-  `signInCodeDailyAttempts` (20) in a day. Past either mark no answer is read. A right answer gives its attempt back.
+- **Answers are counted for the identity on each device**: `signInCodeAttempts` (5) in the window and
+  `signInCodeDailyAttempts` (20) in a day. Past either mark no answer is read on that device. A right answer gives its
+  attempt back. A fresh sign-in on the same device does not start the count again; another device needs the
+  password again, which the sign-in throttle counts.
 - Let the requirement wait as long as the code lives: `new Requirement(SignInCodes::FACTOR)->within(600)`.
 - A stage answers `code_wrong`, or `code_expired` when the answer was not read. To start over in the same browser,
   clear the pending store first: while a sign-in waits, the engine takes only its next step.

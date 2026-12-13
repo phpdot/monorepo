@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Devices;
 
 use PHPdot\Container\Attribute\Scoped;
+use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\Contract\KnownDeviceStoreInterface;
 use Psr\Clock\ClockInterface;
 
@@ -21,11 +22,16 @@ final readonly class KnownDevices
     public function __construct(
         private KnownDeviceStoreInterface $store,
         private ClockInterface $clock,
+        private IamConfig $config,
     ) {}
 
+    /**
+     * Whether the device is known for the identity: not forgotten, and used within the last knownDeviceDays. It is
+     * judged when asked, so nothing has to run for an unused device to be asked again.
+     */
     public function knows(string $identityId, string $identityType, string $deviceId): bool
     {
-        return $this->store->knows($identityId, $identityType, $deviceId);
+        return $this->store->knows($identityId, $identityType, $deviceId, $this->clock->now()->getTimestamp() - $this->config->knownDeviceDays * 86400);
     }
 
     public function remember(string $identityId, string $identityType, string $deviceId): void

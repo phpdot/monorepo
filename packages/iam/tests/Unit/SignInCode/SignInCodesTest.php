@@ -30,6 +30,8 @@ use PHPdot\Iam\Authentication\SignInCodeCredentials;
 use PHPdot\Iam\Authentication\Stages\EmailCodeStage;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\DatabaseKnownDeviceStore;
+use PHPdot\Iam\Devices\Device;
+use PHPdot\Iam\Devices\DeviceScope;
 use PHPdot\Iam\Devices\KnownDevices;
 use PHPdot\Iam\Identities\Types\UserIdentity;
 use PHPdot\Iam\SignInCode\DatabaseSignInCodeStore;
@@ -51,6 +53,8 @@ final class SignInCodesTest extends TestCase
 {
     private const string BROWSER = '01a1d13d-3514-4cba-b6d9-bacef2bba0b2';
 
+    private const string OWNER = '7a2e4c1b-9d3f-4b8a-8e6c-5f1a2b3c4d5e';
+
     private DatabaseConnection $connection;
 
     private TickingClock $clock;
@@ -65,6 +69,12 @@ final class SignInCodesTest extends TestCase
 
     private bool $secondStepOn = false;
 
+    private DeviceScope $device;
+
+    private Crypto $signer;
+
+    private RateLimiter $limiter;
+
     protected function setUp(): void
     {
         $config = new IamConfig();
@@ -72,18 +82,18 @@ final class SignInCodesTest extends TestCase
         new IamTables($this->connection, $config)->create();
 
         $this->clock = new TickingClock();
-        $this->known = new KnownDevices(new DatabaseKnownDeviceStore($this->connection, $config), $this->clock);
+        $this->device = new DeviceScope();
+        $this->device->set(new Device(self::BROWSER));
+        $this->known = new KnownDevices(new DatabaseKnownDeviceStore($this->connection, $config), $this->clock, $config);
         $this->tracer = new RecordingTracer();
         $this->delivery = new RecordingCodeDelivery();
-        $this->codes = new SignInCodes(
-            new DatabaseSignInCodeStore($this->connection, $config),
-            $this->delivery,
-            new Crypto(new CryptoConfig(key: Key::generate())),
-            new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
-            $this->clock,
-            $config,
-            new ArrayContainer([TracerInterface::class => $this->tracer]),
-        );
+        $this->signer = new Crypto(new CryptoConfig(key: Key::generate()));
+        $this->limiter = new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig());
+
+        /**
+         * Sends are not spaced here: these tests are about answering. The sends' own limits have tests of their own.
+         */
+        $this->codes = $this->codes(new IamConfig(signInCodeResendSeconds: 0, signInCodeDailySends: 1000));
     }
 
     #[Test]
@@ -92,7 +102,7 @@ final class SignInCodesTest extends TestCase
         $store = new MemoryPendingAuthStore();
         $engine = $this->engine($store);
 
-        $result = $engine->attempt(new PasswordCredentials('ada@example.com', 'pw'));
+        $result = $engine->attempt(new PasswordCredentials('ada@example.com', 'pw'), $this->here());
 
         self::assertTrue($result->isPending(), 'not signed in yet');
         self::assertSame(['device'], $result->pendingAuth()?->current()->factors());
@@ -118,7 +128,7 @@ final class SignInCodesTest extends TestCase
 
         $this->known->remember('ada', 'user', self::BROWSER);
 
-        self::assertTrue($this->engine(new MemoryPendingAuthStore())->attempt(new PasswordCredentials('ada@example.com', 'pw'))->isAuthenticated(), 'a known browser signs in with the password alone');
+        self::assertTrue($this->engine(new MemoryPendingAuthStore())->attempt(new PasswordCredentials('ada@example.com', 'pw'), $this->here())->isAuthenticated(), 'a known browser signs in with the password alone');
     }
 
     #[Test]
@@ -155,8 +165,8 @@ final class SignInCodesTest extends TestCase
         $theirs = $this->waiting();
         $theirCode = $this->right();
 
-        self::assertSame('code_expired', $mine['engine']->attempt(new SignInCodeCredentials($theirCode))->reason, 'a code mailed for another sign-in does not finish this one');
-        self::assertSame(5, $this->codes->left('ada', 'user'), 'and is not read, so nothing is counted');
+        self::assertSame('code_wrong', $mine['engine']->attempt(new SignInCodeCredentials($theirCode))->reason, 'a code mailed for another sign-in does not finish this one');
+        self::assertSame(4, $this->codes->left('ada', 'user'), 'it is read against this sign-in\'s own code, and counted');
         self::assertNotNull($theirs['store']->get());
 
         $this->clock->pass(1);
@@ -164,8 +174,8 @@ final class SignInCodesTest extends TestCase
         $third['engine']->attempt(new SignInCodeCredentials($this->wrong()));
 
         self::assertTrue($third['engine']->attempt(new SignInCodeCredentials($this->right()))->isAuthenticated());
-        self::assertSame(4, $this->codes->left('ada', 'user'), 'the right try is taken back; the wrong one stays counted');
-        self::assertSame('code_expired', $theirs['engine']->attempt(new SignInCodeCredentials($theirCode))->reason, 'the later sign-in ended their code');
+        self::assertSame(3, $this->codes->left('ada', 'user'), 'the right try is taken back; the wrong ones stay counted');
+        self::assertTrue($theirs['engine']->attempt(new SignInCodeCredentials($theirCode))->isAuthenticated(), 'a sign-in elsewhere never ends their code');
     }
 
     #[Test]
@@ -174,11 +184,11 @@ final class SignInCodesTest extends TestCase
         $waiting = $this->waiting();
         $earlier = $this->right();
 
-        self::assertSame('unexpected_factor', $waiting['engine']->attempt(new PasswordCredentials('ada@example.com', 'pw'))->reason, 'a waiting sign-in takes only its own step');
+        self::assertSame('unexpected_factor', $waiting['engine']->attempt(new PasswordCredentials('ada@example.com', 'pw'), $this->here())->reason, 'a waiting sign-in takes only its own step');
 
         $this->clock->pass(5);
         $waiting['store']->clear();
-        $again = $waiting['engine']->attempt(new PasswordCredentials('ada@example.com', 'pw'))->pendingAuth();
+        $again = $waiting['engine']->attempt(new PasswordCredentials('ada@example.com', 'pw'), $this->here())->pendingAuth();
 
         self::assertNotNull($again);
         self::assertTrue($this->codes->send($again));
@@ -226,6 +236,133 @@ final class SignInCodesTest extends TestCase
     }
 
     #[Test]
+    public function aCodeIsSentAgainOnlyFiveMinutesAfterTheLastAndThreeTimesADayOnOneDevice(): void
+    {
+        $this->codes = $this->codes(new IamConfig());
+        $waiting = $this->waiting();
+        $pending = $waiting['store']->get();
+        self::assertNotNull($pending);
+
+        self::assertFalse($this->codes->send($pending), 'the code sent at sign-in counts');
+        self::assertSame(300, $this->codes->wait('ada', 'user'));
+
+        $this->clock->pass(120);
+        self::assertFalse($this->codes->send($pending));
+        self::assertSame(180, $this->codes->wait('ada', 'user'), 'a held send never makes the wait longer');
+        self::assertContains('send_held', array_column(array_column($this->tracer->logs, 'context'), 'reason'));
+
+        $this->clock->pass(180);
+        self::assertSame(0, $this->codes->wait('ada', 'user'));
+        self::assertTrue($this->codes->send($pending));
+
+        $this->clock->pass(300);
+        self::assertTrue($this->codes->send($pending));
+        self::assertCount(3, $this->delivery->mailed);
+
+        $this->clock->pass(300);
+        self::assertFalse($this->codes->send($pending), 'three a day');
+        self::assertSame(86400 - 900, $this->codes->wait('ada', 'user'));
+
+        $this->clock->pass(86400 - 900);
+        self::assertTrue($this->codes->send($pending), 'a new day');
+    }
+
+    #[Test]
+    public function codesSpentFromOneDeviceNeverHoldBackOrEndTheOwnersOnTheirs(): void
+    {
+        $this->codes = $this->codes(new IamConfig());
+        $stranger = $this->waiting();
+        $pending = $stranger['store']->get();
+        self::assertNotNull($pending);
+
+        $this->clock->pass(300);
+        self::assertTrue($this->codes->send($pending));
+
+        $this->device->set(new Device(self::OWNER));
+        $owner = $this->waiting();
+        $code = $this->right();
+
+        $this->device->set(new Device(self::BROWSER));
+        $this->clock->pass(300);
+        self::assertTrue($this->codes->send($pending), 'the stranger sends again while the owner\'s code waits');
+
+        $this->clock->pass(1);
+        self::assertFalse($this->codes->send($pending), 'whoever has the password spent the day on their own device');
+
+        $this->device->set(new Device(self::OWNER));
+        self::assertSame(0, $this->codes->wait('ada', 'user'), 'the owner\'s device has sends of its own');
+        self::assertTrue($owner['engine']->attempt(new SignInCodeCredentials($code))->isAuthenticated(), "the stranger's sends never ended the owner's code");
+    }
+
+    #[Test]
+    public function wrongAnswersFromOneDeviceNeverCloseTheOwnersOnTheirs(): void
+    {
+        $stranger = $this->waiting();
+
+        for ($try = 0; $try < 5; $try++) {
+            $stranger['engine']->attempt(new SignInCodeCredentials($this->wrong()));
+        }
+
+        self::assertSame(0, $this->codes->left('ada', 'user'), 'closed on the stranger\'s device');
+
+        $this->device->set(new Device(self::OWNER));
+        $owner = $this->waiting();
+
+        self::assertSame(5, $this->codes->left('ada', 'user'), "the owner's device has answers of its own");
+        self::assertTrue($owner['engine']->attempt(new SignInCodeCredentials($this->right()))->isAuthenticated());
+    }
+
+    #[Test]
+    public function aSignInIsSentCodesAndAnsweredOnlyOnTheDeviceItBeganOn(): void
+    {
+        $this->codes = $this->codes(new IamConfig());
+        $waiting = $this->waiting();
+        $code = $this->right();
+        $pending = $waiting['store']->get();
+        self::assertNotNull($pending);
+
+        $this->clock->pass(300);
+        $this->device->set(new Device('5f0c6a8e-2b44-4c1e-9a7d-3e2f1b0c9d8a'));
+
+        self::assertFalse($this->codes->isOnItsDevice($pending));
+        self::assertFalse($this->codes->send($pending), 'a browser that dropped its device cookie is no new device with sends of its own');
+        self::assertNull($this->codes->answer($pending, $code));
+        self::assertContains('other_device', array_column(array_column($this->tracer->logs, 'context'), 'reason'));
+        self::assertCount(1, $this->delivery->mailed);
+
+        $this->device->set(new Device(self::BROWSER));
+        self::assertTrue($this->codes->isOnItsDevice($pending));
+        self::assertTrue($waiting['engine']->attempt(new SignInCodeCredentials($code))->isAuthenticated());
+    }
+
+    #[Test]
+    public function aSignInThatNamesNoDeviceIsSentNoCode(): void
+    {
+        $pending = $this->engine(new MemoryPendingAuthStore())->attempt(new PasswordCredentials('ada@example.com', 'pw'))->pendingAuth();
+
+        self::assertNotNull($pending);
+        self::assertFalse($this->codes->send($pending));
+        self::assertSame([], $this->delivery->mailed);
+    }
+
+    #[Test]
+    public function aSendTheDeliveryRefusesTakesNoTurn(): void
+    {
+        $this->codes = $this->codes(new IamConfig());
+        $waiting = $this->waiting();
+        $pending = $waiting['store']->get();
+        self::assertNotNull($pending);
+
+        $this->clock->pass(300);
+        $this->delivery->holds = true;
+        self::assertFalse($this->codes->send($pending));
+
+        $this->delivery->holds = false;
+        self::assertSame(0, $this->codes->wait('ada', 'user'));
+        self::assertTrue($this->codes->send($pending));
+    }
+
+    #[Test]
     public function theDeliveryIsGivenAnIdAndTheCodeIsRevealedOnlyWhileItCanBeUsed(): void
     {
         $this->waiting();
@@ -240,7 +377,7 @@ final class SignInCodesTest extends TestCase
         $this->clock->pass(30);
         $this->waiting();
 
-        self::assertNull($this->codes->reveal('ada', 'user', $first), 'a later sign-in ended it: a late message would carry a dead code');
+        self::assertNotNull($this->codes->reveal('ada', 'user', $first), 'another sign-in leaves it: it ends only with its own');
 
         $this->clock->pass(600);
 
@@ -267,7 +404,7 @@ final class SignInCodesTest extends TestCase
     #[Test]
     public function aCodeRunsOutAndADayAllowsOnlySoManyAnswers(): void
     {
-        $waiting = $this->waiting(pendingTtl: 100_000);
+        $waiting = $this->waiting(new MemoryPendingAuthStore(), 100_000);
         $right = $this->right();
         $this->clock->pass(600);
 
@@ -293,7 +430,7 @@ final class SignInCodesTest extends TestCase
     {
         $this->secondStepOn = true;
         $store = new MemoryPendingAuthStore();
-        $result = $this->engine($store)->attempt(new PasswordCredentials('ada@example.com', 'pw'));
+        $result = $this->engine($store)->attempt(new PasswordCredentials('ada@example.com', 'pw'), $this->here());
 
         self::assertSame(['otp'], $result->pendingAuth()?->current()->factors());
         self::assertSame('unexpected_factor', $this->engine($store)->attempt(new SignInCodeCredentials('123456'))->reason);
@@ -307,16 +444,37 @@ final class SignInCodesTest extends TestCase
     /**
      * @return array{engine: AuthenticationEngine, store: MemoryPendingAuthStore} A browser whose sign-in waits for the code just mailed
      */
-    private function waiting(int $pendingTtl = 600): array
+    private function waiting(MemoryPendingAuthStore $store = new MemoryPendingAuthStore(), int $pendingTtl = 600): array
     {
-        $store = new MemoryPendingAuthStore();
         $engine = $this->engine($store, $pendingTtl);
-        $pending = $engine->attempt(new PasswordCredentials('ada@example.com', 'pw'))->pendingAuth();
+        $pending = $engine->attempt(new PasswordCredentials('ada@example.com', 'pw'), $this->here())->pendingAuth();
 
         self::assertNotNull($pending);
         self::assertTrue($this->codes->send($pending));
 
         return ['engine' => $engine, 'store' => $store];
+    }
+
+    private function codes(IamConfig $config): SignInCodes
+    {
+        return new SignInCodes(
+            new DatabaseSignInCodeStore($this->connection, $config),
+            $this->delivery,
+            $this->signer,
+            $this->limiter,
+            $this->clock,
+            $config,
+            $this->device,
+            new ArrayContainer([TracerInterface::class => $this->tracer]),
+        );
+    }
+
+    /**
+     * @return array<string, string> The request's device, as the application gives it with the password
+     */
+    private function here(): array
+    {
+        return [SignInCodes::DEVICE => (string) $this->device->current()?->id];
     }
 
     private function right(): string

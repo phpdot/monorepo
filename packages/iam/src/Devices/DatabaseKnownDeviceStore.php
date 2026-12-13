@@ -32,10 +32,10 @@ final readonly class DatabaseKnownDeviceStore implements KnownDeviceStoreInterfa
         $this->table = $config->tablePrefix . 'known_devices';
     }
 
-    public function knows(string $identityId, string $identityType, string $deviceId): bool
+    public function knows(string $identityId, string $identityType, string $deviceId, int $usedSince): bool
     {
         foreach ($this->of($identityId, $identityType) as $row) {
-            if ($row['device_id'] === $deviceId && !$row['forgotten']) {
+            if ($row['device_id'] === $deviceId && !$row['forgotten'] && $row['used_at'] >= $usedSince) {
                 return true;
             }
         }
@@ -45,7 +45,7 @@ final readonly class DatabaseKnownDeviceStore implements KnownDeviceStoreInterfa
 
     public function remember(string $identityId, string $identityType, string $deviceId, int $now): void
     {
-        $this->put($identityId, $identityType, $deviceId, null, $now, true);
+        $this->put($identityId, $identityType, $deviceId, null, $now, $now, true);
     }
 
     public function carry(string $from, string $to, string $butIdentityId, string $butIdentityType, int $now): void
@@ -54,12 +54,12 @@ final readonly class DatabaseKnownDeviceStore implements KnownDeviceStoreInterfa
             return;
         }
 
-        foreach ($this->connection->select("SELECT identity_id, identity_type FROM {$this->table} WHERE device_id = ? AND forgotten_at IS NULL", [$from])->all() as $row) {
+        foreach ($this->connection->select("SELECT identity_id, identity_type, created_at, used_at FROM {$this->table} WHERE device_id = ? AND forgotten_at IS NULL", [$from])->all() as $row) {
             $id = self::text($row, 'identity_id');
             $type = self::text($row, 'identity_type');
 
             if ($id !== $butIdentityId || $type !== $butIdentityType) {
-                $this->put($id, $type, $to, $from, $now, false);
+                $this->put($id, $type, $to, $from, $now, self::usedAt($row), false);
             }
         }
     }
@@ -103,7 +103,7 @@ final readonly class DatabaseKnownDeviceStore implements KnownDeviceStoreInterfa
      * One row for an identity and a device. Two sign-ins at the same moment may both find none;
      * the second finds the first's row there and keeps it.
      */
-    private function put(string $identityId, string $identityType, string $deviceId, string|null $from, int $now, bool $revive): void
+    private function put(string $identityId, string $identityType, string $deviceId, string|null $from, int $now, int $usedAt, bool $revive): void
     {
         if (preg_match(self::UUID, $deviceId) !== 1) {
             return;
@@ -114,8 +114,8 @@ final readonly class DatabaseKnownDeviceStore implements KnownDeviceStoreInterfa
                 continue;
             }
 
-            if ($revive && $row['forgotten']) {
-                $this->connection->affectingStatement("UPDATE {$this->table} SET forgotten_at = NULL WHERE id = ?", [$row['id']]);
+            if ($revive) {
+                $this->connection->affectingStatement("UPDATE {$this->table} SET forgotten_at = NULL, used_at = ? WHERE id = ?", [$usedAt, $row['id']]);
             }
 
             return;
@@ -128,18 +128,19 @@ final readonly class DatabaseKnownDeviceStore implements KnownDeviceStoreInterfa
             'device_id' => $deviceId,
             'carried_from' => $from,
             'created_at' => $now,
+            'used_at' => $usedAt,
         ]);
     }
 
     /**
-     * @return list<array{id: string, device_id: string, carried_from: string|null, forgotten: bool}>
+     * @return list<array{id: string, device_id: string, carried_from: string|null, forgotten: bool, used_at: int}>
      */
     private function of(string $identityId, string $identityType): array
     {
         $rows = [];
 
         foreach ($this->connection->select(
-            "SELECT id, identity_id, identity_type, device_id, carried_from, forgotten_at FROM {$this->table} WHERE identity_id = ? AND identity_type = ?",
+            "SELECT id, identity_id, identity_type, device_id, carried_from, created_at, used_at, forgotten_at FROM {$this->table} WHERE identity_id = ? AND identity_type = ?",
             [$identityId, $identityType],
         )->all() as $row) {
             if (self::text($row, 'identity_id') !== $identityId || self::text($row, 'identity_type') !== $identityType) {
@@ -147,10 +148,23 @@ final readonly class DatabaseKnownDeviceStore implements KnownDeviceStoreInterfa
             }
 
             $from = self::text($row, 'carried_from');
-            $rows[] = ['id' => self::text($row, 'id'), 'device_id' => self::text($row, 'device_id'), 'carried_from' => $from === '' ? null : $from, 'forgotten' => ($row['forgotten_at'] ?? null) !== null];
+            $rows[] = ['id' => self::text($row, 'id'), 'device_id' => self::text($row, 'device_id'), 'carried_from' => $from === '' ? null : $from, 'forgotten' => ($row['forgotten_at'] ?? null) !== null, 'used_at' => self::usedAt($row)];
         }
 
         return $rows;
+    }
+
+    /**
+     * When the device was last used; a row from before it was kept counts from when it was made.
+     *
+     * @param array<array-key, mixed> $row
+     */
+    private static function usedAt(array $row): int
+    {
+        $used = $row['used_at'] ?? null;
+        $made = $row['created_at'] ?? null;
+
+        return is_numeric($used) ? (int) $used : (is_numeric($made) ? (int) $made : 0);
     }
 
     /**

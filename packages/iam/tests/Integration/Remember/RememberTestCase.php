@@ -88,7 +88,7 @@ abstract class RememberTestCase extends TestCase
         $this->tokens = new DatabaseRememberTokenStore($connection, $config);
         $store = new DatabaseKnownDeviceStore($connection, $config);
         $this->remember = new RememberMe($this->tokens, $this->sessions, $this->clock, $config);
-        $this->known = new KnownDevices($store, $this->clock);
+        $this->known = new KnownDevices($store, $this->clock, $config);
         $this->devices = new SignedInDevices($this->sessions, $this->tokens, $store, $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
     }
 

@@ -203,9 +203,76 @@ final class IamMigration
         PHP;
 
     /**
+     * The migration's name for a known device's last use, after its date.
+     */
+    public const string KNOWN_DEVICES_USED = 'iam_known_devices_remember_their_last_use';
+
+    /**
+     * A known device keeps when it was last used, so one unused for long is asked again. The rows already there
+     * start from when they were made.
+     */
+    private const string KNOWN_DEVICES_USED_SOURCE = <<<'PHP'
+        <?php
+
+        declare(strict_types=1);
+
+        /**
+         * phpdot/iam's known devices keep when each was last used, written by `php dot iam:migration`. The rows already
+         * there start from when they were made. The file is the project's, as the first one is.
+         */
+
+        use PHPdot\Database\Migration\Migration;
+        use PHPdot\Database\Schema\Blueprint;
+        use PHPdot\Database\Schema\SchemaBuilder;
+
+        return new class extends Migration {
+            public function up(SchemaBuilder $schema): void
+            {
+                $schema->table('{known_devices}', static function (Blueprint $table): void {
+                    $table->bigInteger('used_at')->nullable();
+                });
+
+                $schema->getConnection()->affectingStatement('UPDATE {known_devices} SET used_at = created_at WHERE used_at IS NULL');
+            }
+
+            public function down(SchemaBuilder $schema): void
+            {
+                if ($schema->hasTable('{known_devices}')) {
+                    $schema->table('{known_devices}', static function (Blueprint $table): void {
+                        $table->dropColumn('used_at');
+                    });
+                }
+            }
+        };
+
+        PHP;
+
+    /**
+     * Every migration iam's tables need, in the order they run: name => the file's text. Their names sort in that
+     * order too, since files written in the same second run by name.
+     *
+     * @return array<string, string>
+     */
+    public static function all(IamConfig $config): array
+    {
+        return [
+            self::NAME => self::source($config),
+            self::KNOWN_DEVICES_USED => self::named(self::KNOWN_DEVICES_USED_SOURCE, $config),
+        ];
+    }
+
+    /**
      * The file's text, with the table names the configuration gives.
      */
     public static function source(IamConfig $config): string
+    {
+        return self::named(self::SOURCE, $config);
+    }
+
+    /**
+     * A migration's text with the table names the configuration gives.
+     */
+    private static function named(string $source, IamConfig $config): string
     {
         $names = [];
 
@@ -216,6 +283,6 @@ final class IamMigration
             $names['{' . $table . ':bare}'] = $dot === false ? $name : substr($name, $dot + 1);
         }
 
-        return strtr(self::SOURCE, $names);
+        return strtr($source, $names);
     }
 }

@@ -47,13 +47,13 @@ final readonly class DatabaseSignInCodeStore implements SignInCodeStoreInterface
         return $id;
     }
 
-    public function keepOnly(string $identityId, string $identityType, string $codeId, int $now): void
+    public function keepOnly(string $identityId, string $identityType, string $marker, string $codeId, int $now): void
     {
         $issued = $this->primary()->selectOne("SELECT issued_at FROM {$this->table} WHERE id = ?", [$codeId])['issued_at'] ?? null;
 
         $this->connection->affectingStatement(
-            "UPDATE {$this->table} SET superseded_at = ? WHERE identity_key = ? AND (issued_at < ? OR (issued_at = ? AND id < ?)) AND consumed_at IS NULL AND superseded_at IS NULL",
-            [$now, self::key($identityId, $identityType), $issued, $issued, $codeId],
+            "UPDATE {$this->table} SET superseded_at = ? WHERE identity_key = ? AND marker_hash = ? AND (issued_at < ? OR (issued_at = ? AND id < ?)) AND consumed_at IS NULL AND superseded_at IS NULL",
+            [$now, self::key($identityId, $identityType), hash('sha256', $marker), $issued, $issued, $codeId],
         );
     }
 
@@ -65,22 +65,21 @@ final readonly class DatabaseSignInCodeStore implements SignInCodeStoreInterface
         );
     }
 
-    public function waiting(string $identityId, string $identityType, int $now): array|null
+    public function waiting(string $identityId, string $identityType, string $marker, int $now): string|null
     {
         $latest = null;
         $issued = -1;
 
         foreach ($this->primary()->select(
-            "SELECT id, marker_hash, issued_at FROM {$this->table} WHERE identity_key = ? AND " . self::LIVING . ' ORDER BY id',
-            [self::key($identityId, $identityType), $now],
+            "SELECT id, issued_at FROM {$this->table} WHERE identity_key = ? AND marker_hash = ? AND " . self::LIVING . ' ORDER BY id',
+            [self::key($identityId, $identityType), hash('sha256', $marker), $now],
         )->all() as $row) {
             $id = $row['id'] ?? null;
-            $marker = $row['marker_hash'] ?? null;
             $at = $row['issued_at'] ?? null;
 
-            if (is_string($id) && is_string($marker) && is_numeric($at) && (int) $at >= $issued) {
+            if (is_string($id) && is_numeric($at) && (int) $at >= $issued) {
                 $issued = (int) $at;
-                $latest = ['id' => $id, 'marker' => $marker];
+                $latest = $id;
             }
         }
 

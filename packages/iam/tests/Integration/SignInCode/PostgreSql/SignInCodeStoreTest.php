@@ -44,9 +44,9 @@ final class SignInCodeStoreTest extends SignInCodeStoreTestCase
         $before = $store->issue('ada', 'user', 'sign-in', self::MOMENT + 600, self::MOMENT * 1_000_000);
         $after = $store->issue('ada', 'user', 'sign-in', self::MOMENT + 600, (self::MOMENT - 2) * 1_000_000);
 
-        $store->keepOnly('ada', 'user', $after, self::MOMENT);
+        $store->keepOnly('ada', 'user', 'sign-in', $after, self::MOMENT);
 
-        self::assertSame($after, $store->waiting('ada', 'user', self::MOMENT)['id'] ?? null);
+        self::assertSame($after, $store->waiting('ada', 'user', 'sign-in', self::MOMENT));
         self::assertFalse($store->lives('ada', 'user', $before, self::MOMENT));
         self::assertTrue($store->lives('ada', 'user', $after, self::MOMENT));
     }

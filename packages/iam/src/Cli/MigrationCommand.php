@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Writes the migration that creates iam's tables into the project's database/migrations, once. iam
- * never touches the database: the project edits the file and runs it with its own migrations.
+ * Writes the migrations iam's tables need into the project's database/migrations, each once: a project
+ * that has the first is given only the later ones. iam never touches the database: the project edits the
+ * files and runs them with its own migrations.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -22,7 +23,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
     name: 'iam:migration',
-    description: "Write the migration that creates iam's tables into the project's database/migrations.",
+    description: "Write the migrations iam's tables need into the project's database/migrations, each once.",
 )]
 final class MigrationCommand extends Command
 {
@@ -35,12 +36,14 @@ final class MigrationCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $written = $this->writer->write(IamMigration::NAME, IamMigration::source($this->config));
+        foreach (IamMigration::all($this->config) as $name => $source) {
+            $written = $this->writer->write($name, $source);
 
-        if ($written->fresh) {
-            $this->success($output, "Written: {$written->file}. Edit it freely, then run database:migrate.");
-        } else {
-            $this->info($output, "Already there: {$written->file}. Nothing written.");
+            if ($written->fresh) {
+                $this->success($output, "Written: {$written->file}. Edit it freely, then run database:migrate.");
+            } else {
+                $this->info($output, "Already there: {$written->file}. Nothing written.");
+            }
         }
 
         return self::SUCCESS;

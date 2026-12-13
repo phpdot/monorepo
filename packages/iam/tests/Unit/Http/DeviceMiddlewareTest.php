@@ -53,8 +53,13 @@ final class DeviceMiddlewareTest extends TestCase
         $this->scope = new DeviceScope();
         $this->context = new IdentityContext();
         $this->signer = new Crypto(new CryptoConfig(key: Key::generate()));
-        $this->config = new IamConfig(cityHeader: 'X-Visitor-City', countryHeader: 'X-Visitor-Country');
-        $this->middleware = new DeviceMiddleware($this->scope, $this->context, $this->signer, $this->config);
+        $this->config = new IamConfig();
+        $this->middleware = new DeviceMiddleware($this->scope, $this->context, $this->signer, $this->config, new HttpConfig(
+            trustedProxies: self::PROXIES,
+            trustedHeaders: Request::HEADER_X_FORWARDED_FOR,
+            cityHeader: 'X-Visitor-City',
+            countryHeader: 'X-Visitor-Country',
+        ));
     }
 
     #[Test]
@@ -167,7 +172,7 @@ final class DeviceMiddlewareTest extends TestCase
     #[Test]
     public function noPlaceHeaderIsReadUntilOneIsConfigured(): void
     {
-        $middleware = new DeviceMiddleware($this->scope, $this->context, $this->signer, new IamConfig());
+        $middleware = new DeviceMiddleware($this->scope, $this->context, $this->signer, new IamConfig(), new HttpConfig(trustedProxies: self::PROXIES));
 
         $middleware->process(self::request('203.0.113.9', ['X-Visitor-City' => 'Amman', 'X-Visitor-Country' => 'JO', 'City' => 'Amman', 'Country' => 'JO']), self::handler());
 
@@ -191,15 +196,16 @@ final class DeviceMiddlewareTest extends TestCase
     }
 
     #[Test]
-    public function aPlainRequestThatCannotVouchForAProxyGivesItsPeerAndNoPlace(): void
+    public function withoutTheHttpConfigurationTheAddressIsThePeerAndThereIsNoPlace(): void
     {
         $plain = new ServerRequest('GET', 'https://app.test/', ['X-Forwarded-For' => '198.51.100.7', 'X-Visitor-City' => 'Amman', 'X-Visitor-Country' => 'JO'], null, '1.1', ['REMOTE_ADDR' => '203.0.113.9']);
+        $middleware = new DeviceMiddleware($this->scope, $this->context, $this->signer, $this->config);
 
-        $this->middleware->process($plain, self::handler());
+        $middleware->process($plain, self::handler());
 
         self::assertSame(['203.0.113.9', null, null], [$this->scope->current()?->ip, $this->scope->current()?->city, $this->scope->current()?->country]);
 
-        $this->middleware->process(new ServerRequest('GET', 'https://app.test/', [], null, '1.1', ['REMOTE_ADDR' => 'garbage']), self::handler());
+        $middleware->process(new ServerRequest('GET', 'https://app.test/', [], null, '1.1', ['REMOTE_ADDR' => 'garbage']), self::handler());
 
         self::assertSame('', $this->scope->current()?->ip);
     }
@@ -211,10 +217,7 @@ final class DeviceMiddlewareTest extends TestCase
     {
         $request = new ServerRequest('GET', 'https://app.test/', $headers, null, '1.1', ['REMOTE_ADDR' => $peer]);
 
-        return new Request(
-            $cookie === null ? $request : $request->withCookieParams(['__Host-device' => $cookie]),
-            new HttpConfig(trustedProxies: self::PROXIES, trustedHeaders: Request::HEADER_X_FORWARDED_FOR),
-        );
+        return $cookie === null ? $request : $request->withCookieParams(['__Host-device' => $cookie]);
     }
 
     private function send(ServerRequestInterface $request, Closure|null $answer = null): ResponseInterface

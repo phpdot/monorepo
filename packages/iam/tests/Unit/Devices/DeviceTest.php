@@ -94,8 +94,8 @@ final class DeviceTest extends TestCase
             '{"deviceCookie":""}' => static fn(): IamConfig => new IamConfig(deviceCookie: ''),
             '{"deviceCookieDays":0}' => static fn(): IamConfig => new IamConfig(deviceCookieDays: 0),
             '{"deviceCookieDays":401}' => static fn(): IamConfig => new IamConfig(deviceCookieDays: 401),
-            '{"cityHeader":"X City"}' => static fn(): IamConfig => new IamConfig(cityHeader: 'X City'),
-            '{"countryHeader":"X-Country\\r\\n"}' => static fn(): IamConfig => new IamConfig(countryHeader: "X-Country\r\n"),
+            '{"signInCodeDailySends":0}' => static fn(): IamConfig => new IamConfig(signInCodeDailySends: 0),
+            '{"knownDeviceDays":0}' => static fn(): IamConfig => new IamConfig(knownDeviceDays: 0),
             '{"tablePrefix":"iam; DROP"}' => static fn(): IamConfig => new IamConfig(tablePrefix: 'iam; DROP'),
             '{"tablePrefix":""}' => static fn(): IamConfig => new IamConfig(tablePrefix: ''),
             '{"tablePrefix":"."}' => static fn(): IamConfig => new IamConfig(tablePrefix: '.'),
@@ -114,6 +114,6 @@ final class DeviceTest extends TestCase
             }
         }
 
-        self::assertSame(['auth.iam_', 'auth.', '', ''], [new IamConfig(tablePrefix: 'auth.iam_')->tablePrefix, new IamConfig(tablePrefix: 'auth.')->tablePrefix, new IamConfig()->cityHeader, new IamConfig()->countryHeader], 'a schema alone names the tables auth.sessions');
+        self::assertSame(['auth.iam_', 'auth.', 300, 3, 90], [new IamConfig(tablePrefix: 'auth.iam_')->tablePrefix, new IamConfig(tablePrefix: 'auth.')->tablePrefix, new IamConfig()->signInCodeResendSeconds, new IamConfig()->signInCodeDailySends, new IamConfig()->knownDeviceDays], 'a schema alone names the tables auth.sessions');
     }
 }
