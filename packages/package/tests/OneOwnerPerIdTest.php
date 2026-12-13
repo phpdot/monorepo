@@ -12,6 +12,8 @@ namespace PHPdot\Package\Tests;
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Config\ConfigurationInterface;
+use PHPdot\Package\Cli\Command\OptimizeClearCommand;
+use PHPdot\Package\Cli\Command\OptimizeCommand;
 use PHPdot\Package\PackageManager;
 use PHPdot\Package\Tests\DiPackage\Src\Greeter;
 use PHPdot\Package\Tests\Owners\Base\BaseDiscovery;
@@ -22,6 +24,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
+use Symfony\Component\Console\Tester\CommandTester;
 
 final class OneOwnerPerIdTest extends TestCase
 {
@@ -109,6 +112,23 @@ final class OneOwnerPerIdTest extends TestCase
         $this->expectExceptionMessage("Two discoveries keep their result under 'base.greetings'");
 
         $manager->discoveries();
+    }
+
+    #[Test]
+    public function optimizeKeepsOneFilePerDiscoveryAndClearRemovesThem(): void
+    {
+        $manager = $this->rebuilt(['acme/base' => []]);
+        $manager->cache('left.over', ['stale']);
+        $config = new Configuration($this->basePath . '/config', 'testing');
+
+        new CommandTester(new OptimizeCommand($manager, $config))->execute([]);
+
+        self::assertSame([$manager->cachePath() . '/base.greetings.php'], glob($manager->cachePath() . '/*.php'));
+        self::assertSame(['found by Base'], $manager->cached('base.greetings'));
+
+        new CommandTester(new OptimizeClearCommand($manager))->execute([]);
+
+        self::assertSame([], glob($manager->cachePath() . '/*.php'));
     }
 
     #[Test]

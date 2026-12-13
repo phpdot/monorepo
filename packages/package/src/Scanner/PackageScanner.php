@@ -83,7 +83,6 @@ final class PackageScanner
 
         $results = [];
         $packagesMeta = [];
-        $diFiles = [];
         $translations = [];
 
         foreach ($packages as $meta) {
@@ -117,7 +116,7 @@ final class PackageScanner
             }
 
             if (is_file($absolutePath . '/' . self::DI_FILE)) {
-                $diFiles[$name] = $absolutePath . '/' . self::DI_FILE;
+                throw new RuntimeException("Package '{$name}' ships a di.php, which is no longer read: bind through #[Binds] or a #[Definitions] provider.");
             }
 
             if (is_dir($absolutePath . '/' . self::TRANSLATIONS_DIR)) {
@@ -150,12 +149,11 @@ final class PackageScanner
             }
         }
 
-        ksort($diFiles);
         ksort($translations);
 
         $this->refuseSharedBindings($results);
 
-        return new ScanResult($results, $packagesMeta, $diFiles, $translations);
+        return new ScanResult($results, $packagesMeta, $translations);
     }
 
     /**

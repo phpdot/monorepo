@@ -154,20 +154,16 @@ final class TranslationsTest extends TestCase
     public function theCommandsShowWhichPackagesShipTranslations(): void
     {
         $this->package('acme/words', ['en' => ['words' => ['hello' => 'Hello']]]);
-        $this->package('acme/silent', null, di: true);
         $manager = $this->rebuilt();
 
         $list = new CommandTester(new ListCommand($manager));
         $list->execute([]);
         $show = new CommandTester(new ShowCommand($manager));
         $show->execute(['package' => 'acme/words']);
-        $silent = new CommandTester(new ShowCommand($manager));
-        $silent->execute(['package' => 'acme/silent']);
 
-        self::assertMatchesRegularExpression('/\|\s+di\s+\|\s+Translations\s+\|/', $list->getDisplay());
+        self::assertMatchesRegularExpression('/\|\s+Bindings\s+\|\s+Translations\s+\|/', $list->getDisplay());
         self::assertMatchesRegularExpression('#acme/words\s+\|.*\|\s+yes\s+\|#', $list->getDisplay());
         self::assertStringContainsString('translations: acme/words/translations', $show->getDisplay());
-        self::assertStringContainsString('translations: absent', $silent->getDisplay());
     }
 
     private function vendor(): string
@@ -196,7 +192,7 @@ final class TranslationsTest extends TestCase
     /**
      * @param array<string, array<string, array<string, string>>>|null $translations language => file => key => text
      */
-    private function package(string $name, array|null $translations, bool $container = true, bool $di = false): void
+    private function package(string $name, array|null $translations, bool $container = true): void
     {
         $root = $this->basePath . '/vendor/' . $name;
         mkdir($root, 0o755, true);
@@ -207,10 +203,6 @@ final class TranslationsTest extends TestCase
             foreach ($files as $file => $entries) {
                 file_put_contents($root . '/translations/' . $language . '/' . $file . '.php', "<?php\n\nreturn " . var_export($entries, true) . ";\n");
             }
-        }
-
-        if ($di) {
-            file_put_contents($root . '/di.php', "<?php\n\nreturn [];\n");
         }
 
         $this->installed[] = [

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * A package may ship a #[Definitions] provider: definitions built from the application's
- * configuration, for ids that only config knows. They load after the attributes and di.php,
+ * configuration, for ids that only config knows. They load after the attributes,
  * and the application's own definitions still win.
  *
  * @author Omar Hamdan <omar@phpdot.com>
@@ -69,13 +69,22 @@ final class DefinitionsProviderTest extends TestCase
     }
 
     #[Test]
-    public function theProviderWinsOverThePackagesAttributeAndDiFile(): void
+    public function theProviderWinsOverThePackagesAttribute(): void
     {
         $this->greeters(['main' => 'from the provider']);
 
-        $container = $this->rebuilt(withDi: true)->load(new ContainerBuilder(), $this->config())->build();
+        $container = $this->rebuilt()->load(new ContainerBuilder(), $this->config())->build();
 
         self::assertSame('from the provider', $this->greeting($container->get(Greeter::class)));
+    }
+
+    #[Test]
+    public function aPackageThatShipsADiFileIsRefusedAtRebuild(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage("Package 'acme/greeters' ships a di.php, which is no longer read");
+
+        $this->rebuilt(withDi: true);
     }
 
     #[Test]
@@ -135,7 +144,7 @@ final class DefinitionsProviderTest extends TestCase
         symlink(__DIR__ . '/DiPackage/Src', $root . '/Greeter');
 
         if ($withDi) {
-            copy(__DIR__ . '/DiPackage/di.php', $root . '/di.php');
+            file_put_contents($root . '/di.php', "<?php\n\nreturn [];\n");
         }
 
         file_put_contents($this->basePath . '/vendor/composer/installed.json', json_encode(['packages' => [[

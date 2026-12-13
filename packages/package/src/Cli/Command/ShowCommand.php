@@ -89,7 +89,6 @@ final class ShowCommand extends Command
         $this->renderServices($output, $info->services);
         $this->renderConfigs($output, $info->configs);
         $this->renderBindings($output, $info->bindings);
-        $this->renderDefinitions($output, $info->definitions);
         $output->writeln('<info>Translations</info>');
         $output->writeln('  translations: ' . ($info->translations ?? 'absent'));
         $output->writeln('');
@@ -173,36 +172,6 @@ final class ShowCommand extends Command
 
         foreach ($bindings as $interface => $implementation) {
             $table->addRow([$interface, $implementation]);
-        }
-
-        $table->render();
-        $output->writeln('');
-    }
-
-    /**
-     * Render what the package's di.php binds, or that it ships none.
-     *
-     * @param list<string>|null $definitions
-     * @param OutputInterface $output
-     *
-     * @return void
-     */
-    private function renderDefinitions(OutputInterface $output, null|array $definitions): void
-    {
-        $output->writeln('<info>Definitions</info>');
-
-        if ($definitions === null) {
-            $output->writeln('  di.php: absent');
-            $output->writeln('');
-
-            return;
-        }
-
-        $table = new Table($output);
-        $table->setHeaders(['Bound by di.php']);
-
-        foreach ($definitions as $id) {
-            $table->addRow([$id]);
         }
 
         $table->render();

@@ -15,7 +15,7 @@ Scans vendor packages for container attributes (`#[Singleton]`, `#[Scoped]`, `#[
   - [Generated Config Files](#generated-config-files)
   - [Generated Definitions](#generated-definitions)
   - [Generated Manifest](#generated-manifest)
-  - [Package Definitions: di.php](#package-definitions-diphp)
+  - [Package Definitions](#package-definitions)
   - [Definitions from Configuration](#definitions-from-configuration)
   - [Package Translations](#package-translations)
   - [Overriding Defaults](#overriding-defaults)
@@ -98,7 +98,7 @@ $manager->load($builder, $config);
 // → binds Configuration::class and ConfigurationInterface::class to $config
 // → requires vendor/phpdot/definitions.php
 // → $builder->addDefinitions($definitions)
-// → each package's di.php and #[Definitions] provider, a package after the packages it requires
+// → each package's #[Definitions] provider, a package after the packages it requires
 ```
 
 Zero reflection at runtime. One `require`. OPcached.
@@ -312,57 +312,24 @@ return [
 
 ---
 
-### Package Definitions: di.php
+### Package Definitions
 
-Attributes describe one class each. What they cannot express — a service built by a closure, from
-a config value, or bound under a name — a package ships as a `di.php` at its root, returning an
-array of container definitions:
-
-```php
-// vendor/acme/cache/di.php
-use function PHPdot\Container\singleton;
-
-return [
-    'cache.pool' => singleton(static fn(ContainerInterface $c): Pool => new Pool(
-        $c->get(Connector::class),
-        $c->get(CacheConfig::class)->pool,
-    )),
-];
-```
-
-It is the same format an application's own definition files use. The file is found when the
-manifest is rebuilt, never searched for at boot, and `PackageManager::load()` adds definitions
-in this order — **a later one wins**:
+Attributes describe one class each. What they cannot express (a service built by a closure, from a config value,
+or bound under a name) a package gives through ONE `#[Definitions]` provider (below). `PackageManager::load()` adds
+definitions in this order, **a later one wins**:
 
 1. the definitions generated from attributes, for every package;
-2. each package's `di.php`, then its `#[Definitions]` provider (below), a package after every package it
-   requires, otherwise in package-name order;
+2. each package's `#[Definitions]` provider, a package after every package it requires, otherwise in package-name
+   order;
 3. whatever the application adds to the builder after `load()`.
 
-So a package's `di.php` may rebind one of its own attributed classes, and an application
-overrides any package by binding the same id, whatever the two lifetimes.
-
-| Condition | What happens |
-|---|---|
-| no `di.php` | the package contributes its attribute definitions only |
-| it does not return an array keyed by id | `RuntimeException` at rebuild, naming the package and the path |
-| it throws when required | `RuntimeException` at rebuild, naming the package, with the cause as `previous` |
-| two packages bind the same id | `RuntimeException` at `load()`, naming both (one id has one owner) |
-| the application binds the same id | the application wins |
-| the package does not list `phpdot/container` in `require` or `require-dev` | never loaded |
-| a definition names a class that does not exist | fails when that id is first resolved |
-| the file is gone since the rebuild | `RuntimeException` at `load()`: rebuild the manifest |
-
-A package that ships a `di.php` keeps `phpdot/container` in `require-dev` and `suggest`, never
-in `require`: without a container the file is never read.
-
-The manifest records each file relative to the vendor directory, with the ids it binds;
-`package:list` shows how many in its `di` column and `package:show <name>` lists them.
+A package that still ships a `di.php` at its root is refused at rebuild, naming the package: the file is no longer
+read.
 
 ### Definitions from Configuration
 
-A `di.php` is a fixed array. When the ids themselves come from the application's configuration
-— one entry per connection named in `config/database.php` — a package ships ONE provider instead:
+When the ids come from the application's configuration (one entry per connection named in
+`config/database.php`), a package ships ONE provider:
 a class marked `#[Definitions]` that implements `DefinitionsProviderInterface`, both from
 phpdot/contracts, so the package needs phpdot/package in neither `require` nor `suggest`. Its one
 static method is given the configuration and the manifest:
@@ -390,12 +357,15 @@ packages' `#[Listener]`s this way), and what `optimize` `cached()` for a discove
 **Discoveries.** A scan a package runs over the project's folders implements contracts' `DiscoveryInterface`
 (`name()`, package-prefixed, and `discover()`, which finds plain values). The manifest lists every one
 (`PackageManager::discoveries()`, refusing two under one name); `optimize` runs each and writes its result, and the
-package's provider reads `cached(name)` inside its definition, scanning when there is no file.
+package's provider reads `cached(name)` inside its definition, scanning when there is no file. `php dot optimize`
+clears what was kept, then runs every discovery and keeps one file each in `vendor/phpdot/cache/`;
+`php dot optimize:clear` removes them; every rebuild removes them too. phpdot/package is in the manifest like any
+package, so these two commands (and `package:*`) reach the project's console through console's `attributed()`.
 
 The scan lists the provider in the manifest; `load()` calls it on every boot, so a name added to
 the configuration is bound without a rebuild. The application's own definitions still win.
 
-**One id has one owner.** A provider (or `di.php`) that defines an id another package defines —
+**One id has one owner.** A provider that defines an id another package defines —
 an attribute binding, a service, a config, another provider's entry — stops `load()` naming both.
 The one exception is declared: `#[Definitions(replaces: [Router::class])]` lets a provider replace
 ids of a package it requires; that package's provider runs first. A declared id that no required
@@ -715,7 +685,6 @@ scanDirectory(string $directory, string $namespace, string $package): list<Scann
 ```
 list<ScannedClass> $classes
 array<string, PackageMeta> $packages
-array<string, string> $diFiles      package name => absolute path of its di.php, sorted by name
 ```
 
 ### ScannedClass
@@ -764,7 +733,6 @@ string $author
 array<string, string> $services
 array<string, string> $configs
 array<string, string> $bindings
-?list<string> $definitions          ids bound by the package's di.php; null when it ships none
 ```
 
 ### RebuildResult
