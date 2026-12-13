@@ -51,7 +51,7 @@ final class CacheDefinitions implements DefinitionsProviderInterface
         $definitions = [];
 
         foreach ($cache->stores as $name => $block) {
-            $build = self::driver($name, $block);
+            $build = self::driver($name, $block, $config);
             $definitions[CacheConfig::id($name)] = singleton(static fn(ContainerInterface $c): Store => new Store($build($c)));
         }
 
@@ -71,7 +71,7 @@ final class CacheDefinitions implements DefinitionsProviderInterface
      *
      * @return \Closure(ContainerInterface): DriverInterface
      */
-    private static function driver(string $name, array $block): \Closure
+    private static function driver(string $name, array $block, ConfigurationInterface $config): \Closure
     {
         $driver = $block['driver'] ?? null;
 
@@ -79,7 +79,7 @@ final class CacheDefinitions implements DefinitionsProviderInterface
             'array' => static fn(): DriverInterface => new ArrayDriver(),
             'null' => static fn(): DriverInterface => new NullDriver(),
             'file' => self::file($name, $block),
-            'redis' => self::redis($name, $block),
+            'redis' => self::redis($name, $block, $config),
             'apcu' => self::apcu($name, $block),
             default => throw new CacheException("config/cache.php, store '{$name}': the driver must be one of " . implode(', ', CacheConfig::DRIVERS) . ', ' . (is_string($driver) ? "'{$driver}'" : get_debug_type($driver)) . ' given.'),
         };
@@ -106,7 +106,7 @@ final class CacheDefinitions implements DefinitionsProviderInterface
      *
      * @return \Closure(ContainerInterface): DriverInterface
      */
-    private static function redis(string $name, array $block): \Closure
+    private static function redis(string $name, array $block, ConfigurationInterface $config): \Closure
     {
         if (!class_exists(RedisConnection::class)) {
             throw new CacheException("config/cache.php, store '{$name}': the redis driver needs phpdot/redis; install it or choose another driver.");
@@ -119,7 +119,7 @@ final class CacheDefinitions implements DefinitionsProviderInterface
         }
 
         $prefix = self::setting($name, $block, 'prefix');
-        $id = RedisConnectionsConfig::id($connection);
+        $id = $config->dto('redis', RedisConnectionsConfig::class)->idOf($connection, "config/cache.php, store '{$name}',");
 
         return static fn(ContainerInterface $c): DriverInterface => new RedisDriver(
             static function () use ($c, $id): \Redis {

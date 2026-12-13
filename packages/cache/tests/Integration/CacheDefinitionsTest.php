@@ -18,6 +18,7 @@ use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Package\PackageManager;
 use PHPdot\Pool\PoolRegistry;
+use PHPdot\Redis\Exception\RedisException;
 use PHPdot\Redis\RedisConnection;
 use PHPdot\Redis\RedisDefinitions;
 use PHPUnit\Framework\Attributes\Test;
@@ -116,6 +117,15 @@ final class CacheDefinitionsTest extends TestCase
 
         self::assertSame('file', $defaults->default);
         self::assertSame(['array', 'file', 'null'], array_keys($defaults->stores));
+    }
+
+    #[Test]
+    public function aConnectionRedisDoesNotDefineStopsTheBoot(): void
+    {
+        $this->expectException(RedisException::class);
+        $this->expectExceptionMessage("config/cache.php, store 'shared', names the Redis connection 'mistyped'");
+
+        $this->container(['default' => 'shared', 'stores' => ['shared' => ['driver' => 'redis', 'connection' => 'mistyped', 'prefix' => 'x:']]], ['connections' => ['default' => []]]);
     }
 
     /**
