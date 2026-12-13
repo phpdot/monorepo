@@ -20,6 +20,7 @@ use PHPdot\Container\Attribute\Transient;
 use PHPdot\Container\Scope;
 use PHPdot\Contracts\Package\Definitions;
 use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\DiscoveryInterface;
 use PHPdot\Package\Attribute\InstallHook;
 use PHPdot\Package\Contract\InstallHandler;
 use ReflectionClass;
@@ -225,6 +226,7 @@ final class PackageScanner
         $marks = $ref->getAttributes(Definitions::class);
         $definitions = $marks !== [] && $ref->implementsInterface(DefinitionsProviderInterface::class);
         $replaces = $definitions ? $marks[0]->newInstance()->replaces : [];
+        $discovery = $ref->implementsInterface(DiscoveryInterface::class);
 
         $binds = [];
         foreach ($ref->getAttributes(Binds::class) as $attr) {
@@ -245,7 +247,7 @@ final class PackageScanner
 
         $attributes = array_values(array_unique(array_map(static fn(\ReflectionAttribute $attribute): string => $attribute->getName(), $ref->getAttributes())));
 
-        if ($scope === null && !$installHook && !$definitions && $listensTo === null && $attributes === []) {
+        if ($scope === null && !$installHook && !$definitions && !$discovery && $listensTo === null && $attributes === []) {
             return null;
         }
 
@@ -271,6 +273,7 @@ final class PackageScanner
             optionalParams: $configName === null ? $this->resolveOptionalParams($ref) : [],
             listensTo: $listensTo,
             attributes: $attributes,
+            discovery: $discovery,
         );
     }
 

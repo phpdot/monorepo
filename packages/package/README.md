@@ -387,6 +387,11 @@ The manifest gives a provider what only the build knows: `translationPaths()`, t
 `implementing()` a type, the classes of every package that carry an attribute (`attributed()`: event finds the
 packages' `#[Listener]`s this way), and what `optimize` `cached()` for a discovery (null: scan).
 
+**Discoveries.** A scan a package runs over the project's folders implements contracts' `DiscoveryInterface`
+(`name()`, package-prefixed, and `discover()`, which finds plain values). The manifest lists every one
+(`PackageManager::discoveries()`, refusing two under one name); `optimize` runs each and writes its result, and the
+package's provider reads `cached(name)` inside its definition, scanning when there is no file.
+
 The scan lists the provider in the manifest; `load()` calls it on every boot, so a name added to
 the configuration is bound without a rebuild. The application's own definitions still win.
 

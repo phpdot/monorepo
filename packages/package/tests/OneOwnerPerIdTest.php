@@ -14,6 +14,7 @@ use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Package\PackageManager;
 use PHPdot\Package\Tests\DiPackage\Src\Greeter;
+use PHPdot\Package\Tests\Owners\Base\BaseDiscovery;
 use PHPdot\Package\Tests\Owners\Base\BaseMarked;
 use PHPdot\Package\Tests\Owners\Base\Marked;
 use PHPdot\Package\Tests\Owners\Intruder\IntruderMarked;
@@ -88,6 +89,26 @@ final class OneOwnerPerIdTest extends TestCase
 
         self::assertSame([BaseMarked::class, IntruderMarked::class], $manifest->attributed(Marked::class), 'in package-name order');
         self::assertSame([], $manifest->attributed(Test::class));
+    }
+
+    #[Test]
+    public function theManifestListsWhatOptimizeRuns(): void
+    {
+        $discoveries = $this->rebuilt(['acme/base' => []])->discoveries();
+
+        self::assertCount(1, $discoveries);
+        self::assertInstanceOf(BaseDiscovery::class, $discoveries[0]);
+    }
+
+    #[Test]
+    public function twoDiscoveriesNeverShareAName(): void
+    {
+        $manager = $this->rebuilt(['acme/intruder' => [], 'acme/base' => []]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage("Two discoveries keep their result under 'base.greetings'");
+
+        $manager->discoveries();
     }
 
     #[Test]

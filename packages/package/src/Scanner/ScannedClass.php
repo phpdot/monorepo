@@ -32,6 +32,7 @@ final readonly class ScannedClass
      * @param class-string|null $listensTo The lifecycle event a #[ServerListener] answers, null for any other class
      * @param list<string> $replaces The ids a #[Definitions] provider declares it replaces
      * @param list<class-string> $attributes The attributes the class carries, by name
+     * @param bool $discovery Whether the class is a DiscoveryInterface that `optimize` runs
      */
     public function __construct(
         public string $class,
@@ -48,5 +49,6 @@ final readonly class ScannedClass
         public null|string $listensTo = null,
         public array $replaces = [],
         public array $attributes = [],
+        public bool $discovery = false,
     ) {}
 }

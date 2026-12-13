@@ -209,6 +209,16 @@ final class ManifestGenerator
         }
         $lines .= "            ],\n";
 
+        $discoveries = [];
+        foreach ($group as $scanned) {
+            if ($scanned->discovery) {
+                $discoveries[] = $scanned->class;
+            }
+        }
+        sort($discoveries);
+
+        $lines .= "            'discoveries' => " . $this->exportList($discoveries) . ",\n";
+
         $lines .= "            'definitions' => [\n";
         foreach ($group as $scanned) {
             if ($scanned->definitions) {

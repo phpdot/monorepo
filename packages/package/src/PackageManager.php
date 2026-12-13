@@ -17,6 +17,7 @@ use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\DiscoveryInterface;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Package\Contract\InstallHandler;
 use PHPdot\Package\Generator\ConfigFileGenerator;
@@ -383,6 +384,48 @@ final class PackageManager
         }
 
         return $classes;
+    }
+
+    /**
+     * Every installed package's discoveries, in package-name order: what `optimize` runs.
+     *
+     * @throws RuntimeException When two discoveries keep their result under one name
+     *
+     * @return list<DiscoveryInterface>
+     */
+    public function discoveries(): array
+    {
+        $path = $this->manifestPath();
+
+        if (!is_file($path)) {
+            return [];
+        }
+
+        $data = require $path;
+        $packages = is_array($data) && is_array($data['packages'] ?? null) ? $data['packages'] : [];
+        ksort($packages);
+        $discoveries = [];
+
+        foreach ($packages as $info) {
+            $listed = is_array($info) && is_array($info['discoveries'] ?? null) ? $info['discoveries'] : [];
+
+            foreach ($listed as $class) {
+                if (!is_string($class) || !class_exists($class) || !is_subclass_of($class, DiscoveryInterface::class)) {
+                    continue;
+                }
+
+                $discovery = new $class();
+                $name = $discovery->name();
+
+                if (isset($discoveries[$name])) {
+                    throw new RuntimeException(sprintf("Two discoveries keep their result under '%s': %s and %s.", $name, $discoveries[$name]::class, $class));
+                }
+
+                $discoveries[$name] = $discovery;
+            }
+        }
+
+        return array_values($discoveries);
     }
 
     /**
