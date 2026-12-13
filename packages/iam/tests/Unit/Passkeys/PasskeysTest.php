@@ -68,6 +68,7 @@ use PHPdot\Iam\Tests\Unit\Authentication\MemoryPendingAuthStore;
 use PHPdot\RateLimit\Config\RateLimitConfig;
 use PHPdot\RateLimit\RateLimiter;
 use PHPdot\RateLimit\Store\MemoryLimitStore;
+use PHPdot\Totp\Config\TotpConfig;
 use PHPdot\Totp\OtpFactory;
 use PHPdot\Totp\Secret\Secret as AppSecret;
 use PHPdot\WebAuthn\Exception\WebauthnException;
@@ -531,7 +532,7 @@ final class PasskeysTest extends TestCase
         $second = new SecondStep(
             new DatabaseSecondFactorStore($this->connection, $this->config),
             new DatabasePasskeyStore($this->connection, $this->config),
-            new AuthenticatorApp($this->config),
+            new AuthenticatorApp(new TotpConfig()),
             new BackupCodes($this->crypto, $this->config),
             $this->crypto,
             $this->limiter,
@@ -586,7 +587,7 @@ final class PasskeysTest extends TestCase
         $this->second = new SecondStep(
             new DatabaseSecondFactorStore($this->connection, $this->config),
             $store,
-            new AuthenticatorApp($this->config),
+            new AuthenticatorApp(new TotpConfig()),
             new BackupCodes($this->crypto, $this->config),
             $this->crypto,
             $this->limiter,

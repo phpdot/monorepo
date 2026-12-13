@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Tests\Unit\SecondStep;
 
-use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\SecondStep\AuthenticatorApp;
+use PHPdot\Totp\Config\TotpConfig;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -23,7 +23,7 @@ final class AuthenticatorAppTest extends TestCase
     #[Test]
     public function theReferenceCodesOfRfc6238AreFoundAtTheirTimeStep(): void
     {
-        $app = new AuthenticatorApp(new IamConfig());
+        $app = new AuthenticatorApp(new TotpConfig());
 
         foreach ([
             [59, '287082', 1],
@@ -50,7 +50,7 @@ final class AuthenticatorAppTest extends TestCase
     #[Test]
     public function theAddressNamesTheIssuerAndTheAccountAndAFreshSecretIsTwentyBytes(): void
     {
-        $app = new AuthenticatorApp(new IamConfig(totpIssuer: 'Example App'));
+        $app = new AuthenticatorApp(new TotpConfig('Example App'));
         $secret = $app->secret();
 
         self::assertMatchesRegularExpression('/^[A-Z2-7]{32}$/D', $secret);
@@ -65,6 +65,6 @@ final class AuthenticatorAppTest extends TestCase
 
         self::assertSame('', $app->address($secret, ''));
         self::assertSame('', $app->address('', 'ada@example.com'));
-        self::assertSame('', new AuthenticatorApp(new IamConfig())->address($secret, 'ada@example.com'), 'no issuer is configured: the package names none');
+        self::assertSame('', new AuthenticatorApp(new TotpConfig())->address($secret, 'ada@example.com'), 'no issuer is configured: the package names none');
     }
 }

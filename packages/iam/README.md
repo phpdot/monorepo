@@ -353,7 +353,7 @@ $result = $engine->attempt(new PasswordCredentials($email, $password));
 
 ```php
 $second->begin($id, $type);                                   // a fresh secret, sealed, waiting for its first code
-$second->address($id, $type, $email)?->reveal();              // otpauth://… for the QR code; needs `totpIssuer`
+$second->address($id, $type, $email)?->reveal();              // otpauth://… for the QR code; needs phpdot/totp's `issuer` (config/totp.php)
 $second->waiting($id, $type)?->reveal();                      // the same secret, to type by hand
 $codes = $second->turnOn($id, $type, $firstCode);             // backup codes, shown once — or null: wrong code
 $second->newCodes($id, $type);

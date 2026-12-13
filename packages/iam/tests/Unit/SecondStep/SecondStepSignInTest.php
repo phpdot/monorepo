@@ -63,6 +63,7 @@ use PHPdot\Iam\Tests\Unit\Authentication\MemoryPendingAuthStore;
 use PHPdot\RateLimit\Config\RateLimitConfig;
 use PHPdot\RateLimit\RateLimiter;
 use PHPdot\RateLimit\Store\MemoryLimitStore;
+use PHPdot\Totp\Config\TotpConfig;
 use PHPdot\Totp\OtpFactory;
 use PHPdot\Totp\Secret\Secret as AppSecret;
 use PHPUnit\Framework\Attributes\Test;
@@ -87,7 +88,7 @@ final class SecondStepSignInTest extends TestCase
 
     protected function setUp(): void
     {
-        $config = new IamConfig(totpIssuer: 'Example App');
+        $config = new IamConfig();
         $connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
         new IamTables($connection, $config)->create();
 
@@ -100,7 +101,7 @@ final class SecondStepSignInTest extends TestCase
         $this->second = new SecondStep(
             new DatabaseSecondFactorStore($connection, $config),
             new DatabasePasskeyStore($connection, $config),
-            new AuthenticatorApp($config),
+            new AuthenticatorApp(new TotpConfig('Example App')),
             new BackupCodes($crypto, $config),
             $crypto,
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),

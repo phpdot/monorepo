@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace PHPdot\Iam\SecondStep;
 
 use PHPdot\Container\Attribute\Singleton;
-use PHPdot\Iam\Config\IamConfig;
+use PHPdot\Totp\Config\TotpConfig;
 use PHPdot\Totp\Exception\OtpException;
 use PHPdot\Totp\Otp\Totp;
 use PHPdot\Totp\OtpFactory;
@@ -27,7 +27,7 @@ final readonly class AuthenticatorApp
     public const int PERIOD = 30;
 
     public function __construct(
-        private IamConfig $config,
+        private TotpConfig $config,
         private OtpFactory $otp = new OtpFactory(),
     ) {}
 
@@ -44,9 +44,9 @@ final readonly class AuthenticatorApp
      */
     public function address(#[SensitiveParameter] string $secret, string $account): string
     {
-        $totp = $account === '' || $this->config->totpIssuer === '' ? null : $this->totp($secret);
+        $totp = $account === '' || $this->config->issuer === '' ? null : $this->totp($secret);
 
-        return $totp === null ? '' : $totp->provisioningUri($account, $this->config->totpIssuer);
+        return $totp === null ? '' : $totp->provisioningUri($account, $this->config->issuer);
     }
 
     /**

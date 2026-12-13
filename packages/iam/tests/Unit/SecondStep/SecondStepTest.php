@@ -44,6 +44,7 @@ use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPdot\RateLimit\Config\RateLimitConfig;
 use PHPdot\RateLimit\RateLimiter;
 use PHPdot\RateLimit\Store\MemoryLimitStore;
+use PHPdot\Totp\Config\TotpConfig;
 use PHPdot\Totp\OtpFactory;
 use PHPdot\Totp\Secret\Secret as AppSecret;
 use PHPUnit\Framework\Attributes\Test;
@@ -77,7 +78,7 @@ final class SecondStepTest extends TestCase
 
     protected function setUp(): void
     {
-        $config = new IamConfig(totpIssuer: 'Example App');
+        $config = new IamConfig();
         $this->connection = new DatabaseConnection(new SqliteConfig(database: ':memory:'));
         new IamTables($this->connection, $config)->create();
 
@@ -92,7 +93,7 @@ final class SecondStepTest extends TestCase
         $this->second = new SecondStep(
             new DatabaseSecondFactorStore($this->connection, $config),
             new DatabasePasskeyStore($this->connection, $config),
-            new AuthenticatorApp($config),
+            new AuthenticatorApp(new TotpConfig('Example App')),
             new BackupCodes($this->crypto, $config),
             $this->crypto,
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
@@ -389,14 +390,14 @@ final class SecondStepTest extends TestCase
 
     private function rebuilt(string $session): SecondStep
     {
-        $config = new IamConfig(totpIssuer: 'Example App');
+        $config = new IamConfig();
         $this->scope->set(new Device(self::HERE, '198.51.100.7', 'A browser', 'Amman', 'JO'));
         $this->scope->acting($session, null);
 
         return new SecondStep(
             new DatabaseSecondFactorStore($this->connection, $config),
             new DatabasePasskeyStore($this->connection, $config),
-            new AuthenticatorApp($config),
+            new AuthenticatorApp(new TotpConfig('Example App')),
             new BackupCodes($this->crypto, $config),
             $this->crypto,
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
