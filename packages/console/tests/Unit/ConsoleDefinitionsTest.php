@@ -12,10 +12,14 @@ namespace PHPdot\Console\Tests\Unit;
 use PHPdot\Config\Configuration;
 use PHPdot\Console\Application;
 use PHPdot\Console\ConsoleDefinitions;
+use PHPdot\Console\Discovery\CommandDiscovery;
+use PHPdot\Console\Discovery\ProjectCommands;
 use PHPdot\Console\Tests\Fixtures\GreetCommand;
+use PHPdot\Console\Tests\Fixtures\MathAddCommand;
 use PHPdot\Console\Tests\Fixtures\PlainClass;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Package\ManifestInterface;
+use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -31,8 +35,7 @@ final class ConsoleDefinitionsTest extends TestCase
 
     protected function tearDown(): void
     {
-        unlink($this->dir . '/console.php');
-        rmdir($this->dir);
+        exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
     #[Test]
@@ -52,10 +55,32 @@ final class ConsoleDefinitionsTest extends TestCase
         self::assertTrue($symfony->has('math:add'));
     }
 
+    #[Test]
+    public function optimizeKeepsWhatAScanFinds(): void
+    {
+        file_put_contents($this->dir . '/console.php', '<?php return ' . var_export(['paths' => [dirname(__DIR__) . '/Fixtures']], true) . ';');
+
+        $kept = new ProjectCommands()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest());
+
+        self::assertSame(new CommandDiscovery()->discover([dirname(__DIR__) . '/Fixtures']), $kept);
+        self::assertSame(MathAddCommand::class, $kept['math:add'] ?? null);
+    }
+
+    #[Test]
+    public function keptCommandsAreRegisteredWithoutScanning(): void
+    {
+        $manager = new PackageManager($this->dir);
+        $manager->cache(ProjectCommands::NAME, ['math:add' => MathAddCommand::class]);
+
+        $symfony = $this->console(['paths' => [$this->dir . '/no-such-folder']], $manager)->getSymfonyApplication();
+
+        self::assertTrue($symfony->has('math:add'));
+    }
+
     /**
      * @param array<string, mixed> $console
      */
-    private function console(array $console): Application
+    private function console(array $console, null|PackageManager $kept = null): Application
     {
         file_put_contents($this->dir . '/console.php', '<?php return ' . var_export($console, true) . ';');
 
@@ -82,7 +107,7 @@ final class ConsoleDefinitionsTest extends TestCase
         };
 
         $application = new ContainerBuilder()
-            ->addDefinitions(ConsoleDefinitions::definitions(new Configuration($this->dir), $manifest))
+            ->addDefinitions(ConsoleDefinitions::definitions(new Configuration($this->dir), $kept?->loadedManifest() ?? $manifest))
             ->build()
             ->get(Application::class);
 

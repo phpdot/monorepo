@@ -107,7 +107,10 @@ return [
 
 In a phpdot application the provider (`ConsoleDefinitions`) builds `Application` from it: every command an installed
 package ships is found through the manifest (`ManifestInterface::attributed(AsCommand::class)`), and the project's
-own are discovered in `paths`. The console entry point only runs it:
+own are discovered in `paths`. That scan is a discovery (`ProjectCommands`, kept as `console.commands`): after
+`php dot optimize` the project's commands are registered from the kept map without scanning; `optimize:clear` scans
+again. `cachePath` is a separate, older cache of the same map; leave it empty in a phpdot application. The console
+entry point only runs it:
 
 ```php
 exit($container->get(Application::class)->run());

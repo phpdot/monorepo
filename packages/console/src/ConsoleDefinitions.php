@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 /**
  * The console: every command installed packages ship, found through the manifest, and the project's own from the
- * folders config/console.php names.
+ * folders config/console.php names, or from what `optimize` kept.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
  */
 
 namespace PHPdot\Console;
+
+use PHPdot\Console\Discovery\ProjectCommands;
+use PHPdot\Console\Exception\ConsoleException;
 
 use function PHPdot\Container\singleton;
 
@@ -37,10 +40,21 @@ final class ConsoleDefinitions implements DefinitionsProviderInterface
         }
 
         return [
-            Application::class => singleton(static function (ContainerInterface $c) use ($console, $packaged): Application {
+            Application::class => singleton(static function (ContainerInterface $c) use ($console, $packaged, $manifest): Application {
                 $application = new Application($console, $c)->register($packaged);
+                $kept = $manifest->cached(ProjectCommands::NAME);
 
-                return $console->paths === [] ? $application : $application->discover($console->paths);
+                if ($kept === null) {
+                    return $console->paths === [] ? $application : $application->discover($console->paths);
+                }
+
+                $classes = [];
+
+                foreach ($kept as $class) {
+                    $classes[] = is_string($class) && is_subclass_of($class, SymfonyCommand::class) ? $class : throw new ConsoleException('The commands optimize kept name a class that is no longer a command: run optimize again or optimize:clear.');
+                }
+
+                return $application->register(array_values(array_unique($classes)));
             }),
         ];
     }
