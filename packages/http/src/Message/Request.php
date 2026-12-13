@@ -1254,6 +1254,32 @@ final class Request implements ServerRequestInterface
     }
 
     /**
+     * The client's city as a trusted proxy names it in the configured header. A request that did not come through
+     * one is never believed: anyone may send the header.
+     *
+     * @return string|null Null when no proxy vouches for it, no header is configured, or it names none
+     */
+    public function city(): string|null
+    {
+        $city = $this->config->cityHeader === null || !$this->isTrustedProxy() ? '' : trim(preg_replace('/[\p{Cc}\p{Cf}]+/u', '', mb_scrub($this->request->getHeaderLine($this->config->cityHeader))) ?? '');
+
+        return $city === '' ? null : mb_substr($city, 0, 100);
+    }
+
+    /**
+     * The client's country as a trusted proxy names it, in two upper-case letters. Cloudflare's `XX` (unknown) and
+     * `T1` (Tor) name no country.
+     *
+     * @return string|null Null when no proxy vouches for it, no header is configured, or it names no country
+     */
+    public function country(): string|null
+    {
+        $country = $this->config->countryHeader === null || !$this->isTrustedProxy() ? '' : strtoupper(trim($this->request->getHeaderLine($this->config->countryHeader)));
+
+        return preg_match('/^[A-Z]{2}$/D', $country) === 1 && $country !== 'XX' ? $country : null;
+    }
+
+    /**
      * Get all client IP addresses from the X-Forwarded-For chain.
      *
      * @return list<string> The list of IP addresses

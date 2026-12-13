@@ -35,11 +35,17 @@ final readonly class HttpConfig
      * @param CookieConfig $cookie Baseline cookie defaults consumed by ResponseFactory::cookie()
      * @param string|null $clientIpHeader Header in which the proxy names the client with one address
      *                                    (e.g. `X-Real-IP`); read only from a trusted proxy
+     * @param string|null $cityHeader Header in which the proxy names the client's city (e.g. Cloudflare's
+     *                                `CF-IPCity`); read only from a trusted proxy
+     * @param string|null $countryHeader Header in which the proxy names the client's country in two letters
+     *                                   (e.g. Cloudflare's `CF-IPCountry`); read only from a trusted proxy
      */
     public function __construct(
         public array $trustedProxies = [],
         public int $trustedHeaders = 0,
         public CookieConfig $cookie = new CookieConfig(),
         public string|null $clientIpHeader = null,
+        public string|null $cityHeader = null,
+        public string|null $countryHeader = null,
     ) {}
 }

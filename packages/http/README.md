@@ -174,6 +174,21 @@ $config = new HttpConfig(
 );
 ```
 
+When the proxy also names where the client is (Cloudflare's `CF-IPCity` and `CF-IPCountry`), name those headers
+and ask `city()` and `country()`. They are read only from a trusted proxy, since anyone can send them; the country is
+two upper-case letters, and Cloudflare's `XX` and `T1` name none:
+
+```php
+$config = new HttpConfig(
+    trustedProxies: [/* Cloudflare's published ranges */],
+    cityHeader: 'CF-IPCity',
+    countryHeader: 'CF-IPCountry',
+);
+
+$request->city();    // 'Amman', or null
+$request->country(); // 'JO', or null
+```
+
 `ip()` then returns that header's value, but only for a request a trusted proxy sent and only when the value is one valid IP address; otherwise it resolves the address as before. It needs no `trustedHeaders` bit, and from anyone who is not a trusted proxy the header is ignored.
 
 Header constants:
@@ -522,6 +537,8 @@ return [
     'trustedProxies' => [],
     'trustedHeaders' => 0,
     'clientIpHeader' => null,
+    'cityHeader' => null,
+    'countryHeader' => null,
     'cookie' => [
         'secure'      => true,
         'httpOnly'    => true,
