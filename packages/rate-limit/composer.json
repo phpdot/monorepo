@@ -19,6 +19,7 @@
     ],
     "require": {
         "php": ">=8.5",
+        "phpdot/contracts": "^0.7",
         "psr/container": "^2.0",
         "psr/http-message": "^2.0",
         "psr/http-server-handler": "^1.0",
@@ -28,7 +29,10 @@
         "ext-redis": "*",
         "friendsofphp/php-cs-fixer": "^3.94",
         "nyholm/psr7": "^1.8",
+        "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
+        "phpdot/package": "^0.7",
+        "phpdot/pool": "^0.7",
         "phpdot/redis": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
@@ -36,7 +40,7 @@
     },
     "suggest": {
         "phpdot/container": "Autowires the limiter and reads config/rate-limit.php (the attributes stay inert until reflected).",
-        "phpdot/redis": "The store shared by every server: RedisLimitStore counts through its connection."
+        "phpdot/redis": "The store shared by every server ('store' => 'redis'), counting on a named Redis connection."
     },
     "autoload": {
         "psr-4": {

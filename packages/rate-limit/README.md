@@ -83,13 +83,18 @@ Put it where the paths cost something and ask for nothing first.
 |---|---|---|
 | `prefix` | `rate` | Prefix of every counter. Two applications on one store must differ |
 | `paths` | `[]` | Path prefix → `most` requests per `seconds`, per client |
+| `store` | `memory` | `memory` (one worker) or `redis` (every server); any other name stops the boot |
+| `connection` | `null` | The Redis connection the `redis` store counts on; null for Redis's default |
 
 ### Stores
 
-| Store | For |
-|---|---|
-| `Store\RedisLimitStore` | Production: one script per count, one per refund, shared by every server |
-| `Store\MemoryLimitStore` | Tests, or one process. Workers do not share it |
+| `store` | Class | For |
+|---|---|---|
+| `redis` | `Store\RedisLimitStore` | Production: one script per count, one per refund, shared by every server |
+| `memory` | `Store\MemoryLimitStore` | Tests, or one process. Workers do not share it |
+
+`RateLimitDefinitions` binds `Contract\LimitStoreInterface` to the store the config names; `redis` without
+phpdot/redis stops the boot.
 
 Another store implements `Contract\LimitStoreInterface`; each of its methods must be one step.
 

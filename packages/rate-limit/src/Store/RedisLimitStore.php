@@ -12,15 +12,11 @@ declare(strict_types=1);
 
 namespace PHPdot\RateLimit\Store;
 
-use PHPdot\Container\Attribute\Binds;
-use PHPdot\Container\Attribute\Singleton;
 use PHPdot\RateLimit\Contract\LimitStoreInterface;
 use PHPdot\RateLimit\Exception\RateLimitException;
 use PHPdot\Redis\RedisConnection;
 use Psr\Container\ContainerInterface;
 
-#[Singleton]
-#[Binds(LimitStoreInterface::class)]
 final readonly class RedisLimitStore implements LimitStoreInterface
 {
     private const string COUNT = <<<'LUA'
@@ -41,9 +37,11 @@ final readonly class RedisLimitStore implements LimitStoreInterface
 
     /**
      * @param ContainerInterface $container Gives the Redis connection of the coroutine that asks
+     * @param string $connection The container id of the Redis connection it counts on
      */
     public function __construct(
         private ContainerInterface $container,
+        private string $connection = RedisConnection::class,
     ) {}
 
     public function count(string $key, int $seconds): int
@@ -83,7 +81,7 @@ final readonly class RedisLimitStore implements LimitStoreInterface
 
     private function redis(): RedisConnection
     {
-        $connection = $this->container->get(RedisConnection::class);
+        $connection = $this->container->get($this->connection);
 
         if (!$connection instanceof RedisConnection) {
             throw RateLimitException::storeFailed();

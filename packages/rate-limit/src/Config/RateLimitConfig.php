@@ -18,6 +18,11 @@ use PHPdot\RateLimit\Exception\RateLimitException;
 final readonly class RateLimitConfig
 {
     /**
+     * The stores a project chooses by name: memory counts in one worker, redis across every server.
+     */
+    public const array STORES = ['memory', 'redis'];
+
+    /**
      * @var array<string, array{most: int, seconds: int}>
      */
     public array $paths;
@@ -25,13 +30,21 @@ final readonly class RateLimitConfig
     /**
      * @param string $prefix Prefix of every counter; two applications on one store must differ
      * @param array<array-key, mixed> $paths Path prefix → ['most' => requests, 'seconds' => window], per client
+     * @param string $store Where counters live: memory (one worker) or redis (shared by every server)
+     * @param string|null $connection The Redis connection the redis store counts on; null for Redis's default
      *
      * @throws RateLimitException When the prefix or a path's limit is not usable
      */
     public function __construct(
         public string $prefix = 'rate',
         array $paths = [],
+        public string $store = 'memory',
+        public string|null $connection = null,
     ) {
+        if (!in_array($store, self::STORES, true)) {
+            throw RateLimitException::invalidConfiguration('store', 'it must be one of ' . implode(', ', self::STORES) . ", \"{$store}\" given");
+        }
+
         if (preg_match('/^[A-Za-z0-9_.:-]+$/D', $prefix) !== 1) {
             throw RateLimitException::invalidConfiguration('prefix', 'it must be letters, digits, ".", "_", ":" or "-"');
         }
