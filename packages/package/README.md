@@ -384,7 +384,8 @@ final class DatabaseDefinitions implements DefinitionsProviderInterface
 ```
 
 The manifest gives a provider what only the build knows: `translationPaths()`, the services that
-`implementing()` a type, and what `optimize` `cached()` for a discovery (null: scan).
+`implementing()` a type, the classes of every package that carry an attribute (`attributed()`: event finds the
+packages' `#[Listener]`s this way), and what `optimize` `cached()` for a discovery (null: scan).
 
 The scan lists the provider in the manifest; `load()` calls it on every boot, so a name added to
 the configuration is bound without a rebuild. The application's own definitions still win.

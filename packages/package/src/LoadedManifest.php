@@ -32,6 +32,16 @@ final readonly class LoadedManifest implements ManifestInterface
     }
 
     /**
+     * @param class-string $attribute
+     *
+     * @return list<class-string>
+     */
+    public function attributed(string $attribute): array
+    {
+        return $this->manager->attributed($attribute);
+    }
+
+    /**
      * @template T of object
      *
      * @param class-string<T> $type

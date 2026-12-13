@@ -194,6 +194,21 @@ final class ManifestGenerator
 
         $lines .= "            'requires' => " . $this->exportList($meta !== null ? $meta->requires : []) . ",\n";
 
+        $attributed = [];
+        foreach ($group as $scanned) {
+            foreach ($scanned->attributes as $attribute) {
+                $attributed[$attribute][] = $scanned->class;
+            }
+        }
+        ksort($attributed);
+
+        $lines .= "            'attributed' => [\n";
+        foreach ($attributed as $attribute => $classes) {
+            sort($classes);
+            $lines .= '                ' . var_export($attribute, true) . ' => ' . $this->exportList($classes) . ",\n";
+        }
+        $lines .= "            ],\n";
+
         $lines .= "            'definitions' => [\n";
         foreach ($group as $scanned) {
             if ($scanned->definitions) {

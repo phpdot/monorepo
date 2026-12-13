@@ -14,6 +14,9 @@ use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Package\PackageManager;
 use PHPdot\Package\Tests\DiPackage\Src\Greeter;
+use PHPdot\Package\Tests\Owners\Base\BaseMarked;
+use PHPdot\Package\Tests\Owners\Base\Marked;
+use PHPdot\Package\Tests\Owners\Intruder\IntruderMarked;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -76,6 +79,15 @@ final class OneOwnerPerIdTest extends TestCase
         self::assertSame('cached', $this->greeting($container, 'base.cached'));
         self::assertSame('testing', $this->greeting($container, 'base.environment'));
         self::assertInstanceOf(Configuration::class, $container->get(ConfigurationInterface::class));
+    }
+
+    #[Test]
+    public function aPackageFindsTheClassesOtherPackagesMarkForIt(): void
+    {
+        $manifest = $this->rebuilt(['acme/intruder' => [], 'acme/base' => []])->loadedManifest();
+
+        self::assertSame([BaseMarked::class, IntruderMarked::class], $manifest->attributed(Marked::class), 'in package-name order');
+        self::assertSame([], $manifest->attributed(Test::class));
     }
 
     #[Test]

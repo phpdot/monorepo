@@ -33,6 +33,16 @@ interface ManifestInterface
     public function implementing(string $type): array;
 
     /**
+     * Every class of every installed package that carries the attribute, in package-name order: how a package finds
+     * what other packages mark for it (event's listeners).
+     *
+     * @param class-string $attribute
+     *
+     * @return list<class-string>
+     */
+    public function attributed(string $attribute): array;
+
+    /**
      * What `optimize` wrote for one discovery, or null when nothing is cached and the caller scans.
      *
      * @param string $name The discovery's name, such as `routes`

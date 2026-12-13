@@ -120,7 +120,9 @@ final class PackageScannerTest extends TestCase
         $results = $this->scanner->scanDirectory($this->fixturesDir, 'PHPdot\\Package\\Tests\\Fixtures\\', 'test/pkg');
         $found = $this->findByClass($results, InstallHookWithoutHandler::class);
 
-        self::assertNull($found);
+        self::assertNotNull($found, 'recorded for its attribute, so another package can find it');
+        self::assertFalse($found->installHook);
+        self::assertNull($found->scope);
     }
 
     #[Test]

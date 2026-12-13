@@ -103,10 +103,12 @@ final class DefinitionsProviderTest extends TestCase
     public function theManifestListsOnlyClassesThatImplementTheContract(): void
     {
         $this->rebuilt();
-        $manifest = (string) file_get_contents($this->basePath . '/vendor/phpdot/manifest.php');
+        $manifest = require $this->basePath . '/vendor/phpdot/manifest.php';
+        self::assertIsArray($manifest);
+        $providers = array_merge(...array_map(static fn(mixed $package): array => is_array($package) && is_array($package['definitions'] ?? null) ? array_keys($package['definitions']) : [], array_values((array) $manifest['packages'])));
 
-        self::assertStringContainsString(var_export(Greeters::class, true), $manifest);
-        self::assertStringNotContainsString(var_export(MarkedButNoProvider::class, true), $manifest);
+        self::assertContains(Greeters::class, $providers);
+        self::assertNotContains(MarkedButNoProvider::class, $providers);
     }
 
     #[Test]

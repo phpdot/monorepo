@@ -31,6 +31,7 @@ final readonly class ScannedClass
      * @param array<string, non-empty-list<string>> $optionalParams Optional constructor params as name => the entry ids that may fill it
      * @param class-string|null $listensTo The lifecycle event a #[ServerListener] answers, null for any other class
      * @param list<string> $replaces The ids a #[Definitions] provider declares it replaces
+     * @param list<class-string> $attributes The attributes the class carries, by name
      */
     public function __construct(
         public string $class,
@@ -46,5 +47,6 @@ final readonly class ScannedClass
         public array $optionalParams = [],
         public null|string $listensTo = null,
         public array $replaces = [],
+        public array $attributes = [],
     ) {}
 }

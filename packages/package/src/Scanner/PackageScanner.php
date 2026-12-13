@@ -243,7 +243,9 @@ final class PackageScanner
             ? $this->eventOf($ref)
             : null;
 
-        if ($scope === null && !$installHook && !$definitions && $listensTo === null) {
+        $attributes = array_values(array_unique(array_map(static fn(\ReflectionAttribute $attribute): string => $attribute->getName(), $ref->getAttributes())));
+
+        if ($scope === null && !$installHook && !$definitions && $listensTo === null && $attributes === []) {
             return null;
         }
 
@@ -268,6 +270,7 @@ final class PackageScanner
             replaces: $replaces,
             optionalParams: $configName === null ? $this->resolveOptionalParams($ref) : [],
             listensTo: $listensTo,
+            attributes: $attributes,
         );
     }
 

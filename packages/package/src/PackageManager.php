@@ -353,6 +353,39 @@ final class PackageManager
     }
 
     /**
+     * Every class of every installed package that carries the attribute, in package-name order.
+     *
+     * @param class-string $attribute
+     *
+     * @return list<class-string>
+     */
+    public function attributed(string $attribute): array
+    {
+        $path = $this->manifestPath();
+
+        if (!is_file($path)) {
+            return [];
+        }
+
+        $data = require $path;
+        $packages = is_array($data) && is_array($data['packages'] ?? null) ? $data['packages'] : [];
+        ksort($packages);
+        $classes = [];
+
+        foreach ($packages as $info) {
+            $marked = is_array($info) && is_array($info['attributed'] ?? null) ? ($info['attributed'][$attribute] ?? []) : [];
+
+            foreach (is_array($marked) ? $marked : [] as $class) {
+                if (is_string($class) && class_exists($class)) {
+                    $classes[] = $class;
+                }
+            }
+        }
+
+        return $classes;
+    }
+
+    /**
      * Rebuild.
      *
      * @return RebuildResult
