@@ -17,6 +17,7 @@ use PHPdot\Cdc\Attribute\OnChange;
 use PHPdot\Cdc\Config\CdcConfig;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\DiscoveryInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 
 final readonly class ChangeListenerClasses implements DiscoveryInterface
@@ -29,16 +30,17 @@ final readonly class ChangeListenerClasses implements DiscoveryInterface
     }
 
     /**
-     * @return list<class-string>
+     * @return array{paths: list<string>, found: array<mixed>}
      */
     public function discover(ConfigurationInterface $config, ManifestInterface $manifest): array
     {
+        $paths = $config->dto('cdc', CdcConfig::class)->paths;
         $classes = [];
 
-        foreach (new Scanner()->scan($config->dto('cdc', CdcConfig::class)->paths)->findClassAttributes(OnChange::class) as $found) {
+        foreach (new Scanner()->scan($paths)->findClassAttributes(OnChange::class) as $found) {
             $classes[] = $found->class;
         }
 
-        return array_values(array_unique($classes));
+        return KeptDiscovery::of($paths, array_values(array_unique($classes)));
     }
 }

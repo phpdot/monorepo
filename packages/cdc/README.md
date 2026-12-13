@@ -118,7 +118,8 @@ unknown action, or whose `__invoke` does not take one `RowChanged` is refused
 there, before any message is taken. Listeners are resolved from the container. With no folder
 named, `cdc:drain` refuses to start: it would take every change and tell nobody. The scan is a discovery
 (`ChangeListenerClasses`, kept as `cdc.listeners`): after `php dot optimize` the provider (`CdcDefinitions`) reads
-the listeners from the kept classes, checked the same way, without scanning; `optimize:clear` scans again.
+the listeners from the kept classes, checked the same way, without scanning; `optimize:clear` scans again. The kept
+list holds the folders it came from: when config names others (optimize ran under another environment), the boot stops.
 
 ## Architecture
 

@@ -19,6 +19,7 @@ use function PHPdot\Container\singleton;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\Definitions;
 use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 
 #[Definitions]
@@ -30,7 +31,7 @@ final class CdcDefinitions implements DefinitionsProviderInterface
 
         return [
             ChangeListeners::class => singleton(static function () use ($cdc, $manifest): ChangeListeners {
-                $kept = $manifest->cached(ChangeListenerClasses::NAME);
+                $kept = KeptDiscovery::found($manifest, ChangeListenerClasses::NAME, $cdc->paths);
 
                 if ($kept === null) {
                     return new ChangeListeners($cdc);
