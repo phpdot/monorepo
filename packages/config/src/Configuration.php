@@ -371,7 +371,7 @@ final class Configuration implements ConfigurationInterface
             if (array_key_exists($name, $data)) {
                 $args[] = $this->castValue($data[$name], $param->getType());
             } elseif ($param->isDefaultValueAvailable()) {
-                $args[] = $param->getDefaultValue();
+                $args[] = $this->placed($param->getDefaultValue());
             } else {
                 throw new HydrationException(
                     "Missing required config key '{$name}' in {$label} for {$class}",
@@ -380,6 +380,23 @@ final class Configuration implements ConfigurationInterface
         }
 
         return $reflection->newInstanceArgs($args);
+    }
+
+    /**
+     * A DTO's default with its placeholders resolved as a value from a file is (`{path.base}/storage`), so leaving a
+     * key out of the file gives the same value as writing the default in it.
+     *
+     * @param mixed $value
+     *
+     * @return mixed
+     */
+    private function placed(mixed $value): mixed
+    {
+        if (is_array($value)) {
+            return array_map($this->placed(...), $value);
+        }
+
+        return Arr::resolvePlaceholders($value, $this->flat);
     }
 
     /**

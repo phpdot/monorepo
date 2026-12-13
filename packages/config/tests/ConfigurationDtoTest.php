@@ -6,6 +6,7 @@ namespace PHPdot\Config\Tests;
 
 use PHPdot\Config\Configuration;
 use PHPdot\Config\Tests\Stubs\DatabaseConfig;
+use PHPdot\Config\Tests\Stubs\PlacedDefaultsStub;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -50,6 +51,15 @@ final class ConfigurationDtoTest extends TestCase
         // password has default '' in the fixture, debug has default false in DTO
         self::assertSame('', $dto->password);
         self::assertFalse($dto->debug);
+    }
+
+    #[Test]
+    public function aDefaultLeftOutOfTheFileHasItsPlaceholdersResolvedAsTheFilesValuesDo(): void
+    {
+        $dto = $this->config->dtoFromArray([], PlacedDefaultsStub::class);
+
+        self::assertSame('localhost/storage', $dto->dir);
+        self::assertSame(['file' => ['path' => 'testdb/cache']], $dto->stores);
     }
 
     #[Test]
