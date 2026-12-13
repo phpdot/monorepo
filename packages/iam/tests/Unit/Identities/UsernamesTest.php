@@ -67,20 +67,6 @@ final class UsernamesTest extends TestCase
     }
 
     #[Test]
-    public function theWordsTheSitesOwnAddressesUseAreReservedHyphensAside(): void
-    {
-        $usernames = new Usernames(new IamConfig(reservedUsernames: ['signin', 'confirm-email', 'me']), null);
-
-        foreach (['signin', 'sign-in', 'confirm-email', 'confirmemail', 'con-firm-email', 'me'] as $name) {
-            self::assertTrue($usernames->reserved($name), $name);
-        }
-
-        foreach (['signing', 'email', 'mee', 'ada'] as $name) {
-            self::assertFalse($usernames->reserved($name), $name);
-        }
-    }
-
-    #[Test]
     public function theApplicationsOwnListIsAskedToo(): void
     {
         $blocked = new class implements ReservedUsernamesInterface {
@@ -121,8 +107,6 @@ final class UsernamesTest extends TestCase
             '{"usernamePrefix":""}' => static fn(): IamConfig => new IamConfig(usernamePrefix: ''),
             '{"usernameRandomLength":3}' => static fn(): IamConfig => new IamConfig(usernameRandomLength: 3),
             '{"usernameLongest":9}' => static fn(): IamConfig => new IamConfig(usernameLongest: 9),
-            '{"reservedUsernames":[""]}' => static fn(): IamConfig => new IamConfig(reservedUsernames: ['']),
-            '{"reservedUsernames":[5]}' => static fn(): IamConfig => new IamConfig(reservedUsernames: [5]),
         ];
 
         foreach ($unusable as $wrong => $build) {

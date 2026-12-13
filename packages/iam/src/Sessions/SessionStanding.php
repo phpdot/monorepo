@@ -11,11 +11,13 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Sessions;
 
+use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Realtime\SocketStandingInterface;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
 
 #[Scoped]
+#[Binds(SocketStandingInterface::class)]
 final readonly class SessionStanding implements SocketStandingInterface
 {
     public const string ATTRIBUTE = 'session';

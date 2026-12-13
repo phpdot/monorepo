@@ -12,16 +12,12 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authentication;
 
-use PHPdot\Container\Attribute\Binds;
-use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Iam\Authentication\Contract\SignInCutoffInterface;
 use PHPdot\Iam\Config\IamConfig;
 use Psr\Clock\ClockInterface;
 use Psr\SimpleCache\CacheInterface;
 use Symfony\Component\Clock\NativeClock;
 
-#[Singleton]
-#[Binds(SignInCutoffInterface::class)]
 final readonly class CacheSignInCutoff implements SignInCutoffInterface
 {
     public function __construct(

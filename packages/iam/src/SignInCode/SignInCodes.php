@@ -305,13 +305,13 @@ final readonly class SignInCodes
     }
 
     /**
-     * What names one waiting sign-in: who it is for, the moment it began and the device it began on.
+     * What names one waiting sign-in: who it is for, its random id and the device it began on.
      */
     private static function marker(PendingAuth $waiting): string
     {
         $device = $waiting->attributes[self::DEVICE] ?? null;
 
-        return $waiting->identity->type() . "\0" . self::id($waiting) . "\0" . sprintf('%.6F', $waiting->began) . "\0" . (is_string($device) ? $device : '');
+        return $waiting->identity->type() . "\0" . self::id($waiting) . "\0" . $waiting->id . "\0" . (is_string($device) ? $device : '');
     }
 
     /**

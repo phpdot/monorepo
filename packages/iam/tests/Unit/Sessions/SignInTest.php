@@ -37,6 +37,7 @@ use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
 use PHPdot\Iam\Tests\Support\IamTables;
 use PHPdot\Iam\Tests\Support\RecordingTracer;
+use PHPdot\Iam\Tests\Support\StandingAccounts;
 use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPdot\Iam\Tests\Unit\Authentication\ArraySession;
 use PHPdot\Iam\Tests\Unit\Authentication\MemoryPendingAuthStore;
@@ -111,7 +112,7 @@ final class SignInTest extends TestCase
         };
         $this->reconstructor = $reconstructor;
         $this->tokens = $tokens;
-        $revalidator = new StandingRevalidator($this->session, $this->registry, $config);
+        $revalidator = new StandingRevalidator($this->session, $this->registry, $config, new StandingAccounts());
         $this->authenticator = new SessionAuthenticator($this->session, $reconstructor, new MemoryPendingAuthStore(), $revalidator);
         $this->devices = new SignedInDevices($this->registry, $tokens, $store, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), new IamConfig(), clock: $this->clock), clock: $this->clock);
         $this->signIn = new SignIn(
@@ -378,10 +379,10 @@ final class SignInTest extends TestCase
         self::assertSame([], $this->registry->devices('ada', 'user', self::BROWSER));
         self::assertSame(self::BROWSER, $this->scope->current()?->id);
 
-        $wrapped = new StandingRevalidator($this->session, $this->registry, new IamConfig(), new TrustingRevalidator());
+        $wrapped = new StandingRevalidator($this->session, $this->registry, new IamConfig(), new StandingAccounts());
         $checked = new SignIn($this->session, $this->authenticator, $this->registry, $this->devices, $this->known, $this->scope, $this->reconstructor, new IamConfig(), $this->tokens, $wrapped, null, clock: $this->clock);
 
-        self::assertNotNull($checked->enter(new UserIdentity('ada'), 'password'), 'trusting inside the standing check is the default and is fine');
+        self::assertNotNull($checked->enter(new UserIdentity('ada'), 'password'), 'the session and the account both stand');
     }
 
     #[Test]

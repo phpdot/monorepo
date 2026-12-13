@@ -53,6 +53,8 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
 
     private const string BEGAN_KEY = '_pending_auth.began';
 
+    private const string WAITING_KEY = '_pending_auth.waiting';
+
     public function __construct(
         private SessionInterface $session,
         private IdentityReconstructorInterface $reconstructor,
@@ -69,6 +71,7 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
         $this->session->set(self::TRIES_KEY, $pending->tries);
         $this->session->set(self::ACCOUNT_KEY, $pending->account);
         $this->session->set(self::BEGAN_KEY, sprintf('%.6F', $pending->began));
+        $this->session->set(self::WAITING_KEY, $pending->id);
 
         if ($pending->expiresAt !== null) {
             $this->session->set(self::EXPIRES_KEY, $pending->expiresAt->format(DateTimeInterface::ATOM));
@@ -118,6 +121,12 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
             return null;
         }
 
+        $waiting = $this->session->has(self::WAITING_KEY) ? $this->session->get(self::WAITING_KEY) : '';
+
+        if (!is_string($waiting) || preg_match('/^([0-9a-f]{32})?$/D', $waiting) !== 1) {
+            return null;
+        }
+
         $attributes = $this->stringKeyed($this->session->get(self::ATTRIBUTES_KEY));
 
         $expiresAt = null;
@@ -149,6 +158,7 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
             $tries,
             $account,
             (float) $began,
+            $waiting,
         );
     }
 
@@ -165,6 +175,7 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
             self::TRIES_KEY,
             self::ACCOUNT_KEY,
             self::BEGAN_KEY,
+            self::WAITING_KEY,
         ] as $key) {
             $this->session->remove($key);
         }

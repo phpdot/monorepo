@@ -173,6 +173,7 @@ final readonly class AuthenticationEngine
             0,
             $account,
             $began,
+            bin2hex(random_bytes(16)),
         );
         $this->store->put($pending);
 
@@ -274,6 +275,7 @@ final readonly class AuthenticationEngine
             $pending->tries,
             $pending->account,
             $pending->began,
+            $pending->id,
         );
         $this->store->put($rebuilt);
 

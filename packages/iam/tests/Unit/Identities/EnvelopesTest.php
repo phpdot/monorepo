@@ -15,18 +15,18 @@ use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Event\EnvelopeFactoryInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Contracts\Security\ActorRunnerInterface;
+use PHPdot\Event\Envelope\EnvelopeFactory;
 use PHPdot\Iam\Exception\NoIdentityException;
 use PHPdot\Iam\Exception\UnknownActorException;
 use PHPdot\Iam\Identities\Actor;
 use PHPdot\Iam\Identities\ActorRunner;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
-use PHPdot\Iam\Identities\CurrentEnvelopes;
+use PHPdot\Iam\Identities\CurrentActor;
 use PHPdot\Iam\Identities\IdentityContext;
 use PHPdot\Iam\Identities\Types\ClientIdentity;
 use PHPdot\Iam\Identities\Types\CliIdentity;
 use PHPdot\Iam\Identities\Types\GuestIdentity;
 use PHPdot\Iam\Identities\Types\UserIdentity;
-use PHPdot\Iam\Tests\Support\ArrayContainer;
 use PHPdot\Iam\Tests\Support\FrozenClock;
 use PHPdot\Logs\CoreTracer;
 use PHPdot\Logs\NullWriter;
@@ -42,7 +42,7 @@ final class EnvelopesTest extends TestCase
     public function anEnvelopeCarriesWhoIsRunningWhenAndTheTrace(): void
     {
         $tracer = new CoreTracer(new ScopeManager(new ArrayContextProvider()), new NullWriter());
-        $envelopes = $this->envelopes(new UserIdentity(42), new ArrayContainer([TracerInterface::class => $tracer]));
+        $envelopes = $this->envelopes(new UserIdentity(42), $tracer);
 
         self::assertInstanceOf(EnvelopeFactoryInterface::class, $envelopes);
 
@@ -60,7 +60,6 @@ final class EnvelopesTest extends TestCase
     public function withoutATracerTheEnvelopeBelongsToNoTrace(): void
     {
         self::assertSame('', $this->envelopes(new UserIdentity(42), null)->seal()->traceparent);
-        self::assertSame('', $this->envelopes(new UserIdentity(42), new ArrayContainer([]))->seal()->traceparent);
     }
 
     #[Test]
@@ -156,11 +155,14 @@ final class EnvelopesTest extends TestCase
         self::assertFalse($ran);
     }
 
-    private function envelopes(IdentityInterface|null $identity, ArrayContainer|null $container): CurrentEnvelopes
+    /**
+     * event's envelope factory, told who is acting by iam.
+     */
+    private function envelopes(IdentityInterface|null $identity, TracerInterface|null $tracer): EnvelopeFactory
     {
         $context = new IdentityContext();
         $context->setCurrent($identity);
 
-        return new CurrentEnvelopes($context, $container, clock: new FrozenClock(1796810400));
+        return new EnvelopeFactory(new FrozenClock(1796810400), new CurrentActor($context), $tracer);
     }
 }

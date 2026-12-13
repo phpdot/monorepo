@@ -123,6 +123,31 @@ final class SessionPendingAuthStoreTest extends TestCase
     }
 
     #[Test]
+    public function theWaitingSignInKeepsItsRandomId(): void
+    {
+        $session = new ArraySession();
+        $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
+        $id = bin2hex(random_bytes(16));
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, id: $id));
+
+        self::assertSame($id, $store->get()?->id);
+
+        foreach (['short', str_repeat('Z', 32), 7] as $unreadable) {
+            $session->set('_pending_auth.waiting', $unreadable);
+
+            self::assertNull($store->get());
+        }
+
+        $session->remove('_pending_auth.waiting');
+
+        self::assertSame('', self::pending($store)->id, 'a sign-in begun before its id was kept is named by nothing');
+
+        $store->clear();
+
+        self::assertFalse($session->has('_pending_auth.waiting'));
+    }
+
+    #[Test]
     public function whenTheSignInBeganIsKeptToTheMicrosecond(): void
     {
         $session = new ArraySession();

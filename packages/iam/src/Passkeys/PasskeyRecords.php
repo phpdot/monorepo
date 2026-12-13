@@ -106,7 +106,7 @@ final class PasskeyRecords implements CredentialRecordRepositoryInterface
     /**
      * @return array{id: string, type: string}|null
      */
-    private static function identity(string $userHandle): array|null
+    public static function identity(string $userHandle): array|null
     {
         try {
             $raw = Base64Url::decode($userHandle);

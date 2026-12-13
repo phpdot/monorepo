@@ -32,6 +32,8 @@ final readonly class PendingAuth
      * @param string $account The throttle key the sign-in began under, cleared when the whole sign-in is done; empty when none is kept
      * @param float $began When the sign-in began, in epoch seconds with the fraction; 0 when it was not kept
      * @param int $tries Wrong proofs given since the sign-in began; they belong to the whole sign-in, not to one step
+     * @param string $id A random id naming this one waiting sign-in, given when it began and kept through its steps;
+     *                   two sign-ins begun in the same instant are still two; empty when it was not kept
      */
     public function __construct(
         public IdentityInterface $identity,
@@ -43,6 +45,7 @@ final readonly class PendingAuth
         public int $tries = 0,
         public string $account = '',
         public float $began = 0.0,
+        public string $id = '',
     ) {
         if ($began < 0.0) {
             throw new InvalidRequirementException('PendingAuth cannot have begun before the epoch.');
@@ -98,6 +101,7 @@ final readonly class PendingAuth
             $this->tries,
             $this->account,
             $this->began,
+            $this->id,
         );
     }
 
@@ -116,6 +120,7 @@ final readonly class PendingAuth
             $this->tries + 1,
             $this->account,
             $this->began,
+            $this->id,
         );
     }
 }

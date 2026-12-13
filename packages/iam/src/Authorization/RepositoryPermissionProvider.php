@@ -14,11 +14,15 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authorization;
 
+use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Iam\Authorization\Contract\AssignmentRepositoryInterface;
 use PHPdot\Iam\Authorization\Contract\PermissionProviderInterface;
 use PHPdot\Iam\Authorization\Contract\RoleRepositoryInterface;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 
+#[Scoped]
+#[Binds(PermissionProviderInterface::class)]
 final readonly class RepositoryPermissionProvider implements PermissionProviderInterface
 {
     public function __construct(

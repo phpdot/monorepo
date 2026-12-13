@@ -607,16 +607,37 @@ final class AuthenticationEngineTest extends TestCase
 
         $engine->attempt(new PasswordCredentials('alice', 'pw'));
         $began = (float) $clock->at;
+        $id = $store->get()?->id;
         $clock->pass(5);
         $engine->attempt(new OtpCredentials('wrong'));
 
         self::assertSame($began, $store->get()?->began);
+        self::assertSame($id, $store->get()->id);
 
         $clock->pass(5);
         $engine->attempt(new OtpCredentials('correct'));
 
         self::assertSame($began, $store->get()->began, 'the next step is the same sign-in');
+        self::assertSame($id, $store->get()->id, 'the next step is the same sign-in');
         self::assertTrue($engine->attempt(new EmailCredentials('token'))->isAuthenticated());
+    }
+
+    #[Test]
+    public function twoSignInsBegunInTheSameInstantAreStillTwo(): void
+    {
+        $alice = new UserIdentity('alice');
+        $clock = new FrozenClock(1_800_000_000);
+        $ids = [];
+
+        foreach ([1, 2] as $_) {
+            $store = new MemoryPendingAuthStore();
+            $this->engine([$this->passwordStage($alice), $this->emailStage($alice)], $this->policy(new RequirementSet([new Requirement('email')])), $store, $clock)
+                ->attempt(new PasswordCredentials('alice', 'pw'));
+            $ids[] = $store->get()?->id;
+        }
+
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', (string) $ids[0]);
+        self::assertNotSame($ids[0], $ids[1]);
     }
 
     #[Test]

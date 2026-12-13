@@ -20,6 +20,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authorization;
 
+use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Pagination\Paginator;
 use PHPdot\Iam\Authorization\Contract\PermissionCatalogInterface;
 use PHPdot\Iam\Authorization\Contract\RoleRepositoryInterface;
@@ -35,6 +37,8 @@ use PHPdot\Iam\Exception\MemoryStorageException;
 use PHPdot\Iam\Exception\SystemRoleException;
 use PHPdot\Iam\Exception\UnknownRoleException;
 
+#[Scoped]
+#[Binds(RoleRepositoryInterface::class)]
 final readonly class SeedRoleRepository implements RoleRepositoryInterface
 {
     private const int ROOT_ID = 1;

@@ -13,13 +13,9 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authentication;
 
-use PHPdot\Container\Attribute\Binds;
-use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Iam\Authentication\Contract\IdentityRevalidatorInterface;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 
-#[Singleton]
-#[Binds(IdentityRevalidatorInterface::class)]
 final readonly class TrustingRevalidator implements IdentityRevalidatorInterface
 {
     public function revalidate(IdentityInterface $identity): bool

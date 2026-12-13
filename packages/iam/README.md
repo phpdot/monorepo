@@ -184,8 +184,9 @@ answering no.
 
 Where only text travels, an identity is written as `Identities\Actor::key()` writes it —
 `user:42`, `client:key-7`, `cli:cli`, `guest` — and read back with `Actor::identity()`.
-`Identities\CurrentEnvelopes` is bound to `PHPdot\Contracts\Event\EnvelopeFactoryInterface`: it
-seals a background event's envelope with that key, the time and the current trace.
+`Identities\CurrentActor` is bound to `PHPdot\Contracts\Security\CurrentActorInterface`: phpdot/event's
+envelope factory asks it who is acting, and seals a background event's envelope with that key, the time and the
+current trace. Without iam the factory names `system`.
 
 `Identities\ActorRunner` is bound to `PHPdot\Contracts\Security\ActorRunnerInterface`:
 `runAs('user:42', $work)` runs the work as that actor and puts back whoever was running before,
@@ -215,15 +216,15 @@ unspent, and the next request raises it again. With nothing bound the three run 
 
 ```php
 $usernames->shaped($name);      // lower-case letters, digits, hyphens; 3–39; no hyphen at either end
-$usernames->reserved($name);    // generated-looking, a reserved word (hyphens aside), or on the application's list
+$usernames->reserved($name);    // generated-looking, or on the application's list
 $usernames->generated($name);   // born with the account, never chosen
 $usernames->random();           // "u-k7m3p9xq"
 ```
 
-Lengths, the prefix and the reserved words come from the `iam` configuration
-(`usernameShortest`, `usernameLongest`, `usernamePrefix`, `usernameRandomLength`,
-`reservedUsernames`). An application that keeps more reserved names binds
-`Identities\Contract\ReservedUsernamesInterface`.
+Lengths and the prefix come from the `iam` configuration (`usernameShortest`, `usernameLongest`,
+`usernamePrefix`, `usernameRandomLength`). The reserved names are the application's: it binds
+`Identities\Contract\ReservedUsernamesInterface`, kept where it keeps them (a table seeded with the words its own
+addresses use).
 
 ## Devices, sessions and remember-me
 
@@ -294,6 +295,21 @@ $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed')
 
 ## Signing in
 
+In a phpdot application the package's provider (`IamDefinitions`) builds the engine from `config/iam.php`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `stages` | `['password', 'device']` | The stages a sign-in may go through, by factor: `password`, `device` (the mailed code), `totp`, `backup`, `passkey`, `provider` |
+| `policy` | `new-device` | What is asked after the identifying step: `new-device` asks a device iam does not know for a mailed code (`Devices\NewDevicePolicy`); `none` asks nothing |
+| `throttle` | `standard` | `standard` is `SignInThrottle` (phpdot/rate-limit, or the boot stops); `none` only by name |
+| `cutoffStore` | `null` | The phpdot/cache store cut-offs are kept in; `null` is the cache's default. Never `array`: every worker must see a mark |
+| `discoveryPaths` | `[]` | The folders scanned for each app's `Permissions.php`, by the permission catalog and by `iam:permission:sync` |
+
+The application binds who its people are (`CredentialsProviderInterface`, `IdentityReconstructorInterface`), how a
+code is mailed (`CodeDeliveryInterface`), whether an account still stands
+(`Authentication\Contract\AccountStandingInterface`) and its reserved usernames. With phpdot/webauthn installed,
+`Passkeys\PasskeyIdentities` answers webauthn's `WebauthnIdentityProviderInterface` from iam's own passkey handles.
+
 ```php
 $engine = new AuthenticationEngine($stages, $policy, $pendingStore, $clock, pendingTtl: 300, throttle: $throttle, pendingTries: 5, cutoff: $cutoff);
 
@@ -323,9 +339,12 @@ $result = $engine->attempt(new PasswordCredentials($email, $password));
   cache) and a sign-in that is waiting for a step is ended, unread, once the identity was marked after it began.
   `SignedInDevices::signOutAll()` makes the mark; call `mark()` yourself wherever what a waiting sign-in proved
   stops being true, such as a changed password. A mark is kept for `cutoffSeconds` (900).
-- **`Sessions\SignIn::enter()`** registers the session. Bind `IdentityRevalidatorInterface` to
-  `Sessions\StandingRevalidator` first: while the trusting revalidator is bound, `enter()` throws
+- **`Sessions\SignIn::enter()`** registers the session. `IdentityRevalidatorInterface` must be
+  `Sessions\StandingRevalidator`, which the provider binds: it asks the registry whether the session stands and the
+  application's `AccountStandingInterface` whether the account does. With any other revalidator `enter()` throws
   `Exception\SessionsNotChecked`, because an ended session would keep working.
+- **Each waiting sign-in has a random id** (`PendingAuth::$id`), given when it begins and kept through its steps: two
+  sign-ins begun in the same instant are still two. A code sent for one is never taken as sent for another.
 - **The words of a failure.** `translations/en/iam.php` holds English text for every reason a result fails with,
   as `iam.errors.<reason>` (`iam.errors.throttled`, `iam.errors.code_expired`, …). With `phpdot/package` the
   translator reads it by itself, and an application replaces any of them by defining the same key.

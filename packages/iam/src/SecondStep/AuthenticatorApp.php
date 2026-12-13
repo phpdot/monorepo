@@ -28,6 +28,7 @@ final readonly class AuthenticatorApp
 
     public function __construct(
         private IamConfig $config,
+        private OtpFactory $otp = new OtpFactory(),
     ) {}
 
     /**
@@ -35,7 +36,7 @@ final readonly class AuthenticatorApp
      */
     public function secret(): string
     {
-        return new OtpFactory()->generateSecret(20)->toBase32();
+        return $this->otp->generateSecret(20)->toBase32();
     }
 
     /**
@@ -74,7 +75,7 @@ final readonly class AuthenticatorApp
     private function totp(#[SensitiveParameter] string $secret): Totp|null
     {
         try {
-            return $secret === '' ? null : new OtpFactory()->totp(Secret::fromBase32($secret), period: self::PERIOD);
+            return $secret === '' ? null : $this->otp->totp(Secret::fromBase32($secret), period: self::PERIOD);
         } catch (OtpException) {
             return null;
         }

@@ -18,9 +18,20 @@ use PHPdot\Container\Attribute\Config;
 final readonly class IamConfig
 {
     /**
-     * @var list<string>
+     * The policies a project chooses by name: none asks only for the identifying step; new-device asks a device it
+     * does not know for a mailed code.
      */
-    public array $reservedUsernames;
+    public const array POLICIES = ['none', 'new-device'];
+
+    /**
+     * The sign-in throttles by name: standard counts attempts over phpdot/rate-limit; none only by explicit choice.
+     */
+    public const array THROTTLES = ['standard', 'none'];
+
+    /**
+     * The stages a sign-in may go through, by the factor each proves.
+     */
+    public const array STAGES = ['password', 'device', 'totp', 'backup', 'passkey', 'provider'];
 
     /**
      * @param string $signInRoute The name of the sign-in route a remembered browser is sent to when it signs out
@@ -28,7 +39,6 @@ final readonly class IamConfig
      * @param int $usernameLongest The most characters a username may have
      * @param string $usernamePrefix What every generated username starts with; a name that starts with it is nobody's to choose
      * @param int $usernameRandomLength How many random characters follow the prefix
-     * @param array<array-key, mixed> $reservedUsernames Names nobody may take, such as the words the site's own addresses use; hyphens are ignored when comparing
      * @param string $deviceCookie The name of the signed device cookie
      * @param int $deviceCookieDays How long the device cookie lives
      * @param string $tablePrefix What the names of iam's own tables start with: `iam_`, `auth.iam_`, or `auth.` alone for `auth.sessions`
@@ -54,7 +64,14 @@ final readonly class IamConfig
      * @param int $cutoffSeconds How long a sign-in cut-off is kept; longer than any sign-in may wait
      * @param string $signOutRoute The name of the sign-out route; a remembered browser posting to it is not signed back in first. None when empty
      * @param string $homeRoute The name of the route someone already signed in is sent to from a door meant for the guest
-     * @param list<string> $discoveryPaths The absolute folders iam:permission:sync scans for the declared permissions and policies
+     * @param list<string> $discoveryPaths The absolute folders scanned for the declared permissions and policies (each app's
+     *                                     Permissions.php), by the permission catalog and by iam:permission:sync
+     * @param string $policy What a sign-in asks after the identifying step: none or new-device
+     * @param string $throttle How sign-in attempts are counted: standard (phpdot/rate-limit) or none
+     * @param list<string> $stages The stages a sign-in may go through, by factor: password, device (the mailed code),
+     *                             totp, backup, passkey, provider
+     * @param string|null $cutoffStore The phpdot/cache store sign-in cut-offs are kept in; null is the cache's default.
+     *                                 Shared by every worker and server, never array
      *
      * @throws InvalidArgumentException When a value cannot be used
      */
@@ -64,7 +81,6 @@ final readonly class IamConfig
         public int $usernameLongest = 39,
         public string $usernamePrefix = 'u-',
         public int $usernameRandomLength = 8,
-        array $reservedUsernames = [],
         public string $deviceCookie = '__Host-device',
         public int $deviceCookieDays = 400,
         public string $tablePrefix = 'iam_',
@@ -91,7 +107,19 @@ final readonly class IamConfig
         public int $signInLinkSeconds = 600,
         public string $homeRoute = 'home',
         public array $discoveryPaths = [],
+        public string $policy = 'new-device',
+        public string $throttle = 'standard',
+        public array $stages = ['password', 'device'],
+        public string|null $cutoffStore = null,
     ) {
+        if (!in_array($policy, self::POLICIES, true) || !in_array($throttle, self::THROTTLES, true)) {
+            throw new InvalidArgumentException('iam: the policy is one of ' . implode(', ', self::POLICIES) . ', the throttle one of ' . implode(', ', self::THROTTLES) . '.');
+        }
+
+        if ($stages === [] || array_diff($stages, self::STAGES) !== []) {
+            throw new InvalidArgumentException('iam: the sign-in names at least one stage, each one of ' . implode(', ', self::STAGES) . '.');
+        }
+
         if ($signInLinkSeconds < 1) {
             throw new InvalidArgumentException('iam: a waiting sign-in link is kept for at least a second.');
         }
@@ -149,17 +177,5 @@ final readonly class IamConfig
         if ($generated < $usernameShortest || $generated > $usernameLongest) {
             throw new InvalidArgumentException('iam: a generated username must itself be of an allowed length.');
         }
-
-        $words = [];
-
-        foreach ($reservedUsernames as $word) {
-            if (!is_string($word) || $word === '') {
-                throw new InvalidArgumentException('iam: each reserved username is a non-empty word.');
-            }
-
-            $words[] = $word;
-        }
-
-        $this->reservedUsernames = $words;
     }
 }

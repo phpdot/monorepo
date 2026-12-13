@@ -23,7 +23,8 @@ final readonly class Usernames
 
     /**
      * @param IamConfig $config
-     * @param ContainerInterface|null $container Asked for a ReservedUsernamesInterface, when the application keeps more reserved names
+     * @param ContainerInterface|null $container Asked for the ReservedUsernamesInterface the application binds over its
+     *                                           own list (a table, seeded with the words its addresses use)
      */
     public function __construct(
         private IamConfig $config,
@@ -42,21 +43,12 @@ final readonly class Usernames
     }
 
     /**
-     * Whether nobody may choose the name: it looks like a generated one, it is a reserved word
-     * (hyphens aside), or the application's own list holds it.
+     * Whether nobody may choose the name: it looks like a generated one, or the application's list holds it.
      */
     public function reserved(string $name): bool
     {
         if ($this->generated($name)) {
             return true;
-        }
-
-        $bare = str_replace('-', '', $name);
-
-        foreach ($this->config->reservedUsernames as $word) {
-            if (str_replace('-', '', $word) === $bare) {
-                return true;
-            }
         }
 
         $more = $this->container?->has(ReservedUsernamesInterface::class) === true ? $this->container->get(ReservedUsernamesInterface::class) : null;

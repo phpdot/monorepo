@@ -17,6 +17,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authorization;
 
+use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Pagination\Paginator;
 use PHPdot\Iam\Authorization\Contract\AssignmentRepositoryInterface;
 use PHPdot\Iam\Authorization\DTO\AssignmentEntityDTO;
@@ -31,6 +33,8 @@ use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Identities\Types\CliIdentity;
 use PHPdot\Iam\Identities\Types\GuestIdentity;
 
+#[Scoped]
+#[Binds(AssignmentRepositoryInterface::class)]
 final readonly class SeedAssignmentRepository implements AssignmentRepositoryInterface
 {
     /**

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * On every request, a signed-in identity is valid only while its registered session stands. Activity is noted when it is due. Whatever else decides that a person may stay — still active, still confirmed — is asked of the revalidator it wraps.
+ * On every request, a signed-in identity is valid only while its registered session stands. Activity is noted when it is due. Whether the account itself still stands (not disabled, locked or deleted) is asked of the application's AccountStandingInterface.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -13,8 +13,8 @@ namespace PHPdot\Iam\Sessions;
 
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Session\SessionInterface;
+use PHPdot\Iam\Authentication\Contract\AccountStandingInterface;
 use PHPdot\Iam\Authentication\Contract\IdentityRevalidatorInterface;
-use PHPdot\Iam\Authentication\TrustingRevalidator;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
@@ -26,7 +26,7 @@ final readonly class StandingRevalidator implements IdentityRevalidatorInterface
         private SessionInterface $session,
         private SessionRegistryInterface $registry,
         private IamConfig $config,
-        private IdentityRevalidatorInterface $inner = new TrustingRevalidator(),
+        private AccountStandingInterface $account,
     ) {}
 
     public function revalidate(IdentityInterface $identity): bool
@@ -39,7 +39,7 @@ final readonly class StandingRevalidator implements IdentityRevalidatorInterface
 
         $due = $this->registry->stands($registered, (string) $identity->id(), $identity->type());
 
-        if ($due === null || !$this->inner->revalidate($identity)) {
+        if ($due === null || !$this->account->stands($identity)) {
             return false;
         }
 

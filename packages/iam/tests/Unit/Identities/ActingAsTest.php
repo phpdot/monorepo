@@ -14,9 +14,10 @@ namespace PHPdot\Iam\Tests\Unit\Identities;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Container\ContextProviderInterface;
+use PHPdot\Event\Envelope\EnvelopeFactory;
 use PHPdot\Iam\Identities\Actor;
 use PHPdot\Iam\Identities\ActorRunner;
-use PHPdot\Iam\Identities\CurrentEnvelopes;
+use PHPdot\Iam\Identities\CurrentActor;
 use PHPdot\Iam\Identities\IdentityContext;
 use PHPdot\Iam\Identities\Types\CliIdentity;
 use PHPdot\Iam\Identities\Types\UserIdentity;
@@ -86,7 +87,7 @@ final class ActingAsTest extends TestCase
     {
         $context = $this->context(new ArrayContextProvider());
         $context->setCurrent(new CliIdentity());
-        $envelopes = new CurrentEnvelopes($context, null, clock: new FrozenClock(1796810400));
+        $envelopes = new EnvelopeFactory(new FrozenClock(1796810400), new CurrentActor($context));
 
         $during = new ActorRunner($context)->runAs('user:42', static fn(): string|null => $envelopes->seal()->actor_id);
 

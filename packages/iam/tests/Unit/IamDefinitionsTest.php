@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
+namespace PHPdot\Iam\Tests\Unit;
+
+use PHPdot\Config\Configuration;
+use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\ContainerBuilder;
+use PHPdot\Contracts\Realtime\SocketStandingInterface;
+use PHPdot\Contracts\Security\CurrentActorInterface;
+use PHPdot\Iam\Authentication\AllowAfterIdentificationPolicy;
+use PHPdot\Iam\Authentication\CacheSignInCutoff;
+use PHPdot\Iam\Authentication\Contract\AuthenticationPolicyInterface;
+use PHPdot\Iam\Authentication\Contract\IdentityReconstructorInterface;
+use PHPdot\Iam\Authentication\Contract\IdentityRevalidatorInterface;
+use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
+use PHPdot\Iam\Authentication\Contract\SignInCutoffInterface;
+use PHPdot\Iam\Authentication\NullThrottle;
+use PHPdot\Iam\Authorization\Contract\PermissionCatalogInterface;
+use PHPdot\Iam\Exception\IamException;
+use PHPdot\Iam\IamDefinitions;
+use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
+use PHPdot\Iam\Identities\CurrentActor;
+use PHPdot\Iam\Identities\Types\UserIdentity;
+use PHPdot\Iam\Sessions\SessionStanding;
+use PHPdot\Iam\Tests\Support\ArrayCache;
+use PHPdot\Package\PackageManager;
+use PHPdot\WebAuthn\Authentication\WebauthnIdentityProviderInterface;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+use ReflectionClass;
+
+final class IamDefinitionsTest extends TestCase
+{
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir() . '/phpdot_iam_definitions_' . uniqid();
+        mkdir($this->dir);
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->dir));
+    }
+
+    #[Test]
+    public function aSignInWithoutAThrottleOrASecondAskIsOnlyByName(): void
+    {
+        $container = $this->container(['throttle' => 'none', 'policy' => 'none']);
+
+        self::assertInstanceOf(NullThrottle::class, $container->get(LoginThrottleInterface::class));
+        self::assertInstanceOf(AllowAfterIdentificationPolicy::class, $container->get(AuthenticationPolicyInterface::class));
+    }
+
+    #[Test]
+    public function cutOffsAreKeptInTheNamedStore(): void
+    {
+        $store = new ArrayCache(static fn(): int => 1_800_000_000);
+        $cutoff = $this->container(['cutoffStore' => 'shared'], ['cache.shared' => $store], ['stores' => ['shared' => ['driver' => 'array']]])->get(SignInCutoffInterface::class);
+
+        self::assertInstanceOf(CacheSignInCutoff::class, $cutoff);
+
+        $cutoff->mark('ada', 'user');
+
+        self::assertCount(1, $store->kept);
+    }
+
+    #[Test]
+    public function aCutOffStoreTheProjectDoesNotDefineStopsTheBoot(): void
+    {
+        $this->expectException(IamException::class);
+        $this->expectExceptionMessage("the cache store 'shared', which config/cache.php does not define");
+
+        $this->container(['cutoffStore' => 'shared']);
+    }
+
+    #[Test]
+    public function withoutTheApplicationsAccountStandingNoSignedInIdentityIsRevalidated(): void
+    {
+        $this->expectException(IamException::class);
+        $this->expectExceptionMessage('AccountStandingInterface');
+
+        $this->container([])->get(IdentityRevalidatorInterface::class);
+    }
+
+    #[Test]
+    public function thePermissionCatalogIsDiscoveredFromTheConfiguredFolders(): void
+    {
+        $catalog = $this->container(['discoveryPaths' => [$this->dir]])->get(PermissionCatalogInterface::class);
+
+        self::assertInstanceOf(PermissionCatalogInterface::class, $catalog);
+        self::assertSame([], $catalog->all(), 'no Permissions.php under the folder, no permission');
+    }
+
+    #[Test]
+    public function aPasskeysHandleMapsBackToItsIdentity(): void
+    {
+        $identities = $this->container([], [IdentityReconstructorInterface::class => new class implements IdentityReconstructorInterface {
+            public function reconstruct(int|string|null $id, string $type): IdentityInterface
+            {
+                return new UserIdentity((string) $id);
+            }
+        }])->get(WebauthnIdentityProviderInterface::class);
+
+        self::assertInstanceOf(WebauthnIdentityProviderInterface::class, $identities);
+
+        $user = $identities->webauthnUserFor(new UserIdentity('ada'));
+
+        self::assertNotNull($user);
+        self::assertSame('ada', $identities->identityForUserHandle($user->handle)?->id());
+        self::assertNull($identities->identityForUserHandle('not-a-handle'));
+    }
+
+    #[Test]
+    public function iamAnswersWhoIsActingAndWhetherASocketsSessionStands(): void
+    {
+        self::assertSame(CurrentActorInterface::class, new ReflectionClass(CurrentActor::class)->getAttributes(Binds::class)[0]->newInstance()->interface);
+        self::assertSame(SocketStandingInterface::class, new ReflectionClass(SessionStanding::class)->getAttributes(Binds::class)[0]->newInstance()->interface);
+    }
+
+    /**
+     * @param array<string, mixed> $iam
+     * @param array<string, object> $bound
+     * @param array<string, mixed> $cache
+     */
+    private function container(array $iam, array $bound = [], array $cache = []): ContainerInterface
+    {
+        file_put_contents($this->dir . '/iam.php', '<?php return ' . var_export($iam, true) . ';');
+        file_put_contents($this->dir . '/cache.php', '<?php return ' . var_export($cache, true) . ';');
+
+        return new ContainerBuilder()
+            ->addDefinitions([...IamDefinitions::definitions(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest()), ...$bound])
+            ->build();
+    }
+}
