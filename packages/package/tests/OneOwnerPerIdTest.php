@@ -134,6 +134,51 @@ final class OneOwnerPerIdTest extends TestCase
     }
 
     #[Test]
+    public function aBrokenKeptFileNamesTheWayOutThatNeedsNoConsole(): void
+    {
+        $manager = $this->rebuilt(['acme/base' => []]);
+        $manager->cache('greetings', ['hello']);
+        file_put_contents($manager->cachePath() . '/greetings.php', "<?php\n\nreturn ['half");
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('cannot be read: run vendor/bin/package optimize:clear');
+
+        $manager->cached('greetings');
+    }
+
+    #[Test]
+    public function aDiscoverysNameNeverLeavesTheFolder(): void
+    {
+        $manager = $this->rebuilt(['acme/base' => []]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage("'../outside' must be letters");
+
+        $manager->cache('../outside', ['escaped']);
+    }
+
+    #[Test]
+    public function aListedDiscoveryThatIsGoneStopsOptimize(): void
+    {
+        $manager = $this->rebuilt(['acme/base' => []]);
+        $manifest = require $this->basePath . '/vendor/phpdot/manifest.php';
+        self::assertIsArray($manifest);
+        $packages = $manifest['packages'] ?? null;
+        self::assertIsArray($packages);
+        $base = $packages['acme/base'] ?? null;
+        self::assertIsArray($base);
+        $base['discoveries'] = [...(is_array($base['discoveries'] ?? null) ? $base['discoveries'] : []), 'Acme\\GoneDiscovery'];
+        $packages['acme/base'] = $base;
+        $manifest['packages'] = $packages;
+        file_put_contents($this->basePath . '/vendor/phpdot/manifest.php', '<?php return ' . var_export($manifest, true) . ';');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage("'Acme\\GoneDiscovery', which is gone");
+
+        $manager->discoveries();
+    }
+
+    #[Test]
     public function everyRebuildClearsWhatOptimizeCached(): void
     {
         $manager = $this->rebuilt(['acme/base' => []]);

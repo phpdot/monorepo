@@ -224,7 +224,7 @@ final class PackageScanner
         $marks = $ref->getAttributes(Definitions::class);
         $definitions = $marks !== [] && $ref->implementsInterface(DefinitionsProviderInterface::class);
         $replaces = $definitions ? $marks[0]->newInstance()->replaces : [];
-        $discovery = $ref->implementsInterface(DiscoveryInterface::class);
+        $discovery = $ref->implementsInterface(DiscoveryInterface::class) && $ref->isInstantiable();
 
         $binds = [];
         foreach ($ref->getAttributes(Binds::class) as $attr) {

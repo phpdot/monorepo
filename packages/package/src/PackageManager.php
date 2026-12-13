@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Package;
 
-use Composer\Autoload\ClassLoader;
 use Composer\InstalledVersions;
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
@@ -28,6 +27,7 @@ use PHPdot\Package\Scanner\PackageScanner;
 use PHPdot\Package\Scanner\ScannedClass;
 use ReflectionClass;
 use RuntimeException;
+use Throwable;
 
 final class PackageManager
 {
@@ -49,21 +49,16 @@ final class PackageManager
      * Create the package manager, auto-detecting the project root when omitted.
      *
      * @param string|null $basePath Absolute path to the project root. When null,
-     *                              auto-detected from the Composer autoloader
-     *                              that resolved this class.
+     *                              the root package Composer installed; the vendor
+     *                              folder is always the root's own.
      * @param list<string> $environments Environment names for config override blocks
      */
     public function __construct(
         null|string $basePath = null,
         private readonly array $environments = ['development', 'production', 'staging'],
     ) {
-        if ($basePath === null) {
-            $this->vendorPath = self::detectVendorPath();
-            $this->basePath = self::detectProjectRoot();
-        } else {
-            $this->basePath = $basePath;
-            $this->vendorPath = $basePath . '/' . self::resolveVendorDir($basePath);
-        }
+        $this->basePath = $basePath ?? self::detectProjectRoot();
+        $this->vendorPath = $this->basePath . '/' . self::resolveVendorDir($this->basePath);
 
         [$configDir, $exclude] = self::readPhpdotExtra($this->basePath);
 
@@ -85,47 +80,6 @@ final class PackageManager
         $resolved = realpath($installPath);
 
         return $resolved !== false ? $resolved : $installPath;
-    }
-
-    /**
-     * Detect the vendor directory from the Composer autoloader that registered
-     * this class. Falls back to the first registered loader when there is only
-     * one. With multiple loaders (e.g. global Composer tools), prefer the one
-     * whose vendor path is an ancestor of this file.
-     *
-     * @return string
-     */
-    private static function detectVendorPath(): string
-    {
-        if (!class_exists(ClassLoader::class)) {
-            throw new RuntimeException(
-                'PackageManager could not auto-detect the project root: Composer autoloader is not loaded. '
-                . 'Pass an explicit $basePath to the constructor.',
-            );
-        }
-
-        $loaders = ClassLoader::getRegisteredLoaders();
-
-        if ($loaders === []) {
-            throw new RuntimeException(
-                'PackageManager could not auto-detect the project root: no Composer autoloader is registered. '
-                . 'Pass an explicit $basePath to the constructor.',
-            );
-        }
-
-        if (count($loaders) === 1) {
-            return array_key_first($loaders);
-        }
-
-        $selfFile = (string) new ReflectionClass(self::class)->getFileName();
-
-        foreach (array_keys($loaders) as $vendorPath) {
-            if (str_starts_with($selfFile, $vendorPath . DIRECTORY_SEPARATOR)) {
-                return $vendorPath;
-            }
-        }
-
-        return array_key_first($loaders);
     }
 
     /**
@@ -241,15 +195,19 @@ final class PackageManager
      */
     public function cached(string $name): array|null
     {
-        $file = $this->cachePath() . '/' . $name . '.php';
+        $file = $this->cachePath() . '/' . self::named($name) . '.php';
 
         if (!is_file($file)) {
             return null;
         }
 
-        $value = (static fn(): mixed => require $file)();
+        try {
+            $value = (static fn(): mixed => require $file)();
+        } catch (Throwable $broken) {
+            throw new RuntimeException("The kept discovery '{$file}' cannot be read: run vendor/bin/package optimize:clear, which needs no console, then optimize again.", 0, $broken);
+        }
 
-        return is_array($value) ? $value : throw new RuntimeException("The cached discovery '{$file}' holds no array. Run optimize again or optimize:clear.");
+        return is_array($value) ? $value : throw new RuntimeException("The kept discovery '{$file}' holds no array: run vendor/bin/package optimize:clear, which needs no console, then optimize again.");
     }
 
     /**
@@ -268,7 +226,7 @@ final class PackageManager
             mkdir($dir, 0o755, true);
         }
 
-        $path = $dir . '/' . $name . '.php';
+        $path = $dir . '/' . self::named($name) . '.php';
         $tmp = $path . '.tmp.' . getmypid();
         file_put_contents($tmp, "<?php\n\nreturn " . var_export($value, true) . ";\n");
         rename($tmp, $path);
@@ -395,12 +353,12 @@ final class PackageManager
             $listed = is_array($info) && is_array($info['discoveries'] ?? null) ? $info['discoveries'] : [];
 
             foreach ($listed as $class) {
-                if (!is_string($class) || !class_exists($class) || !is_subclass_of($class, DiscoveryInterface::class)) {
-                    continue;
+                if (!is_string($class) || !class_exists($class) || !is_subclass_of($class, DiscoveryInterface::class) || !new ReflectionClass($class)->isInstantiable()) {
+                    throw new RuntimeException(sprintf("The manifest lists the discovery '%s', which is gone or cannot be made: run composer dump-autoload.", is_string($class) ? $class : get_debug_type($class)));
                 }
 
                 $discovery = new $class();
-                $name = $discovery->name();
+                $name = self::named($discovery->name());
 
                 if (isset($discoveries[$name])) {
                     throw new RuntimeException(sprintf("Two discoveries keep their result under '%s': %s and %s.", $name, $discoveries[$name]::class, $class));
@@ -984,5 +942,15 @@ final class PackageManager
         if (function_exists('opcache_invalidate')) {
             opcache_invalidate($path, true);
         }
+    }
+
+    /**
+     * A discovery's name, which is also its file's: letters, digits, dots, dashes and underscores only.
+     */
+    private static function named(string $name): string
+    {
+        return preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/D', $name) === 1 && !str_contains($name, '..')
+            ? $name
+            : throw new RuntimeException("A discovery's name becomes a file name: '{$name}' must be letters, digits, dots, dashes and underscores.");
     }
 }
