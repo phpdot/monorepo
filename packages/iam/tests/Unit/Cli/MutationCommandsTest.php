@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Tests\Unit\Cli;
 
+use LogicException;
 use PHPdot\Contracts\Pagination\Paginator;
 use PHPdot\Iam\Authorization\Contract\PermissionRepositoryInterface;
 use PHPdot\Iam\Authorization\Contract\PolicyRepositoryInterface;
 use PHPdot\Iam\Authorization\Contract\RoleManagerInterface;
 use PHPdot\Iam\Authorization\Discovery\DiscoveredPermission;
 use PHPdot\Iam\Authorization\Discovery\DiscoveredPolicy;
-use PHPdot\Iam\Authorization\Discovery\DiscoveryPaths;
 use PHPdot\Iam\Authorization\Discovery\IamScan;
 use PHPdot\Iam\Authorization\DTO\AssignmentSaveDTO;
 use PHPdot\Iam\Authorization\DTO\GrantSaveDTO;
@@ -26,6 +26,7 @@ use PHPdot\Iam\Cli\RoleCreateCommand;
 use PHPdot\Iam\Cli\RoleDeleteCommand;
 use PHPdot\Iam\Cli\RoleGrantCommand;
 use PHPdot\Iam\Cli\UnassignCommand;
+use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Exception\SystemRoleException;
 use PHPdot\Iam\Exception\UnknownPermissionException;
 use PHPUnit\Framework\Attributes\Test;
@@ -175,7 +176,7 @@ final class MutationCommandsTest extends TestCase
 
         $tester = new CommandTester(new PermissionSyncCommand(
             new IamScan(),
-            new DiscoveryPaths([__DIR__ . '/../../Fixtures/Scan/Valid']),
+            new IamConfig(discoveryPaths: [__DIR__ . '/../../Fixtures/Scan/Valid']),
             $permissions,
             $policies,
         ));
@@ -189,6 +190,49 @@ final class MutationCommandsTest extends TestCase
         self::assertStringContainsString('2 added, 0 updated, 1 orphaned', $display);
         self::assertStringContainsString('old.gone.key', $display);
         self::assertStringContainsString('Policies: 2 added, 0 removed', $display);
+    }
+
+    #[Test]
+    public function syncWithNoFolderNamedRefusesBeforeTouchingEitherMirror(): void
+    {
+        $permissions = new class implements PermissionRepositoryInterface {
+            public function sync(array $permissions): array
+            {
+                throw new LogicException('the permission mirror was written');
+            }
+
+            public function search(PermissionsFilterDTO $filter): PermissionsSearchDTO
+            {
+                return new PermissionsSearchDTO(new Paginator([], 0, 20, 1), null, 0);
+            }
+
+            public function find(int $id): null|PermissionEntityDTO
+            {
+                return null;
+            }
+
+            public function exists(PermissionsFilterDTO $filter): bool
+            {
+                return false;
+            }
+        };
+
+        $policies = new class implements PolicyRepositoryInterface {
+            public function sync(array $policies): array
+            {
+                throw new LogicException('the policy mirror was written');
+            }
+
+            public function search(PoliciesFilterDTO $filter): PoliciesSearchDTO
+            {
+                return new PoliciesSearchDTO(new Paginator([], 0, 20, 1), null, 0);
+            }
+        };
+
+        $tester = new CommandTester(new PermissionSyncCommand(new IamScan(), new IamConfig(), $permissions, $policies));
+
+        self::assertSame(Command::FAILURE, $tester->execute([]));
+        self::assertStringContainsString('iam.discoveryPaths names no folder', $tester->getDisplay());
     }
 
     /**

@@ -107,12 +107,16 @@ failed. A message nobody is told about opens none.
 ### Wiring
 
 ```php
-ChangeListeners::class => singleton(fn () => new ChangeListeners([$path . '/protected/Apps'])),
+// config/cdc.php
+return [
+    'paths' => [dirname(__DIR__) . '/protected/Apps'],
+];
 ```
 
-`ChangeListeners` is given the directories to scan; a listener that names a bare table, an
+`ChangeListeners` scans the folders `cdc.paths` names (`CdcConfig`); a listener that names a bare table, an
 unknown action, or whose `__invoke` does not take one `RowChanged` is refused
-there, before any message is taken. Listeners are resolved from the container.
+there, before any message is taken. Listeners are resolved from the container. With no folder
+named, `cdc:drain` refuses to start: it would take every change and tell nobody.
 
 ## Architecture
 

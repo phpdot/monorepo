@@ -13,9 +13,13 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authorization;
 
+use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Iam\Authorization\Contract\PermissionCatalogInterface;
 use PHPdot\Iam\Authorization\Discovery\DiscoveredPermission;
 
+#[Singleton]
+#[Binds(PermissionCatalogInterface::class)]
 final readonly class MemoryPermissionCatalog implements PermissionCatalogInterface
 {
     /**
@@ -26,7 +30,7 @@ final readonly class MemoryPermissionCatalog implements PermissionCatalogInterfa
     /**
      * @param list<DiscoveredPermission> $permissions The scan output
      */
-    public function __construct(array $permissions)
+    public function __construct(array $permissions = [])
     {
         $byKey = [];
 

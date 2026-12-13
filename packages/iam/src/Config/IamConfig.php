@@ -54,6 +54,7 @@ final readonly class IamConfig
      * @param int $cutoffSeconds How long a sign-in cut-off is kept; longer than any sign-in may wait
      * @param string $signOutRoute The name of the sign-out route; a remembered browser posting to it is not signed back in first. None when empty
      * @param string $homeRoute The name of the route someone already signed in is sent to from a door meant for the guest
+     * @param list<string> $discoveryPaths The absolute folders iam:permission:sync scans for the declared permissions and policies
      *
      * @throws InvalidArgumentException When a value cannot be used
      */
@@ -89,6 +90,7 @@ final readonly class IamConfig
         public int $knownDeviceDays = 90,
         public int $signInLinkSeconds = 600,
         public string $homeRoute = 'home',
+        public array $discoveryPaths = [],
     ) {
         if ($signInLinkSeconds < 1) {
             throw new InvalidArgumentException('iam: a waiting sign-in link is kept for at least a second.');

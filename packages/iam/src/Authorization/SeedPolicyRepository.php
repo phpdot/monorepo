@@ -17,6 +17,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authorization;
 
+use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Pagination\Paginator;
 use PHPdot\Iam\Authorization\Contract\PolicyCatalogInterface;
 use PHPdot\Iam\Authorization\Contract\PolicyRepositoryInterface;
@@ -26,6 +28,8 @@ use PHPdot\Iam\Authorization\DTO\PoliciesSearchDTO;
 use PHPdot\Iam\Authorization\DTO\PolicyEntityDTO;
 use PHPdot\Iam\Exception\MemoryStorageException;
 
+#[Scoped]
+#[Binds(PolicyRepositoryInterface::class)]
 final readonly class SeedPolicyRepository implements PolicyRepositoryInterface
 {
     /**

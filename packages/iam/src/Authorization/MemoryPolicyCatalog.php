@@ -13,16 +13,20 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authorization;
 
+use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Iam\Authorization\Contract\PolicyCatalogInterface;
 use PHPdot\Iam\Authorization\Discovery\DiscoveredPolicy;
 
+#[Singleton]
+#[Binds(PolicyCatalogInterface::class)]
 final readonly class MemoryPolicyCatalog implements PolicyCatalogInterface
 {
     /**
      * @param list<DiscoveredPolicy> $policies The scan output
      */
     public function __construct(
-        private array $policies,
+        private array $policies = [],
     ) {}
 
     /**

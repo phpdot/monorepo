@@ -17,6 +17,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Iam\Authorization;
 
+use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Pagination\Paginator;
 use PHPdot\Iam\Authorization\Contract\PermissionCatalogInterface;
 use PHPdot\Iam\Authorization\Contract\PermissionRepositoryInterface;
@@ -27,6 +29,8 @@ use PHPdot\Iam\Authorization\DTO\PermissionsSearchDTO;
 use PHPdot\Iam\Authorization\Enum\PermissionStatus;
 use PHPdot\Iam\Exception\MemoryStorageException;
 
+#[Scoped]
+#[Binds(PermissionRepositoryInterface::class)]
 final readonly class SeedPermissionRepository implements PermissionRepositoryInterface
 {
     /**

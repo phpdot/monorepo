@@ -59,8 +59,9 @@ composer require phpdot/iam
 
 Declare permissions on catalog class constants — the constant's value is the key (single source of
 truth), the attribute carries the metadata. App code references the constant, so a mistyped
-permission is a static-analysis error, not a silent deny. `iam:permission:sync` finds them and
-mirrors them into storage at deploy:
+permission is a static-analysis error, not a silent deny. `iam:permission:sync` finds them in the
+folders `iam.discoveryPaths` names (`config/iam.php`) and mirrors them into storage at deploy; with
+no folder named it refuses, since every stored permission would read as orphaned:
 
 ```php
 use PHPdot\Iam\Authorization\Attribute\Permission;

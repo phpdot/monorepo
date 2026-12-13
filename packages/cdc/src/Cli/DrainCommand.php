@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace PHPdot\Cdc\Cli;
 
 use DateTimeImmutable;
+use PHPdot\Cdc\Config\CdcConfig;
 use PHPdot\Cdc\Drain;
 use PHPdot\Console\Command;
 use PHPdot\Contracts\Cdc\ChangeSourceInterface;
@@ -26,15 +27,27 @@ use Symfony\Component\Console\Output\OutputInterface;
 )]
 final class DrainCommand extends Command
 {
+    /**
+     * @param ChangeSourceInterface $source The stream of committed changes
+     * @param Drain $drain Tells each change to the listeners of its table
+     * @param CdcConfig $config Names the folders the listeners live in
+     */
     public function __construct(
         private readonly ChangeSourceInterface $source,
         private readonly Drain $drain,
+        private readonly CdcConfig $config,
     ) {
         parent::__construct();
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        if ($this->config->paths === []) {
+            $this->error($output, 'cdc.paths names no folder: no listener would be found and every change would be taken and lost. Name the folders in config/cdc.php.');
+
+            return self::FAILURE;
+        }
+
         $output->writeln('Draining — each change is told to the listeners of its table.');
 
         $this->source->consume(function (string $body) use ($output): void {

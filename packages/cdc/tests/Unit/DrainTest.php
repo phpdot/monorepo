@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace PHPdot\Cdc\Tests\Unit;
 
 use PHPdot\Cdc\ChangeListeners;
+use PHPdot\Cdc\Config\CdcConfig;
 use PHPdot\Cdc\Drain;
 use PHPdot\Cdc\RowChanged;
 use PHPdot\Cdc\Tests\Support\Heard;
@@ -228,7 +229,7 @@ final class DrainTest extends TestCase
         $scope = new ScopeManager(new ArrayContextProvider());
 
         return new Drain(
-            new ChangeListeners([dirname(__DIR__) . '/Support/Listeners']),
+            new ChangeListeners(new CdcConfig([dirname(__DIR__) . '/Support/Listeners'])),
             new Services([
                 TellsPosts::class => new TellsPosts($this->heard),
                 CountsFolders::class => new CountsFolders($this->heard),
@@ -270,7 +271,7 @@ final class DrainTest extends TestCase
         $tracer->method('error')->willReturnCallback($this->log(...));
 
         return new Drain(
-            new ChangeListeners([dirname(__DIR__) . '/Support/Listeners']),
+            new ChangeListeners(new CdcConfig([dirname(__DIR__) . '/Support/Listeners'])),
             new Services([
                 TellsPosts::class => new TellsPosts($this->heard),
                 CountsFolders::class => new CountsFolders($this->heard),

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The classes marked #[OnChange] under the given directories, by table. They are found and
+ * The classes marked #[OnChange] under the configured folders (cdc.paths), by table. They are found and
  * checked once, on first use; a listener the drain could never call correctly stops it there.
  *
  * @author Omar Hamdan <omar@phpdot.com>
@@ -14,10 +14,13 @@ namespace PHPdot\Cdc;
 
 use PHPdot\Attribute\Scanner;
 use PHPdot\Cdc\Attribute\OnChange;
+use PHPdot\Cdc\Config\CdcConfig;
 use PHPdot\Cdc\Exception\InvalidListenerException;
+use PHPdot\Container\Attribute\Singleton;
 use ReflectionMethod;
 use ReflectionNamedType;
 
+#[Singleton]
 final class ChangeListeners
 {
     private const array ACTIONS = ['insert', 'update', 'delete'];
@@ -28,10 +31,10 @@ final class ChangeListeners
     private array|null $byTable = null;
 
     /**
-     * @param list<string> $directories Where listeners live
+     * @param CdcConfig $config Names the folders where listeners live
      */
     public function __construct(
-        private readonly array $directories,
+        private readonly CdcConfig $config,
     ) {}
 
     /**
@@ -72,7 +75,7 @@ final class ChangeListeners
 
         $byTable = [];
 
-        foreach (new Scanner()->scan($this->directories)->findClassAttributes(OnChange::class) as $found) {
+        foreach (new Scanner()->scan($this->config->paths)->findClassAttributes(OnChange::class) as $found) {
             $mark = $found->instance;
 
             if (!$mark instanceof OnChange || !class_exists($found->class)) {

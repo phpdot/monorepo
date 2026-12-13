@@ -20,8 +20,8 @@ namespace PHPdot\Iam\Cli;
 use PHPdot\Console\Command;
 use PHPdot\Iam\Authorization\Contract\PermissionRepositoryInterface;
 use PHPdot\Iam\Authorization\Contract\PolicyRepositoryInterface;
-use PHPdot\Iam\Authorization\Discovery\DiscoveryPaths;
 use PHPdot\Iam\Authorization\Discovery\IamScan;
+use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Exception\IamException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
@@ -32,13 +32,13 @@ final class PermissionSyncCommand extends Command
 {
     /**
      * @param IamScan $scan The discovery subprocess runner
-     * @param DiscoveryPaths $paths The host's scanned directories
+     * @param IamConfig $config Names the folders scanned (discoveryPaths)
      * @param PermissionRepositoryInterface $permissions The permission mirror
      * @param PolicyRepositoryInterface $policies The policy inventory mirror
      */
     public function __construct(
         private readonly IamScan $scan,
-        private readonly DiscoveryPaths $paths,
+        private readonly IamConfig $config,
         private readonly PermissionRepositoryInterface $permissions,
         private readonly PolicyRepositoryInterface $policies,
     ) {
@@ -50,8 +50,14 @@ final class PermissionSyncCommand extends Command
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        if ($this->config->discoveryPaths === []) {
+            $this->error($output, 'iam.discoveryPaths names no folder: nothing would be found and every stored permission would read as orphaned. Name the folders in config/iam.php.');
+
+            return self::FAILURE;
+        }
+
         try {
-            $result = $this->scan->run($this->paths->directories);
+            $result = $this->scan->run($this->config->discoveryPaths);
 
             $report = $this->permissions->sync($result['permissions']);
 

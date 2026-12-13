@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace PHPdot\Cdc\Tests\Unit;
 
 use PHPdot\Cdc\ChangeListeners;
+use PHPdot\Cdc\Config\CdcConfig;
 use PHPdot\Cdc\Exception\InvalidListenerException;
 use PHPdot\Cdc\Tests\Support\Listeners\BreaksOnDelete;
 use PHPdot\Cdc\Tests\Support\Listeners\CountsFolders;
@@ -58,7 +59,7 @@ final class ChangeListenersTest extends TestCase
         $this->expectException(InvalidListenerException::class);
         $this->expectExceptionMessage($reason);
 
-        new ChangeListeners([dirname(__DIR__) . '/Support/Invalid/' . $directory])->all();
+        new ChangeListeners(new CdcConfig([dirname(__DIR__) . '/Support/Invalid/' . $directory]))->all();
     }
 
     /**
@@ -78,6 +79,6 @@ final class ChangeListenersTest extends TestCase
 
     private function listeners(): ChangeListeners
     {
-        return new ChangeListeners([dirname(__DIR__) . '/Support/Listeners']);
+        return new ChangeListeners(new CdcConfig([dirname(__DIR__) . '/Support/Listeners']));
     }
 }
