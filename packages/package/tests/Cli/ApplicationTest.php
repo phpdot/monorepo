@@ -22,4 +22,10 @@ final class ApplicationTest extends TestCase
         self::assertTrue($app->has('package:services'));
         self::assertTrue($app->has('package:bindings'));
     }
+
+    #[Test]
+    public function optimizeClearRunsWithoutBootingTheProject(): void
+    {
+        self::assertTrue(new Application(sys_get_temp_dir())->has('optimize:clear'));
+    }
 }

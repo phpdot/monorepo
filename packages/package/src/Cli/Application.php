@@ -15,6 +15,7 @@ use PHPdot\Package\Cli\Command\BindingsCommand;
 use PHPdot\Package\Cli\Command\ConfigCommand;
 use PHPdot\Package\Cli\Command\ConfigListCommand;
 use PHPdot\Package\Cli\Command\ListCommand;
+use PHPdot\Package\Cli\Command\OptimizeClearCommand;
 use PHPdot\Package\Cli\Command\PathsCommand;
 use PHPdot\Package\Cli\Command\ServicesCommand;
 use PHPdot\Package\Cli\Command\ShowCommand;
@@ -42,6 +43,7 @@ final class Application extends SymfonyApplication
             new ConfigListCommand($manager),
             new ServicesCommand($manager),
             new BindingsCommand($manager),
+            new OptimizeClearCommand($manager),
         ]);
     }
 }
