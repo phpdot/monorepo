@@ -17,6 +17,8 @@ use PHPUnit\Framework\TestCase;
 
 final class SessionPendingAuthStoreTest extends TestCase
 {
+    private const string WAITING = '0123456789abcdef0123456789abcdef';
+
     #[Test]
     public function putGetRoundTripsThePendingAuth(): void
     {
@@ -27,6 +29,7 @@ final class SessionPendingAuthStoreTest extends TestCase
             new RequirementSet([new Requirement('otp'), new Requirement('email')]),
             1,
             ['country' => 'JO'],
+            id: self::WAITING,
         );
         $store->put($pending);
 
@@ -45,7 +48,7 @@ final class SessionPendingAuthStoreTest extends TestCase
     {
         $session = new ArraySession();
         $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
-        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, tries: 3));
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, tries: 3, id: self::WAITING));
 
         self::assertSame(3, $store->get()?->tries);
 
@@ -69,7 +72,7 @@ final class SessionPendingAuthStoreTest extends TestCase
     {
         $session = new ArraySession();
         $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
-        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([Requirement::anyOf('totp', 'backup_code', 'passkey'), new Requirement('email', ['to' => 'inbox'])]), 0));
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([Requirement::anyOf('totp', 'backup_code', 'passkey'), new Requirement('email', ['to' => 'inbox'])]), 0, id: self::WAITING));
 
         $restored = $store->get();
 
@@ -81,7 +84,7 @@ final class SessionPendingAuthStoreTest extends TestCase
 
         self::assertSame(['otp'], $store->get()?->current()->factors(), 'a sign-in begun before alternatives existed');
 
-        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([Requirement::anyOf('totp', 'backup')->within(300), new Requirement('email')]), 0));
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([Requirement::anyOf('totp', 'backup')->within(300), new Requirement('email')]), 0, id: self::WAITING));
 
         self::assertSame([300, null], [$store->get()?->requirements->at(0)->seconds, $store->get()?->requirements->at(1)->seconds]);
 
@@ -103,7 +106,7 @@ final class SessionPendingAuthStoreTest extends TestCase
     {
         $session = new ArraySession();
         $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
-        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, account: 'account:ada@example.com'));
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, account: 'account:ada@example.com', id: self::WAITING));
 
         self::assertSame('account:ada@example.com', $store->get()?->account);
 
@@ -140,7 +143,7 @@ final class SessionPendingAuthStoreTest extends TestCase
 
         $session->remove('_pending_auth.waiting');
 
-        self::assertSame('', self::pending($store)->id, 'a sign-in begun before its id was kept is named by nothing');
+        self::assertNull($store->get(), 'a sign-in begun before ids were kept is not resumed: it would share one empty id');
 
         $store->clear();
 
@@ -152,7 +155,7 @@ final class SessionPendingAuthStoreTest extends TestCase
     {
         $session = new ArraySession();
         $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
-        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, began: 1_800_000_000.123456));
+        $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, began: 1_800_000_000.123456, id: self::WAITING));
 
         self::assertSame(1_800_000_000.123456, $store->get()?->began);
 
@@ -186,7 +189,7 @@ final class SessionPendingAuthStoreTest extends TestCase
             ] as $name => $written) {
                 $session = new ArraySession();
                 $store = new SessionPendingAuthStore($session, new DefaultIdentityReconstructor());
-                $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, began: $began));
+                $store->put(new PendingAuth(new UserIdentity('alice'), new RequirementSet([new Requirement('otp')]), 0, began: $began, id: self::WAITING));
                 $session->set('_pending_auth.began', $written($session->get('_pending_auth.began')));
 
                 self::assertSame($began, $store->get()?->began, "{$name}, serialize_precision {$setting}");
@@ -248,6 +251,7 @@ final class SessionPendingAuthStoreTest extends TestCase
             ['country' => 'home'],
             $expires,
             ['password'],
+            id: self::WAITING,
         ));
 
         $back = $store->get();

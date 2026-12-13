@@ -14,9 +14,13 @@ namespace PHPdot\Iam\Authorization\Discovery;
 
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\DiscoveryInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Iam\Config\IamConfig;
+use PHPdot\Iam\Exception\DuplicatePermissionException;
 use PHPdot\Iam\Exception\IamException;
+use PHPdot\Iam\Exception\InvalidPermissionKeyException;
+use PHPdot\Iam\Exception\InvalidPolicyException;
 
 final readonly class IamDeclarations implements DiscoveryInterface
 {
@@ -28,13 +32,14 @@ final readonly class IamDeclarations implements DiscoveryInterface
     }
 
     /**
-     * @return array{permissions: list<array{key: string, name: string, description: string, root: bool, declaredBy: string}>, policies: list<array{policy: string, resource: string}>}
+     * @return array{paths: list<string>, found: array<mixed>}
      */
     public function discover(ConfigurationInterface $config, ManifestInterface $manifest): array
     {
-        $found = new IamScan()->run($config->dto('iam', IamConfig::class)->discoveryPaths);
+        $paths = $config->dto('iam', IamConfig::class)->discoveryPaths;
+        $found = new IamScan()->run($paths);
 
-        return [
+        return KeptDiscovery::of($paths, [
             'permissions' => array_map(static fn(DiscoveredPermission $one): array => [
                 'key' => $one->key,
                 'name' => $one->name,
@@ -43,7 +48,7 @@ final readonly class IamDeclarations implements DiscoveryInterface
                 'declaredBy' => $one->declaredBy,
             ], $found['permissions']),
             'policies' => array_map(static fn(DiscoveredPolicy $one): array => ['policy' => $one->policy, 'resource' => $one->resource], $found['policies']),
-        ];
+        ]);
     }
 
     /**
@@ -51,7 +56,10 @@ final readonly class IamDeclarations implements DiscoveryInterface
      *
      * @param array<mixed> $kept
      *
-     * @throws IamException When the kept values are not what this discovery writes
+     * @throws IamException When the kept values are not what this discovery writes, or a kept policy is gone
+     * @throws InvalidPermissionKeyException
+     * @throws DuplicatePermissionException
+     * @throws InvalidPolicyException
      *
      * @return array{permissions: list<DiscoveredPermission>, policies: list<DiscoveredPolicy>}
      */
@@ -61,17 +69,27 @@ final readonly class IamDeclarations implements DiscoveryInterface
         $policies = [];
 
         foreach (self::listOf($kept, 'permissions') as $one) {
+            $root = $one['root'] ?? null;
             $permissions[] = new DiscoveredPermission(
                 key: self::text($one, 'key'),
                 name: self::text($one, 'name'),
                 description: self::text($one, 'description'),
-                root: ($one['root'] ?? null) === true,
+                root: is_bool($root) ? $root : throw self::unreadable(),
                 declaredBy: self::text($one, 'declaredBy'),
             );
         }
 
+        IamScan::lawful($permissions);
+
         foreach (self::listOf($kept, 'policies') as $one) {
-            $policies[] = new DiscoveredPolicy(policy: self::text($one, 'policy'), resource: self::text($one, 'resource'));
+            $class = self::text($one, 'policy');
+            $policy = IamScan::policy($class);
+
+            if ($policy === null || $policy->resource !== self::text($one, 'resource')) {
+                throw new IamException("The policy {$class} optimize kept is gone or has changed: run optimize again, or optimize:clear.");
+            }
+
+            $policies[] = $policy;
         }
 
         return ['permissions' => $permissions, 'policies' => $policies];

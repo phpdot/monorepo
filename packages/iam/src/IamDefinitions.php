@@ -23,6 +23,7 @@ use function PHPdot\Container\singleton;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\Definitions;
 use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Iam\Authentication\AllowAfterIdentificationPolicy;
 use PHPdot\Iam\Authentication\AuthenticationEngine;
@@ -104,7 +105,7 @@ final class IamDefinitions implements DefinitionsProviderInterface
         $cutoffStore = CacheConfig::id($iam->cutoffStore);
         $definitions = [
             self::DISCOVERED => singleton(static function (ContainerInterface $c) use ($iam, $manifest): array {
-                $kept = $manifest->cached(IamDeclarations::NAME);
+                $kept = KeptDiscovery::found($manifest, IamDeclarations::NAME, $iam->discoveryPaths);
 
                 return $kept === null ? self::get($c, IamScan::class)->run($iam->discoveryPaths) : IamDeclarations::restore($kept);
             }),

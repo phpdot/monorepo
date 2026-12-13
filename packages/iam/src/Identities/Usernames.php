@@ -13,6 +13,7 @@ namespace PHPdot\Iam\Identities;
 
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Iam\Config\IamConfig;
+use PHPdot\Iam\Exception\IamException;
 use PHPdot\Iam\Identities\Contract\ReservedUsernamesInterface;
 use Psr\Container\ContainerInterface;
 
@@ -43,7 +44,10 @@ final readonly class Usernames
     }
 
     /**
-     * Whether nobody may choose the name: it looks like a generated one, or the application's list holds it.
+     * Whether nobody may choose the name: it looks like a generated one, or the application's list holds it. The
+     * list is asked for the word as it is read: lower-cased, its hyphens taken out (`sign-in` is `signin`).
+     *
+     * @throws IamException When the application binds no list: a name is never let through unchecked
      */
     public function reserved(string $name): bool
     {
@@ -51,9 +55,21 @@ final readonly class Usernames
             return true;
         }
 
-        $more = $this->container?->has(ReservedUsernamesInterface::class) === true ? $this->container->get(ReservedUsernamesInterface::class) : null;
+        $list = $this->container?->has(ReservedUsernamesInterface::class) === true ? $this->container->get(ReservedUsernamesInterface::class) : null;
 
-        return $more instanceof ReservedUsernamesInterface && $more->reserved($name);
+        if (!$list instanceof ReservedUsernamesInterface) {
+            throw new IamException('Bind ' . ReservedUsernamesInterface::class . ': iam asks the application which names nobody may take before anyone chooses one.');
+        }
+
+        return $list->reserved(self::word($name));
+    }
+
+    /**
+     * The word a name is read as: lower-cased, its hyphens taken out.
+     */
+    public static function word(string $name): string
+    {
+        return str_replace('-', '', strtolower($name));
     }
 
     /**

@@ -13,6 +13,7 @@ namespace PHPdot\Iam\Tests\Unit\Identities;
 
 use InvalidArgumentException;
 use PHPdot\Iam\Config\IamConfig;
+use PHPdot\Iam\Exception\IamException;
 use PHPdot\Iam\Identities\Contract\ReservedUsernamesInterface;
 use PHPdot\Iam\Identities\Usernames;
 use PHPdot\Iam\Tests\Support\ArrayContainer;
@@ -24,7 +25,7 @@ final class UsernamesTest extends TestCase
     #[Test]
     public function aRandomUsernameIsTenCharactersNobodyMisreads(): void
     {
-        $usernames = new Usernames(new IamConfig(), null);
+        $usernames = new Usernames(new IamConfig(), self::noList());
         $made = [];
 
         for ($n = 0; $n < 200; $n++) {
@@ -42,7 +43,7 @@ final class UsernamesTest extends TestCase
     #[Test]
     public function theShapeIsLettersDigitsAndHyphensThreeToThirtyNineLong(): void
     {
-        $usernames = new Usernames(new IamConfig(), null);
+        $usernames = new Usernames(new IamConfig(), self::noList());
 
         foreach (['ada', 'ada-king', 'a1b', str_repeat('a', 39), '007'] as $name) {
             self::assertTrue($usernames->shaped($name), $name);
@@ -56,14 +57,13 @@ final class UsernamesTest extends TestCase
     #[Test]
     public function aNameShapedLikeTheOnesGivenAtBirthIsNobodysToChoose(): void
     {
-        $usernames = new Usernames(new IamConfig(), null);
+        $usernames = new Usernames(new IamConfig(), self::noList());
 
         self::assertTrue($usernames->reserved($usernames->random()));
         self::assertTrue($usernames->generated($usernames->random()));
         self::assertTrue($usernames->reserved('u-anything'));
         self::assertFalse($usernames->reserved('ada'));
         self::assertFalse($usernames->generated('ada'));
-        self::assertFalse($usernames->reserved('signin'), 'no word is reserved until the application lists it');
     }
 
     #[Test]
@@ -78,14 +78,23 @@ final class UsernamesTest extends TestCase
         $usernames = new Usernames(new IamConfig(), new ArrayContainer([ReservedUsernamesInterface::class => $blocked]));
 
         self::assertTrue($usernames->reserved('admin'));
+        self::assertTrue($usernames->reserved('Ad-Min'), 'the list is asked for the word as it is read');
         self::assertFalse($usernames->reserved('ada'));
-        self::assertFalse(new Usernames(new IamConfig(), new ArrayContainer([]))->reserved('admin'));
+    }
+
+    #[Test]
+    public function withoutTheApplicationsListNoNameIsLetThrough(): void
+    {
+        $this->expectException(IamException::class);
+        $this->expectExceptionMessage(ReservedUsernamesInterface::class);
+
+        new Usernames(new IamConfig(), new ArrayContainer([]))->reserved('admin');
     }
 
     #[Test]
     public function theLengthsAndThePrefixComeFromConfiguration(): void
     {
-        $usernames = new Usernames(new IamConfig(usernameShortest: 2, usernameLongest: 12, usernamePrefix: 'guest', usernameRandomLength: 6), null);
+        $usernames = new Usernames(new IamConfig(usernameShortest: 2, usernameLongest: 12, usernamePrefix: 'guest', usernameRandomLength: 6), self::noList());
 
         self::assertTrue($usernames->shaped('ab'));
         self::assertFalse($usernames->shaped('a'));
@@ -117,5 +126,18 @@ final class UsernamesTest extends TestCase
                 self::assertStringStartsWith('iam: ', $refused->getMessage());
             }
         }
+    }
+
+    /**
+     * An application whose list holds no word.
+     */
+    private static function noList(): ArrayContainer
+    {
+        return new ArrayContainer([ReservedUsernamesInterface::class => new class implements ReservedUsernamesInterface {
+            public function reserved(string $word): bool
+            {
+                return false;
+            }
+        }]);
     }
 }

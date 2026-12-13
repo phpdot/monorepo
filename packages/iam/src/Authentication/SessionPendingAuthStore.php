@@ -121,9 +121,13 @@ final readonly class SessionPendingAuthStore implements PendingAuthStoreInterfac
             return null;
         }
 
-        $waiting = $this->session->has(self::WAITING_KEY) ? $this->session->get(self::WAITING_KEY) : '';
+        $waiting = $this->session->get(self::WAITING_KEY);
 
-        if (!is_string($waiting) || preg_match('/^([0-9a-f]{32})?$/D', $waiting) !== 1) {
+        /**
+         * A waiting sign-in without its random id (kept before ids were given) is not resumed: the person starts again,
+         * rather than share one empty id with every other such sign-in.
+         */
+        if (!is_string($waiting) || preg_match('/^[0-9a-f]{32}$/D', $waiting) !== 1) {
             return null;
         }
 

@@ -224,7 +224,8 @@ $usernames->random();           // "u-k7m3p9xq"
 Lengths and the prefix come from the `iam` configuration (`usernameShortest`, `usernameLongest`,
 `usernamePrefix`, `usernameRandomLength`). The reserved names are the application's: it binds
 `Identities\Contract\ReservedUsernamesInterface`, kept where it keeps them (a table seeded with the words its own
-addresses use).
+addresses use). It is asked for the word as it is read, lower-cased with its hyphens taken out (`Sign-In` arrives as
+`signin`); without it bound, `reserved()` throws rather than let a name through.
 
 ## Devices, sessions and remember-me
 
@@ -303,7 +304,7 @@ In a phpdot application the package's provider (`IamDefinitions`) builds the eng
 | `policy` | `new-device` | What is asked after the identifying step: `new-device` asks a device iam does not know for a mailed code (`Devices\NewDevicePolicy`); `none` asks nothing |
 | `throttle` | `standard` | `standard` is `SignInThrottle` (phpdot/rate-limit, or the boot stops); `none` only by name |
 | `cutoffStore` | `null` | The phpdot/cache store cut-offs are kept in; `null` is the cache's default. Never `array`: every worker must see a mark |
-| `discoveryPaths` | `[]` | The folders scanned for each app's `Permissions.php`, by the permission catalog and by `iam:permission:sync`; after `php dot optimize` the catalog is built from what was kept (`iam.declarations`) without scanning, while `iam:permission:sync` always scans |
+| `discoveryPaths` | `[]` | The folders scanned for each app's `Permissions.php`, by the permission catalog and by `iam:permission:sync`; after `php dot optimize` the catalog is built from what was kept (`iam.declarations`) without scanning, held to the same key and policy laws and refused when config names other folders, while `iam:permission:sync` always scans |
 
 The application binds who its people are (`CredentialsProviderInterface`, `IdentityReconstructorInterface`), how a
 code is mailed (`CodeDeliveryInterface`), whether an account still stands

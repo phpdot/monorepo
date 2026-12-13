@@ -6,9 +6,9 @@ declare(strict_types=1);
  * Discovery over phpdot/attribute: the Scanner finds classes and reads
  * attributes (token discovery + reflection — the ecosystem's machinery, not
  * ours); this class keeps only iam's DOMAIN LAWS — the key format, key
- * uniqueness, and the policy __invoke convention. Runs ONLY inside
- * iam:permission:sync — a CLI process that exits when done, so loading
- * application classes is harmless.
+ * uniqueness, and the policy __invoke convention. Runs in iam:permission:sync,
+ * in `optimize`, and at boot when nothing was kept; a kept list is held to the
+ * same laws (IamDeclarations::restore).
  *
  * Fail-fast with typed exceptions naming declaration sites: a malformed
  * key, duplicate key, or malformed policy shape is a sync error, never a
@@ -65,20 +65,10 @@ final class IamScan
             $meta = $result->instance;
             $key = constant($result->class . '::' . $result->constant);
 
-            if (!is_string($key) || !PermissionKey::valid($key)) {
+            if (!is_string($key)) {
                 throw InvalidPermissionKeyException::at(is_scalar($key) ? (string) $key : gettype($key), $site);
             }
 
-            if (isset($declaredAt[$key])) {
-                throw new DuplicatePermissionException(sprintf(
-                    'Permission key [%s] is declared twice: %s and %s.',
-                    $key,
-                    $declaredAt[$key],
-                    $site,
-                ));
-            }
-
-            $declaredAt[$key] = $site;
             $permissions[] = new DiscoveredPermission(
                 key: $key,
                 name: $meta->name,
@@ -88,10 +78,11 @@ final class IamScan
             );
         }
 
+        self::lawful($permissions);
         $policies = [];
 
         foreach ($registry->findImplementing(PolicyInterface::class) as $class) {
-            $policy = $this->inventoryPolicy($class);
+            $policy = self::policy($class);
 
             if ($policy !== null) {
                 $policies[] = $policy;
@@ -102,14 +93,46 @@ final class IamScan
     }
 
     /**
+     * The key laws every permission list obeys, scanned or kept: each key well formed, none declared twice.
+     *
+     * @param list<DiscoveredPermission> $permissions
+     *
+     * @throws InvalidPermissionKeyException
+     * @throws DuplicatePermissionException
+     */
+    public static function lawful(array $permissions): void
+    {
+        $declaredAt = [];
+
+        foreach ($permissions as $permission) {
+            if (!PermissionKey::valid($permission->key)) {
+                throw InvalidPermissionKeyException::at($permission->key, $permission->declaredBy);
+            }
+
+            if (isset($declaredAt[$permission->key])) {
+                throw new DuplicatePermissionException(sprintf(
+                    'Permission key [%s] is declared twice: %s and %s.',
+                    $permission->key,
+                    $declaredAt[$permission->key],
+                    $permission->declaredBy,
+                ));
+            }
+
+            $declaredAt[$permission->key] = $permission->declaredBy;
+        }
+    }
+
+    /**
      * Inventory one policy class, enforcing the __invoke convention:
      * exactly public __invoke(IdentityInterface, <T extends IamResource>): bool.
      *
      * @param string $class The implementing class
      *
-     * @return DiscoveredPolicy|null
+     * @throws InvalidPolicyException When the class breaks the convention
+     *
+     * @return DiscoveredPolicy|null Null when the class cannot be loaded or is not instantiable
      */
-    private function inventoryPolicy(string $class): null|DiscoveredPolicy
+    public static function policy(string $class): null|DiscoveredPolicy
     {
         try {
             if (!class_exists($class)) {

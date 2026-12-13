@@ -12,6 +12,7 @@ namespace PHPdot\Iam\Tests\Unit;
 use PHPdot\Config\Configuration;
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\ContainerBuilder;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Realtime\SocketStandingInterface;
 use PHPdot\Contracts\Security\CurrentActorInterface;
 use PHPdot\Iam\Authentication\AllowAfterIdentificationPolicy;
@@ -26,7 +27,9 @@ use PHPdot\Iam\Authorization\Contract\PermissionCatalogInterface;
 use PHPdot\Iam\Authorization\Discovery\DiscoveredPermission;
 use PHPdot\Iam\Authorization\Discovery\IamDeclarations;
 use PHPdot\Iam\Authorization\Discovery\IamScan;
+use PHPdot\Iam\Exception\DuplicatePermissionException;
 use PHPdot\Iam\Exception\IamException;
+use PHPdot\Iam\Exception\InvalidPermissionKeyException;
 use PHPdot\Iam\IamDefinitions;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use PHPdot\Iam\Identities\CurrentActor;
@@ -35,10 +38,13 @@ use PHPdot\Iam\Sessions\SessionStanding;
 use PHPdot\Iam\Tests\Support\ArrayCache;
 use PHPdot\Package\PackageManager;
 use PHPdot\WebAuthn\Authentication\WebauthnIdentityProviderInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
+use RuntimeException;
+use Throwable;
 
 final class IamDefinitionsTest extends TestCase
 {
@@ -112,21 +118,59 @@ final class IamDefinitionsTest extends TestCase
 
         $kept = new IamDeclarations()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest());
 
-        self::assertEquals(new IamScan()->run([$folder]), IamDeclarations::restore($kept));
+        self::assertSame([$folder], $kept['paths']);
+        self::assertEquals(new IamScan()->run([$folder]), IamDeclarations::restore($kept['found']));
     }
 
     #[Test]
     public function keptDeclarationsBuildTheCatalogWithoutScanning(): void
     {
-        new PackageManager($this->dir)->cache(IamDeclarations::NAME, [
+        new PackageManager($this->dir)->cache(IamDeclarations::NAME, KeptDiscovery::of([$this->dir . '/no-such-folder'], [
             'permissions' => [['key' => 'probe.thing.view', 'name' => 'View', 'description' => '', 'root' => false, 'declaredBy' => 'Probe::VIEW']],
             'policies' => [],
-        ]);
+        ]));
 
         $catalog = $this->container(['discoveryPaths' => [$this->dir . '/no-such-folder']])->get(PermissionCatalogInterface::class);
 
         self::assertInstanceOf(PermissionCatalogInterface::class, $catalog);
         self::assertSame(['probe.thing.view'], array_map(static fn(DiscoveredPermission $one): string => $one->key, $catalog->all()));
+    }
+
+    #[Test]
+    public function declarationsKeptForOtherFoldersAreNeverRead(): void
+    {
+        new PackageManager($this->dir)->cache(IamDeclarations::NAME, KeptDiscovery::of(['/app/Site', '/app/Demo'], ['permissions' => [], 'policies' => []]));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('than config names now (/app/Site)');
+
+        $this->container(['discoveryPaths' => ['/app/Site']])->get(PermissionCatalogInterface::class);
+    }
+
+    /**
+     * @return iterable<string, array{array<mixed>, class-string<Throwable>}>
+     */
+    public static function brokenKeptDeclarations(): iterable
+    {
+        $permission = ['key' => 'probe.thing.view', 'name' => 'View', 'description' => '', 'root' => false, 'declaredBy' => 'Probe::VIEW'];
+
+        yield 'a malformed key' => [['permissions' => [['key' => 'Not A Key'] + $permission], 'policies' => []], InvalidPermissionKeyException::class];
+        yield 'a key twice' => [['permissions' => [$permission, $permission], 'policies' => []], DuplicatePermissionException::class];
+        yield 'root not a bool' => [['permissions' => [['root' => 'yes'] + $permission], 'policies' => []], IamException::class];
+        yield 'a policy that is gone' => [['permissions' => [], 'policies' => [['policy' => 'Acme\\GonePolicy', 'resource' => 'Acme\\Thing']]], IamException::class];
+    }
+
+    /**
+     * @param array<mixed> $kept
+     * @param class-string<Throwable> $refusal
+     */
+    #[Test]
+    #[DataProvider('brokenKeptDeclarations')]
+    public function keptDeclarationsObeyTheLawsAScanDoes(array $kept, string $refusal): void
+    {
+        $this->expectException($refusal);
+
+        IamDeclarations::restore($kept);
     }
 
     #[Test]
