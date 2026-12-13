@@ -116,7 +116,9 @@ return [
 `ChangeListeners` scans the folders `cdc.paths` names (`CdcConfig`); a listener that names a bare table, an
 unknown action, or whose `__invoke` does not take one `RowChanged` is refused
 there, before any message is taken. Listeners are resolved from the container. With no folder
-named, `cdc:drain` refuses to start: it would take every change and tell nobody.
+named, `cdc:drain` refuses to start: it would take every change and tell nobody. The scan is a discovery
+(`ChangeListenerClasses`, kept as `cdc.listeners`): after `php dot optimize` the provider (`CdcDefinitions`) reads
+the listeners from the kept classes, checked the same way, without scanning; `optimize:clear` scans again.
 
 ## Architecture
 

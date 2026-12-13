@@ -26,14 +26,16 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
         "phpdot/logs": "^0.7",
+        "phpdot/package": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0"
     },
     "suggest": {
-        "phpdot/container": "Reads CdcConfig from config/cdc.php through its #[Config] attribute (inert at runtime; standalone consumers don't need it installed)."
+        "phpdot/container": "Builds the drain's listeners through CdcDefinitions (from what optimize kept, else a scan of config/cdc.php's paths) and reads CdcConfig through its #[Config] attribute."
     },
     "autoload": {
         "psr-4": {

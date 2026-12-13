@@ -28,4 +28,9 @@ final class InvalidListenerException extends CdcException
     {
         return new self("Change listener {$listener} needs an __invoke with one parameter typed RowChanged.");
     }
+
+    public static function kept(): self
+    {
+        return new self('The change listeners optimize kept name a class that no longer exists: run optimize again or optimize:clear.');
+    }
 }
