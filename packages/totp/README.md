@@ -70,6 +70,12 @@ a string with stray trailing bits or an impossible length is refused, so two dif
 for the same secret. `Totp` refuses a time before its epoch. `Hotp::verify($otp, $counter)` takes the next
 counter not yet used; on success store the matched counter **plus one**, which refuses the same code again.
 
+### In a phpdot application
+
+`config/totp.php` holds one key, `issuer`: the site's name as an authenticator app shows it beside the account.
+Empty (the default), no provisioning address is made. Digits, period and algorithm keep RFC 6238's defaults on
+purpose: every authenticator app expects them.
+
 ### Security
 
 The cryptography here is small and RFC-verified; the real risks live **around** it, in your application.
