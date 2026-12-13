@@ -168,7 +168,8 @@ handler class through the container, and either invokes it synchronously or reco
 for it. The listener set comes from attribute discovery over `config/event.php`'s `paths` and the installed
 packages' `#[Listener]` classes (from the manifest), loaded once per worker. The folder scan is a discovery
 (`ListenerClasses`, kept as `event.listeners`): after `php dot optimize` the listeners are read from the kept
-classes, still checked one by one, without scanning; `optimize:clear` scans again.
+classes, still checked one by one, without scanning; `optimize:clear` scans again. The kept list holds the folders
+it came from: when config names others (optimize ran under another environment), the boot stops.
 
 ```mermaid
 graph TD

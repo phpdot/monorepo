@@ -19,8 +19,10 @@ use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Event\Cli\ListCommand;
 use PHPdot\Event\Config\EventConfig;
+use PHPdot\Event\Contract\ListenerDiscoveryInterface;
 use PHPdot\Event\Discovery\AttributeListenerDiscovery;
 use PHPdot\Event\Discovery\ListenerClasses;
 use PHPdot\Event\EventDefinitions;
@@ -38,6 +40,7 @@ use PHPdot\Event\Tests\Support\RecordingTracer;
 use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class DefinitionsTest extends TestCase
@@ -95,11 +98,13 @@ final class DefinitionsTest extends TestCase
         $dir = $this->configured([self::VALID]);
 
         try {
-            $kept = new ListenerClasses()->discover(new Configuration($dir), new PackageManager($dir)->loadedManifest());
+            $discovered = new ListenerClasses()->discover(new Configuration($dir), new PackageManager($dir)->loadedManifest());
         } finally {
             exec('rm -rf ' . escapeshellarg($dir));
         }
 
+        self::assertSame([self::VALID], $discovered['paths']);
+        $kept = array_values(array_filter($discovered['found'], is_string(...)));
         $scanned = array_values(array_unique(array_column(new AttributeListenerDiscovery([self::VALID])->discover(), 'handlerClass')));
         sort($kept);
         sort($scanned);
@@ -112,7 +117,7 @@ final class DefinitionsTest extends TestCase
     {
         $dir = $this->configured(['/no/such/place']);
         $manager = new PackageManager($dir);
-        $manager->cache(ListenerClasses::NAME, [SendWelcomeEmail::class, AuditSink::class, FulfillOrder::class]);
+        $manager->cache(ListenerClasses::NAME, KeptDiscovery::of(['/no/such/place'], [SendWelcomeEmail::class, AuditSink::class, FulfillOrder::class]));
 
         try {
             $provider = new ContainerBuilder()
@@ -130,6 +135,26 @@ final class DefinitionsTest extends TestCase
 
         self::assertInstanceOf(ListenerProvider::class, $provider);
         self::assertSame([SendWelcomeEmail::class, AuditSink::class], array_column($provider->entriesForEvent($this->registered()), 'handlerClass'));
+    }
+
+    #[Test]
+    public function listenersKeptForOtherFoldersAreNeverRead(): void
+    {
+        $dir = $this->configured([self::VALID]);
+        $manager = new PackageManager($dir);
+        $manager->cache(ListenerClasses::NAME, KeptDiscovery::of([self::VALID, '/app/Demo'], [SendWelcomeEmail::class]));
+
+        try {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('than config names now (' . self::VALID . ')');
+
+            new ContainerBuilder()
+                ->addDefinitions(EventDefinitions::definitions(new Configuration($dir), $manager->loadedManifest()))
+                ->build()
+                ->get(ListenerDiscoveryInterface::class);
+        } finally {
+            exec('rm -rf ' . escapeshellarg($dir));
+        }
     }
 
     /**

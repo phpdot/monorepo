@@ -15,6 +15,7 @@ namespace PHPdot\Event\Discovery;
 use PHPdot\Attribute\Scanner;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\DiscoveryInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Event\Attribute\Listener;
 use PHPdot\Event\Config\EventConfig;
@@ -32,7 +33,7 @@ final readonly class ListenerClasses implements DiscoveryInterface
     /**
      * @throws EventException When a configured folder does not exist
      *
-     * @return list<class-string>
+     * @return array{paths: list<string>, found: array<mixed>}
      */
     public function discover(ConfigurationInterface $config, ManifestInterface $manifest): array
     {
@@ -50,6 +51,6 @@ final readonly class ListenerClasses implements DiscoveryInterface
             $classes[] = $result->class;
         }
 
-        return array_values(array_unique($classes));
+        return KeptDiscovery::of($directories, array_values(array_unique($classes)));
     }
 }

@@ -17,6 +17,7 @@ use function PHPdot\Container\singleton;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\Definitions;
 use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Event\Attribute\Listener;
 use PHPdot\Event\Config\EventConfig;
@@ -36,7 +37,7 @@ final class EventDefinitions implements DefinitionsProviderInterface
 
         return [
             ListenerDiscoveryInterface::class => singleton(static function () use ($paths, $packages, $manifest): ListenerDiscoveryInterface {
-                $kept = $manifest->cached(ListenerClasses::NAME);
+                $kept = KeptDiscovery::found($manifest, ListenerClasses::NAME, $paths);
 
                 if ($kept === null) {
                     return new AttributeListenerDiscovery($paths, $packages);
