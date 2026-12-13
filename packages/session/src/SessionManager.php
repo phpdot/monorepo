@@ -162,6 +162,22 @@ final class SessionManager
             $parts[] = \sprintf('Domain=%s', $this->config->domain);
         }
 
+        if ($this->config->secure) {
+            $parts[] = 'Secure';
+        }
+
+        if ($this->config->httpOnly) {
+            $parts[] = 'HttpOnly';
+        }
+
+        if ($this->config->sameSite !== '') {
+            $parts[] = \sprintf('SameSite=%s', $this->config->sameSite);
+        }
+
+        if ($this->config->partitioned) {
+            $parts[] = 'Partitioned';
+        }
+
         return implode('; ', $parts);
     }
 

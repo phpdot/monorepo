@@ -213,6 +213,21 @@ final class SessionManagerTest extends TestCase
         self::assertStringContainsString($this->config->name . '=', $header);
     }
 
+    /**
+     * A browser ignores a `__Host-` or `Partitioned` cookie without the attributes it was set with, so one that
+     * only says Max-Age=0 removes nothing.
+     */
+    #[Test]
+    public function expireCookieHeaderCarriesEveryAttributeTheCookieWasSetWith(): void
+    {
+        $manager = new SessionManager($this->handler, new SessionConfig(name: '__Host-session', secure: true, httpOnly: true, sameSite: 'None', partitioned: true));
+
+        self::assertSame(
+            '__Host-session=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=None; Partitioned',
+            $manager->expireCookieHeader(),
+        );
+    }
+
     #[Test]
     public function gcRunsWithProbability100(): void
     {

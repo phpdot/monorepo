@@ -159,7 +159,7 @@ final class LazySessionSaveTest extends TestCase
             $session->invalidate();
         }), $known->id());
 
-        self::assertSame(['sid=; Max-Age=0; Path=/'], $response->getHeader('Set-Cookie'));
+        self::assertSame(['sid=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax'], $response->getHeader('Set-Cookie'));
         self::assertSame(0, $this->stored());
     }
 
