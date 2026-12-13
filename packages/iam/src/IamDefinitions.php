@@ -46,6 +46,7 @@ use PHPdot\Iam\Authorization\Contract\PermissionCatalogInterface;
 use PHPdot\Iam\Authorization\Contract\PolicyCatalogInterface;
 use PHPdot\Iam\Authorization\Discovery\DiscoveredPermission;
 use PHPdot\Iam\Authorization\Discovery\DiscoveredPolicy;
+use PHPdot\Iam\Authorization\Discovery\IamDeclarations;
 use PHPdot\Iam\Authorization\Discovery\IamScan;
 use PHPdot\Iam\Authorization\MemoryPermissionCatalog;
 use PHPdot\Iam\Authorization\MemoryPolicyCatalog;
@@ -102,7 +103,11 @@ final class IamDefinitions implements DefinitionsProviderInterface
 
         $cutoffStore = CacheConfig::id($iam->cutoffStore);
         $definitions = [
-            self::DISCOVERED => singleton(static fn(ContainerInterface $c): array => self::get($c, IamScan::class)->run($iam->discoveryPaths)),
+            self::DISCOVERED => singleton(static function (ContainerInterface $c) use ($iam, $manifest): array {
+                $kept = $manifest->cached(IamDeclarations::NAME);
+
+                return $kept === null ? self::get($c, IamScan::class)->run($iam->discoveryPaths) : IamDeclarations::restore($kept);
+            }),
             PermissionCatalogInterface::class => singleton(static function (ContainerInterface $c): PermissionCatalogInterface {
                 $found = $c->get(self::DISCOVERED);
 

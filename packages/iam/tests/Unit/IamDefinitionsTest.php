@@ -23,6 +23,9 @@ use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
 use PHPdot\Iam\Authentication\Contract\SignInCutoffInterface;
 use PHPdot\Iam\Authentication\NullThrottle;
 use PHPdot\Iam\Authorization\Contract\PermissionCatalogInterface;
+use PHPdot\Iam\Authorization\Discovery\DiscoveredPermission;
+use PHPdot\Iam\Authorization\Discovery\IamDeclarations;
+use PHPdot\Iam\Authorization\Discovery\IamScan;
 use PHPdot\Iam\Exception\IamException;
 use PHPdot\Iam\IamDefinitions;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
@@ -99,6 +102,31 @@ final class IamDefinitionsTest extends TestCase
 
         self::assertInstanceOf(PermissionCatalogInterface::class, $catalog);
         self::assertSame([], $catalog->all(), 'no Permissions.php under the folder, no permission');
+    }
+
+    #[Test]
+    public function optimizeKeepsWhatAScanFinds(): void
+    {
+        $folder = dirname(__DIR__) . '/Fixtures/Scan/Valid';
+        file_put_contents($this->dir . '/iam.php', '<?php return ' . var_export(['discoveryPaths' => [$folder]], true) . ';');
+
+        $kept = new IamDeclarations()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest());
+
+        self::assertEquals(new IamScan()->run([$folder]), IamDeclarations::restore($kept));
+    }
+
+    #[Test]
+    public function keptDeclarationsBuildTheCatalogWithoutScanning(): void
+    {
+        new PackageManager($this->dir)->cache(IamDeclarations::NAME, [
+            'permissions' => [['key' => 'probe.thing.view', 'name' => 'View', 'description' => '', 'root' => false, 'declaredBy' => 'Probe::VIEW']],
+            'policies' => [],
+        ]);
+
+        $catalog = $this->container(['discoveryPaths' => [$this->dir . '/no-such-folder']])->get(PermissionCatalogInterface::class);
+
+        self::assertInstanceOf(PermissionCatalogInterface::class, $catalog);
+        self::assertSame(['probe.thing.view'], array_map(static fn(DiscoveredPermission $one): string => $one->key, $catalog->all()));
     }
 
     #[Test]
