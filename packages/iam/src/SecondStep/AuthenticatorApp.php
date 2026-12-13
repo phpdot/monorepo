@@ -26,9 +26,13 @@ final readonly class AuthenticatorApp
 {
     public const int PERIOD = 30;
 
+    /**
+     * @param TotpConfig|null $config The issuer an app shows; without phpdot/totp's config no address is made
+     * @param OtpFactory|null $otp Makes and checks the codes; phpdot/totp's own when none is given
+     */
     public function __construct(
-        private TotpConfig $config,
-        private OtpFactory $otp = new OtpFactory(),
+        private null|TotpConfig $config = null,
+        private null|OtpFactory $otp = null,
     ) {}
 
     /**
@@ -36,7 +40,7 @@ final readonly class AuthenticatorApp
      */
     public function secret(): string
     {
-        return $this->otp->generateSecret(20)->toBase32();
+        return $this->otp()->generateSecret(20)->toBase32();
     }
 
     /**
@@ -44,9 +48,9 @@ final readonly class AuthenticatorApp
      */
     public function address(#[SensitiveParameter] string $secret, string $account): string
     {
-        $totp = $account === '' || $this->config->issuer === '' ? null : $this->totp($secret);
+        $totp = $account === '' || $this->issuer() === '' ? null : $this->totp($secret);
 
-        return $totp === null ? '' : $totp->provisioningUri($account, $this->config->issuer);
+        return $totp === null ? '' : $totp->provisioningUri($account, $this->issuer());
     }
 
     /**
@@ -75,9 +79,22 @@ final readonly class AuthenticatorApp
     private function totp(#[SensitiveParameter] string $secret): Totp|null
     {
         try {
-            return $secret === '' ? null : $this->otp->totp(Secret::fromBase32($secret), period: self::PERIOD);
+            return $secret === '' ? null : $this->otp()->totp(Secret::fromBase32($secret), period: self::PERIOD);
         } catch (OtpException) {
             return null;
         }
+    }
+
+    /**
+     * phpdot/totp is needed only once an authenticator app is used, so iam builds without it.
+     */
+    private function otp(): OtpFactory
+    {
+        return $this->otp ?? new OtpFactory();
+    }
+
+    private function issuer(): string
+    {
+        return $this->config === null ? '' : $this->config->issuer;
     }
 }

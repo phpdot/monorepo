@@ -67,4 +67,12 @@ final class AuthenticatorAppTest extends TestCase
         self::assertSame('', $app->address('', 'ada@example.com'));
         self::assertSame('', new AuthenticatorApp(new TotpConfig())->address($secret, 'ada@example.com'), 'no issuer is configured: the package names none');
     }
+
+    #[Test]
+    public function itIsBuiltWithoutTotpsConfigurationAndMakesNoAddressThen(): void
+    {
+        $app = new AuthenticatorApp();
+
+        self::assertSame('', $app->address($app->secret(), 'ada@example.com'));
+    }
 }
