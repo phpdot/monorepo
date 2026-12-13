@@ -111,6 +111,10 @@ If the container returns anything that is not a PSR-15 middleware, `process()` t
 
 ### StaticFiles
 
+Not wired by the package: in a phpdot application Swoole's static handler (or the proxy in front) serves
+`public/`. A file that exists there is served, anything else reaches PHP, as nginx's `try_files`. `StaticFiles` is
+for a setup with neither.
+
 Serves files from disk. Each entry is a folder, or a single file, under the root, mapped to the headers its
 files get:
 
@@ -157,7 +161,15 @@ application replaces it by defining the same key.
 
 ### SecurityHeaders
 
-Every header is on by default; each has a named method to change it, or switch it off with `false`:
+In a phpdot application the package's provider builds it from `config/http-middleware.php`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `cspNonce` | `false` | The policy allows inline scripts by the request's nonce (`CspNonce`) |
+| `hsts` | `true` | Tell the browser to keep to https for a year; turn off where the site is not served over https |
+| `accessLogChannel` | `http` | The channel of the access line |
+
+By hand, every header is on by default; each has a named method to change it, or switch it off with `false`:
 
 ```php
 use PHPdot\HttpMiddleware\Security\Csp;
@@ -229,6 +241,10 @@ new AccessLogMiddleware(
 The path alone cannot group requests once it carries ids, so the line also names the route. `route` is asked
 after the pipeline ran (the router has matched by then); a name written `app:module.action` also gives `app`,
 the part before the colon. No route matched: both are left out.
+
+In a phpdot application the package's provider builds it: the route comes from `CurrentRouteNameInterface`
+(phpdot/contracts), which phpdot/routing answers, and the channel from `accessLogChannel` in
+`config/http-middleware.php`. Without a router bound, the line names no route.
 
 A page that refuses still answers 200. The door marks its answer and the line carries the codes as `refused`;
 the middleware takes the mark off, so it never reaches the browser:

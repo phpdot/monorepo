@@ -28,12 +28,18 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
         "phpdot/http": "^0.7",
+        "phpdot/package": "^0.7",
         "phpdot/session": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "phpdot/container": "Wires the access log and the security headers through the package's provider (inert at runtime; standalone consumers build them by hand).",
+        "phpdot/routing": "Answers CurrentRouteNameInterface, so the access line names the matched route."
     },
     "autoload": {
         "psr-4": {
