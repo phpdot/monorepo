@@ -64,6 +64,14 @@ $session->getFlash('success');       // next request only
 $session->keep(['success']);         // extend specific keys
 ```
 
+An object put in the session (`set` or `flash`) is kept as data: its public properties, without any
+promoted one whose constructor parameter is `#[\SensitiveParameter]` (in its own constructor or in any
+parent class's), nested objects and arrays of objects the same way. Properties added at run time are
+kept; a property never set is left out; an object that holds itself is refused with a
+`SessionException`. A backed enum is kept as its value, a date as ISO-8601 with microseconds, a
+`JsonSerializable` as what it serializes to. So a refused form can be flashed as its DTO and its
+password never reaches the store, and the next request reads arrays under either serializer.
+
 ### Reaching the session from the container
 
 `SessionMiddleware` attaches the session to the request, which container-resolved services never see.

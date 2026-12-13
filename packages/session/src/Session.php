@@ -10,7 +10,9 @@ declare(strict_types=1);
  *
  * User data lives in $data; framework-managed metadata (flash bookkeeping,
  * CSRF token, timestamps) lives in dedicated properties so user keys can
- * never collide with internals.
+ * never collide with internals. An object put in the session is kept as data, its public
+ * properties, without any promoted one whose constructor parameter is #[\SensitiveParameter]: a
+ * secret never reaches the store, and what comes back is the same whatever the serializer.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -18,7 +20,15 @@ declare(strict_types=1);
 
 namespace PHPdot\Session;
 
+use BackedEnum;
+use DateTimeInterface;
+use JsonSerializable;
 use PHPdot\Contracts\Session\SessionInterface;
+use PHPdot\Session\Exception\SessionException;
+use ReflectionClass;
+use ReflectionProperty;
+use SensitiveParameter;
+use UnitEnum;
 
 final class Session implements SessionInterface
 {
@@ -42,6 +52,11 @@ final class Session implements SessionInterface
     private array $flashOld = [];
 
     private null|string $token = null;
+
+    /**
+     * @var array<class-string, array{kept: list<string>, declared: list<string>}> What each class keeps in the session
+     */
+    private static array $kept = [];
 
     /**
      * Hold one session: its id and creation/last-activity timestamps.
@@ -69,7 +84,7 @@ final class Session implements SessionInterface
      */
     public function set(string $key, mixed $value): void
     {
-        $this->data[$key] = $value;
+        $this->data[$key] = self::plain($value);
     }
 
     /**
@@ -367,5 +382,90 @@ final class Session implements SessionInterface
         }
 
         return $result;
+    }
+
+    /**
+     * The value as data: objects become their kept public properties, all the way down.
+     *
+     * @param list<int> $within the objects the value sits inside, to refuse one that holds itself
+     */
+    private static function plain(mixed $value, array $within = []): mixed
+    {
+        return match (true) {
+            is_array($value) => array_map(static fn(mixed $item): mixed => self::plain($item, $within), $value),
+            $value instanceof BackedEnum => $value->value,
+            $value instanceof UnitEnum => $value->name,
+            $value instanceof DateTimeInterface => $value->format('Y-m-d\\TH:i:s.uP'),
+            $value instanceof JsonSerializable => self::plain($value->jsonSerialize(), $within),
+            is_object($value) => self::properties($value, $within),
+            default => $value,
+        };
+    }
+
+    /**
+     * @param list<int> $within
+     *
+     * @return array<int|string, mixed> keyed by property name; a name added at run time may be a number
+     */
+    private static function properties(object $value, array $within): array
+    {
+        if (in_array(spl_object_id($value), $within, true)) {
+            throw new SessionException('A value that holds itself cannot be kept in the session: ' . $value::class);
+        }
+
+        $within[] = spl_object_id($value);
+        $declared = self::$kept[$value::class] ??= self::kept($value::class);
+        $data = [];
+
+        foreach ($declared['kept'] as $name) {
+            $property = new ReflectionProperty($value, $name);
+
+            if ($property->isInitialized($value)) {
+                $data[$name] = self::plain($property->getValue($value), $within);
+            }
+        }
+
+        foreach (get_object_vars($value) as $name => $dynamic) {
+            if (!in_array($name, $declared['declared'], true)) {
+                $data[$name] = self::plain($dynamic, $within);
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * A class's public properties, less those any constructor in its line promotes from a #[\SensitiveParameter]; and
+     * every property it declares, so the ones added at run time are told apart.
+     *
+     * @param class-string $class
+     *
+     * @return array{kept: list<string>, declared: list<string>}
+     */
+    private static function kept(string $class): array
+    {
+        $reflection = new ReflectionClass($class);
+        $secret = [];
+
+        for ($line = $reflection; $line !== false; $line = $line->getParentClass()) {
+            foreach ($line->getConstructor()?->getParameters() ?? [] as $parameter) {
+                if ($parameter->isPromoted() && $parameter->getAttributes(SensitiveParameter::class) !== []) {
+                    $secret[] = $parameter->getName();
+                }
+            }
+        }
+
+        $kept = [];
+        $declared = [];
+
+        foreach ($reflection->getProperties() as $property) {
+            $declared[] = $property->getName();
+
+            if ($property->isPublic() && !$property->isStatic() && !in_array($property->getName(), $secret, true)) {
+                $kept[] = $property->getName();
+            }
+        }
+
+        return ['kept' => $kept, 'declared' => $declared];
     }
 }
