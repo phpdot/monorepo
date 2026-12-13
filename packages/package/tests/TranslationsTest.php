@@ -15,10 +15,6 @@ namespace PHPdot\Package\Tests;
 
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
-
-use function PHPdot\Container\singleton;
-
-use PHPdot\I18n\I18nConfig;
 use PHPdot\I18n\Loader\LoaderInterface;
 use PHPdot\I18n\Loader\PhpArrayLoader;
 use PHPdot\Package\Cli\Command\ListCommand;
@@ -135,12 +131,9 @@ final class TranslationsTest extends TestCase
         file_put_contents($this->basePath . '/lang/en/words.php', "<?php\n\nreturn ['hello' => 'Hi there'];\n");
 
         $manager = $this->rebuilt();
-        $builder = $manager->load(new ContainerBuilder(), $this->config());
-        $builder->addDefinitions([
-            PackageManager::class => singleton(static fn(): PackageManager => $manager),
-            I18nConfig::class => singleton(fn(): I18nConfig => new I18nConfig(paths: [$this->basePath . '/lang'])),
-        ]);
-        $loader = $builder->build()->get(LoaderInterface::class);
+        $this->config();
+        file_put_contents($this->basePath . '/config/i18n.php', "<?php\n\nreturn " . var_export(['paths' => [$this->basePath . '/lang']], true) . ";\n");
+        $loader = $manager->load(new ContainerBuilder(), new Configuration($this->basePath . '/config'))->build()->get(LoaderInterface::class);
 
         self::assertInstanceOf(PhpArrayLoader::class, $loader);
         self::assertSame(['words.bye' => 'Goodbye', 'words.hello' => 'Hi there'], $loader->loadAll('en'));

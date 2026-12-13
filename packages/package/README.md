@@ -415,10 +415,10 @@ return ['errors' => ['unreachable' => 'The cache cannot be reached.']];   // cac
 ```
 
 The folder is recorded in the manifest when it is rebuilt, never searched for at boot.
-`PackageManager::translationPaths()` returns the folders, absolute, in package-name order. Where
-`phpdot/i18n` is installed the generated definitions build its `PhpArrayLoader` with them, ahead
-of the application's own `paths`, so an application replaces any package message by defining
-the same key. The translator package itself knows nothing of this one.
+`PackageManager::translationPaths()` (and the manifest's `translationPaths()`) returns the folders,
+absolute, in package-name order. phpdot/i18n's provider reads them there and builds its loader with
+them ahead of the application's own `paths`, so an application replaces any package message by
+defining the same key. This package knows nothing of i18n.
 
 | Condition | What happens |
 |---|---|
