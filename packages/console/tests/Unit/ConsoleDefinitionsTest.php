@@ -14,6 +14,7 @@ use PHPdot\Console\Application;
 use PHPdot\Console\ConsoleDefinitions;
 use PHPdot\Console\Discovery\CommandDiscovery;
 use PHPdot\Console\Discovery\ProjectCommands;
+use PHPdot\Console\Exception\ConsoleException;
 use PHPdot\Console\Tests\Fixtures\GreetCommand;
 use PHPdot\Console\Tests\Fixtures\MathAddCommand;
 use PHPdot\Console\Tests\Fixtures\PlainClass;
@@ -75,6 +76,18 @@ final class ConsoleDefinitionsTest extends TestCase
         $symfony = $this->console(['paths' => [$this->dir . '/no-such-folder']], $manager)->getSymfonyApplication();
 
         self::assertTrue($symfony->has('math:add'));
+    }
+
+    #[Test]
+    public function aStaleKeptCommandNamesTheWayOutThatNeedsNoConsole(): void
+    {
+        $manager = new PackageManager($this->dir);
+        $manager->cache(ProjectCommands::NAME, ['gone' => 'Acme\\Gone']);
+
+        $this->expectException(ConsoleException::class);
+        $this->expectExceptionMessage('vendor/bin/package optimize:clear');
+
+        $this->console([], $manager);
     }
 
     /**

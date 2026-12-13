@@ -51,7 +51,7 @@ final class ConsoleDefinitions implements DefinitionsProviderInterface
                 $classes = [];
 
                 foreach ($kept as $class) {
-                    $classes[] = is_string($class) && is_subclass_of($class, SymfonyCommand::class) ? $class : throw new ConsoleException('The commands optimize kept name a class that is no longer a command: run optimize again or optimize:clear.');
+                    $classes[] = is_string($class) && is_subclass_of($class, SymfonyCommand::class) ? $class : throw new ConsoleException('The commands optimize kept name a class that is no longer a command: run vendor/bin/package optimize:clear (php dot needs the console), then optimize again.');
                 }
 
                 return $application->register(array_values(array_unique($classes)));
