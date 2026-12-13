@@ -13,9 +13,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Routing;
 
-use PHPdot\Attribute\Registry;
-use PHPdot\Attribute\Scanner;
-use PHPdot\Routing\Attribute\Routes;
 use PHPdot\Routing\Contract\MountVerifierInterface;
 use PHPdot\Routing\Contract\RouteProviderInterface;
 use PHPdot\Routing\Exception\RoutingException;
@@ -34,7 +31,7 @@ final class RouteDiscovery
      */
     public function __construct(
         private readonly ContainerInterface $container,
-        private readonly Scanner $scanner = new Scanner(),
+        private readonly RouteProviders $providers = new RouteProviders(),
         private readonly array $verifiers = [],
         private readonly bool $allowEmpty = false,
     ) {}
@@ -52,9 +49,7 @@ final class RouteDiscovery
     }
 
     /**
-     * Mounts every discovered provider onto the router.
-     *
-     * The scan is unfiltered because findImplementing() reads an interface list a filtered scan omits.
+     * Mounts every provider found in the folders onto the router.
      *
      * @param list<string> $directories
      *
@@ -62,23 +57,25 @@ final class RouteDiscovery
      */
     public function mount(Router $router, array $directories): void
     {
-        $paths = array_values(array_filter($directories, is_dir(...)));
+        $this->mountProviders($router, $this->providers->in($directories), implode(', ', $directories));
+    }
 
-        if ($paths === []) {
-            throw new RoutingException(
-                'No route provider directory exists. Looked in: ' . implode(', ', $directories),
-            );
-        }
-
-        $registry = $this->scanner->scan($paths);
-        $providers = $this->order($registry);
-
+    /**
+     * Mounts the providers a scan found, or `optimize` kept, in that order.
+     *
+     * @param list<class-string> $providers
+     * @param string $where Where they were looked for, named when there are none
+     *
+     * @throws RoutingException When no provider is given, or a class fails the contract.
+     */
+    public function mountProviders(Router $router, array $providers, string $where): void
+    {
         if ($providers === [] && !$this->allowEmpty) {
             throw new RoutingException(sprintf(
                 'No %s was found in: %s. A server with no routes answers 404 to everything; '
                 . 'pass allowEmpty if that is intended.',
                 RouteProviderInterface::class,
-                implode(', ', $paths),
+                $where,
             ));
         }
 
@@ -116,31 +113,5 @@ final class RouteDiscovery
             static fn(array $route): string => implode('|', $route['methods']) . ' ' . $route['pattern'],
             $router->list(),
         );
-    }
-
-    /**
-     * Providers by descending priority, then class name, never by scan order.
-     *
-     * @return list<class-string>
-     */
-    private function order(Registry $registry): array
-    {
-        $priorities = [];
-
-        foreach ($registry->findByAttribute(Routes::class) as $result) {
-            if ($result->instance instanceof Routes) {
-                $priorities[$result->class] = $result->instance->priority;
-            }
-        }
-
-        $classes = array_values(array_filter(
-            $registry->findImplementing(RouteProviderInterface::class),
-            static fn(string $class): bool => class_exists($class),
-        ));
-
-        usort($classes, static fn(string $a, string $b): int
-            => [$priorities[$b] ?? 0, $a] <=> [$priorities[$a] ?? 0, $b]);
-
-        return $classes;
     }
 }

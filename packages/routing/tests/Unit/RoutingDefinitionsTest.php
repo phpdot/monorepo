@@ -15,8 +15,10 @@ use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Package\PackageManager;
 use PHPdot\Routing\Exception\RoutingException;
 use PHPdot\Routing\RouteDiscovery;
+use PHPdot\Routing\RouteProviders;
 use PHPdot\Routing\Router;
 use PHPdot\Routing\RoutingDefinitions;
+use PHPdot\Routing\Tests\Stubs\More\BetaRoutes;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -36,8 +38,7 @@ final class RoutingDefinitionsTest extends TestCase
 
     protected function tearDown(): void
     {
-        unlink($this->dir . '/routing.php');
-        rmdir($this->dir);
+        exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
     #[Test]
@@ -78,6 +79,24 @@ final class RoutingDefinitionsTest extends TestCase
         $router = $this->router($this->container(['paths' => [dirname(__DIR__) . '/Stubs/Providers'], 'uniqueNames' => false]));
 
         self::assertSame(['alpha', 'alpha'], array_values(array_filter(array_column($router->list(), 'name'), static fn(mixed $name): bool => $name === 'alpha')));
+    }
+
+    #[Test]
+    public function optimizeKeepsWhatAScanFinds(): void
+    {
+        file_put_contents($this->dir . '/routing.php', '<?php return ' . var_export(['paths' => [self::MORE]], true) . ';');
+
+        self::assertSame([BetaRoutes::class], new RouteProviders()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest()));
+    }
+
+    #[Test]
+    public function aKeptListMountsTheRouterWithoutScanning(): void
+    {
+        new PackageManager($this->dir)->cache(RouteProviders::NAME, [BetaRoutes::class]);
+
+        $router = $this->router($this->container(['paths' => [$this->dir . '/no-such-folder']]));
+
+        self::assertSame(['/beta'], array_column($router->list(), 'pattern'));
     }
 
     /**

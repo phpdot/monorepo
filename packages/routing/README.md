@@ -48,7 +48,9 @@ In a phpdot application the package's provider (`RoutingDefinitions`) builds the
 | `paths` | `[]` | The folders scanned for route providers (a project adds its development-only folders by its environment) |
 | `uniqueNames` | `true` | Two routes sharing a name stop the boot |
 
-It binds the one `RouteDiscovery` that mounted the router, so `routing:list` names each route's provider. By hand:
+It binds the one `RouteDiscovery` that mounted the router, so `routing:list` names each route's provider. The scan
+is a discovery (`RouteProviders`, kept as `routing.providers`): after `php dot optimize` the router is mounted from
+the kept list of providers, in the same order, without scanning; `optimize:clear` scans again. By hand:
 
 ```php
 use PHPdot\Routing\Router;

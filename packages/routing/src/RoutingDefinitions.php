@@ -36,7 +36,7 @@ final class RoutingDefinitions implements DefinitionsProviderInterface
                 $c,
                 verifiers: $routing->uniqueNames ? [new UniqueRouteNames()] : [],
             )),
-            Router::class => singleton(static function (ContainerInterface $c) use ($routing): Router {
+            Router::class => singleton(static function (ContainerInterface $c) use ($routing, $manifest): Router {
                 $responses = $c->get(ResponseFactoryInterface::class);
                 $discovery = $c->get(RouteDiscovery::class);
 
@@ -44,13 +44,14 @@ final class RoutingDefinitions implements DefinitionsProviderInterface
                     throw new RoutingException('The container did not yield a response factory and the route discovery for the router.');
                 }
 
-                return self::mounted(new Router($c, $responses), $routing, $discovery);
+                return self::mounted(new Router($c, $responses), $routing, $discovery, $manifest);
             }),
         ];
     }
 
     /**
-     * Give a router the site's address and its routes: routing-rt's router is mounted the same way.
+     * Give a router the site's address and its routes, from what `optimize` kept or else a scan of the configured
+     * folders: routing-rt's router is mounted the same way.
      *
      * @template T of Router
      *
@@ -58,14 +59,28 @@ final class RoutingDefinitions implements DefinitionsProviderInterface
      *
      * @return T
      */
-    public static function mounted(Router $router, RoutingConfig $routing, RouteDiscovery $discovery): Router
+    public static function mounted(Router $router, RoutingConfig $routing, RouteDiscovery $discovery, ManifestInterface $manifest): Router
     {
         if ($routing->url !== '') {
             $router->setBaseUrl($routing->url);
         }
 
         $router->setBasePath($routing->basePath);
-        $discovery->mount($router, $routing->paths);
+        $kept = $manifest->cached(RouteProviders::NAME);
+
+        if ($kept === null) {
+            $discovery->mount($router, $routing->paths);
+
+            return $router;
+        }
+
+        $providers = [];
+
+        foreach ($kept as $class) {
+            $providers[] = is_string($class) && class_exists($class) ? $class : throw new RoutingException("The routes optimize kept name a class that no longer exists: run optimize again or optimize:clear.");
+        }
+
+        $discovery->mountProviders($router, $providers, 'what optimize kept');
 
         return $router;
     }
