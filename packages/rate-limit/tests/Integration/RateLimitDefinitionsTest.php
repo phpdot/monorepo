@@ -13,6 +13,7 @@ use PHPdot\RateLimit\Exception\RateLimitException;
 use PHPdot\RateLimit\RateLimitDefinitions;
 use PHPdot\RateLimit\Store\MemoryLimitStore;
 use PHPdot\RateLimit\Store\RedisLimitStore;
+use PHPdot\Redis\Exception\RedisException;
 use PHPdot\Redis\RedisConnection;
 use PHPdot\Redis\RedisDefinitions;
 use PHPUnit\Framework\Attributes\Test;
@@ -76,6 +77,15 @@ final class RateLimitDefinitionsTest extends TestCase
         $this->expectExceptionMessage('it must be one of memory, redis, "database" given');
 
         $this->container(['store' => 'database']);
+    }
+
+    #[Test]
+    public function aConnectionRedisDoesNotDefineStopsTheBoot(): void
+    {
+        $this->expectException(RedisException::class);
+        $this->expectExceptionMessage("config/rate-limit.php names the Redis connection 'mistyped'");
+
+        $this->container(['store' => 'redis', 'connection' => 'mistyped'], ['connections' => ['default' => []]]);
     }
 
     /**

@@ -45,7 +45,7 @@ final class RateLimitDefinitions implements DefinitionsProviderInterface
             throw RateLimitException::invalidConfiguration('store', 'the redis store needs phpdot/redis; install it or choose "memory"');
         }
 
-        $id = RedisConnectionsConfig::id($limits->connection);
+        $id = $config->dto('redis', RedisConnectionsConfig::class)->idOf($limits->connection, 'config/rate-limit.php');
 
         return [LimitStoreInterface::class => singleton(static fn(ContainerInterface $c): LimitStoreInterface => new RedisLimitStore($c, $id))];
     }
