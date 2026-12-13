@@ -18,10 +18,9 @@
         "psr-15"
     ],
     "require": {
+        "php": ">=8.5",
         "composer-runtime-api": "^2.2",
         "ext-swoole": ">=6.2",
-        "php": ">=8.5",
-        "phpdot/attribute": "^0.7",
         "phpdot/console": "^0.7",
         "phpdot/contracts": "^0.7",
         "phpdot/http": "^0.7",
