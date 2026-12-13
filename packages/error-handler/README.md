@@ -99,6 +99,20 @@ An exception with a `getHeaders()` method has those headers sent with its answer
 refused request, `WWW-Authenticate` on a 401. A malformed name or value is dropped, and so are
 `Content-Type`, `Content-Length` and `Transfer-Encoding`, which describe the body the handler renders.
 
+### In a phpdot application
+
+The provider (`ErrorHandlerDefinitions`) builds the `ExceptionHandler`: the detail page when the configuration's
+environment is `development`, problem+json for a JSON request, and in production the page
+`config/error-handler.php` names:
+
+| `page` | Production page |
+|---|---|
+| `plain` (default) | The package's own page |
+| `template` | phpdot/template's `TemplateRenderer`: the project's template named for the status in `config/template.php` `statusPages`, else 500's; without phpdot/template the boot stops |
+
+`JsonRenderer::forStatus($status, $traceId)` writes the same production body for a status no exception carries
+(phpdot/template's `StatusPages` answers a JSON 404 or 405 with it).
+
 ### The exception handler directly
 
 `ExceptionHandler` is the core. Call `handle()` to turn a throwable into a rendered string,

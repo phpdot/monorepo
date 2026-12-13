@@ -26,9 +26,12 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
         "phpdot/http": "^0.7",
         "phpdot/logs": "^0.7",
+        "phpdot/package": "^0.7",
+        "phpdot/template": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0"
@@ -60,5 +63,9 @@
     "support": {
         "source": "https://github.com/phpdot/error-handler",
         "issues": "https://github.com/phpdot/monorepo/issues"
+    },
+    "suggest": {
+        "phpdot/container": "Builds the exception handler through ErrorHandlerDefinitions and reads config/error-handler.php.",
+        "phpdot/template": "The production error page from the project's own templates (config/error-handler.php 'page' => 'template'); without it naming that page stops the boot."
     }
 }

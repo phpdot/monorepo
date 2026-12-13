@@ -19,6 +19,33 @@ use PHPdot\ErrorHandler\Contract\RendererInterface;
 
 final class JsonRenderer implements RendererInterface
 {
+    /**
+     * The production body for a status no exception carries (a route that does not exist, a method the path does not
+     * take), so a JSON client reads one shape whatever answered it.
+     *
+     * @param int $statusCode The response's status
+     * @param string|null $traceId The request's trace id, shown as the reference
+     *
+     * @return string
+     */
+    public static function forStatus(int $statusCode, null|string $traceId): string
+    {
+        $detail = self::getSafeMessage($statusCode);
+        $body = [
+            'type' => 'about:blank',
+            'title' => self::getTitle($statusCode),
+            'status' => $statusCode,
+            'detail' => $detail,
+            'errors' => [['code' => self::codeFor($statusCode), 'description' => $detail]],
+        ];
+
+        if ($traceId !== null) {
+            $body['trace_id'] = $traceId;
+        }
+
+        return json_encode($body, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    }
+
     public function render(ErrorContext $context): string
     {
         $body = [
@@ -130,7 +157,12 @@ final class JsonRenderer implements RendererInterface
             }
         }
 
-        return match ($context->statusCode) {
+        return self::codeFor($context->statusCode);
+    }
+
+    private static function codeFor(int $statusCode): string
+    {
+        return match ($statusCode) {
             400 => 'bad_request',
             401 => 'unauthorized',
             403 => 'forbidden',
