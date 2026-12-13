@@ -173,7 +173,7 @@ return [
 | `minLevel` | Drop records below this PSR-3 integer (100 = debug … 600 = emergency). |
 | `defaultFormatter` | `'json'` (machine) or `'text'` (human) line format for every channel. |
 | `maxChannels` | Cached channel handlers before LRU eviction. |
-| `encryptionKey` | Base64 256-bit key for `->secure()` records; `null` — or an empty string, the shape a blank `TRACELOG_KEY=` line yields — disables encryption. A non-empty malformed key fails the boot loudly. |
+| `encryptionKey` | Base64 256-bit key for `->secure()` records; `null` — or an empty string, the shape a blank `TRACELOG_KEY=` line yields — disables encryption. A non-empty malformed key fails the boot loudly. With a key, the provider (`TraceLogDefinitions`) binds `EncryptorInterface` to `ChaChaEncryptor` on it, so the writer and `tracelog:check` share one encryptor. |
 | `enabled` | Master switch: `false` discards every record at the writer. |
 
 Environment blocks (`development`/`production`/`staging`) merge over these defaults via [phpdot/config](https://github.com/phpdot/config); `env()` values resolve when the application boots [phpdot/env](https://github.com/phpdot/env).

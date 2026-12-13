@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace PHPdot\TraceLog\Cli;
 
 use PHPdot\Console\Command;
+use PHPdot\Contracts\Logs\EncryptorInterface;
 use PHPdot\Contracts\Logs\WriterInterface;
 use PHPdot\Logs\NullWriter;
 use PHPdot\TraceLog\Encryption\ChaChaEncryptor;
@@ -143,7 +144,7 @@ final class CheckCommand extends Command
             ++$problems;
         }
 
-        $problems += $this->checkEncryption($output, $config->encryptionKey);
+        $problems += $this->checkEncryption($output, $container, $config->encryptionKey);
         $problems += $this->checkPath($output, $overridePath ?? $config->basePath);
 
         return $problems === 0 ? Command::SUCCESS : Command::FAILURE;
@@ -154,11 +155,12 @@ final class CheckCommand extends Command
      * `->secure()` records depend on.
      *
      * @param OutputInterface $output
+     * @param ContainerInterface $container The application container, whose bound encryptor is the one proven.
      * @param string|null $encryptionKey The configured key, or null when encryption is off.
      *
      * @return int The number of problems found (0 or 1).
      */
-    private function checkEncryption(OutputInterface $output, null|string $encryptionKey): int
+    private function checkEncryption(OutputInterface $output, ContainerInterface $container, null|string $encryptionKey): int
     {
         if ($encryptionKey === null) {
             $this->info($output, 'Encryption: disabled — ->secure() records are dropped fail-closed, never written plaintext.');
@@ -167,7 +169,8 @@ final class CheckCommand extends Command
         }
 
         try {
-            $encryptor = new ChaChaEncryptor($encryptionKey);
+            $bound = $container->has(EncryptorInterface::class) ? $container->get(EncryptorInterface::class) : null;
+            $encryptor = $bound instanceof EncryptorInterface ? $bound : new ChaChaEncryptor($encryptionKey);
 
             $probe = 'tracelog:check ' . bin2hex(random_bytes(4));
 
