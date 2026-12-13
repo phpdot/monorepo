@@ -22,8 +22,9 @@ One `\Redis` client lives per connection, so a pool gives each Swoole coroutine 
 | `ext-redis` | `^6.0` |
 | `phpdot/contracts` | `^0.7` |
 
-`phpdot/container` is a dev-only suggestion — the `#[Config('redis')]` attribute on `RedisConfig` is
-inert until a phpdot application reflects it.
+`phpdot/container` and `phpdot/pool` are suggestions: in a phpdot application the definitions provider
+pools every named connection, and without phpdot/pool the boot stops (a connection per request is never
+chosen silently). Standalone, `RedisConnection` works with `new`.
 
 ## Installation
 
@@ -65,6 +66,25 @@ timeouts, and `maxRetries` for the backoff.
 a `ConnectionException`. Authentication failures throw an `AuthenticationException` immediately — retrying
 bad credentials never helps. Both extend the package's `RedisException` base.
 
+### Named connections (in a phpdot application)
+
+`config/redis.php` names its connections, each its own pool, and which is the default:
+
+```php
+return [
+    'default' => 'default',
+    'connections' => [
+        'default'  => ['host' => env('REDIS_HOST'), 'port' => env('REDIS_PORT'), 'password' => env('REDIS_PASSWORD')],
+        'sessions' => ['host' => env('REDIS_SESSIONS_HOST'), 'port' => 6379, 'pool' => ['maxConnections' => 20]],
+    ],
+];
+```
+
+Each connection resolves as `redis.<name>`; the default is also `RedisConnection` itself. A feature that uses
+Redis (cache stores, sessions, realtime) names its connection in its own config, so moving it to its own server is a
+change of that block. `RedisConnectionsConfig::id($name)` gives the id (null: the default). An unknown key or a
+value of the wrong type stops the boot naming the connection.
+
 ### Pooling
 
 `RedisConnector` adapts a `RedisConnection` to `phpdot/pool`'s `ConnectorInterface`, so a pool can build,
@@ -88,7 +108,7 @@ graph TD
     APP["Application / phpdot/pool"]
     CONNECTOR["RedisConnector<br/><br/>Contracts Pool ConnectorInterface:<br/>connect / isAlive / close"]
     CONN["RedisConnection<br/><br/>lifecycle, backoff reconnect,<br/>exception translation"]
-    CONFIG["RedisConfig<br/><br/>immutable connection settings<br/>(#[Config('redis')])"]
+    CONFIG["RedisConfig<br/><br/>one connection's settings<br/>(a block of #[Config('redis')] connections)"]
     EXT["ext-redis \\Redis<br/><br/>the phpredis client"]
 
     APP --> CONNECTOR
