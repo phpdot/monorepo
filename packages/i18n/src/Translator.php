@@ -100,6 +100,9 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
      *
      * Returns `[key]` if the key is not found in any language.
      *
+     * A `date` or `time` argument takes a DateTimeInterface or a Unix timestamp, never a text. A boolean chooses
+     * between the `true` and `false` of a `select`, as it does for the same message in a browser.
+     *
      * @param string $key Translation key (e.g. 'messages.welcome')
      * @param array<string, mixed> $params ICU MessageFormat parameters
      */
@@ -119,6 +122,7 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
             return "[{$key}]";
         }
 
+        $params = array_map(static fn(mixed $value): mixed => is_bool($value) ? ($value ? 'true' : 'false') : $value, $params);
         $params = array_merge($params, [
             '_locale_' => $this->locale,
             '_region_' => $this->region,
@@ -131,7 +135,10 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
             return $template;
         }
 
-        if ($formatter->getErrorCode() !== 0) {
+        /**
+         * Below zero is a warning and not a failure: every message with a `number` carries one.
+         */
+        if (intl_is_failure($formatter->getErrorCode())) {
             return $template;
         }
 

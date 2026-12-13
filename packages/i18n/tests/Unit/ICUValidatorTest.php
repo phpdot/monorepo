@@ -122,4 +122,14 @@ final class ICUValidatorTest extends TestCase
     {
         self::assertFalse($this->validator->isValid(''));
     }
+
+    #[Test]
+    public function isValidForEveryKindOfArgumentInEnglishAndArabic(): void
+    {
+        foreach (['{n, number}', '{n, number, percent}', '{n, plural, one {#} other {# {m, number}}}', '{s, select, a {A} other {B}}', '{d, date, long}', '{d, time, short}'] as $template) {
+            foreach (['en', 'ar', 'ar_JO'] as $locale) {
+                self::assertSame([], $this->validator->validate($template, $locale), $template . ' ' . $locale);
+            }
+        }
+    }
 }

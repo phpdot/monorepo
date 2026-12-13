@@ -78,8 +78,12 @@ return [
 Every configured path is scanned, in order, and a later one wins a duplicate key — which is how an
 app overrides a catalog it ships with. `JsonLoader` reads the same shape from `.json` files;
 `ChainLoader` layers loaders of *different* kinds (say PHP files plus database overrides). Every
-template is ICU MessageFormat — interpolation, `plural`, and `select` all share one syntax — and
-`ICUValidator` can check a template before it ships.
+template is ICU MessageFormat — interpolation, `number`, `plural`, `select`, `date` and `time` all share one
+syntax — and `ICUValidator` can check a template before it ships.
+
+A `date` or `time` takes a `DateTimeInterface` or a Unix timestamp, not a text, and is shown in PHP's default
+time zone. A boolean chooses between the `true` and `false` of a `select`. Digits follow the locale: `ar` and
+`ar_JO` may write the same number differently.
 
 ### Messages shipped by packages
 

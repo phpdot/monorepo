@@ -6,6 +6,9 @@ namespace PHPdot\I18n\Tests\Unit;
 
 use ArrayObject;
 use Closure;
+use DateTimeImmutable;
+use IntlDateFormatter;
+use NumberFormatter;
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
@@ -13,7 +16,9 @@ use PHPdot\I18n\I18nConfig;
 use PHPdot\I18n\Loader\LoaderInterface;
 use PHPdot\I18n\Loader\PhpArrayLoader;
 use PHPdot\I18n\Tests\Fixtures\ArrayCache;
+use PHPdot\I18n\Tests\Fixtures\ArrayLoader;
 use PHPdot\I18n\Translator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -290,24 +295,19 @@ final class TranslatorTest extends TestCase
         self::assertSame('Goodbye!', $result);
     }
 
+    /**
+     * A text is no date: ICU cannot format it.
+     */
     #[Test]
     public function returnsRawTemplateWhenFormatterFails(): void
     {
-        $template = '{0, date, ::dMMMMyyyy}';
+        self::assertSame('{at, date, long}', $this->say('en', '{at, date, long}', ['at' => 'yesterday']));
+    }
 
-        $loader = new class ($template) implements LoaderInterface {
-            public function __construct(private readonly string $template) {}
-
-            public function loadAll(string $language): array
-            {
-                return ['test.key' => $this->template];
-            }
-        };
-
-        $translator = new Translator($loader, $this->cache, new I18nConfig(default: 'en', supported: ['en']));
-        $result = $translator->translate('test.key', ['wrong' => 'value']);
-
-        self::assertSame($template, $result);
+    #[Test]
+    public function aDateMayNameItsPartsByASkeleton(): void
+    {
+        self::assertSame('December 13, 2026', $this->say('en', '{at, date, ::dMMMMyyyy}', ['at' => new DateTimeImmutable('2026-12-13 12:00:00')]));
     }
 
     // --- missing keys ---
@@ -757,5 +757,84 @@ final class TranslatorTest extends TestCase
 
         self::assertFalse($translator->isSupported('EN'));
         self::assertFalse($translator->isSupported('Ar'));
+    }
+
+    // --- numbers, plurals, choices and dates ---
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function locales(): iterable
+    {
+        yield 'English' => ['en'];
+        yield 'Arabic' => ['ar'];
+        yield 'Arabic of Jordan' => ['ar_JO'];
+    }
+
+    #[Test]
+    #[DataProvider('locales')]
+    public function aNumberIsWrittenAsItsLocaleWritesIt(string $locale): void
+    {
+        $decimal = new NumberFormatter($locale, NumberFormatter::DECIMAL);
+        $percent = new NumberFormatter($locale, NumberFormatter::PERCENT);
+
+        self::assertSame($decimal->format(1234.5) . ' -', $this->say($locale, '{n, number} -', ['n' => 1234.5]));
+        self::assertSame((string) $decimal->format(0), $this->say($locale, '{n, number}', ['n' => 0]));
+        self::assertSame((string) $percent->format(0.25), $this->say($locale, '{n, number, percent}', ['n' => 0.25]));
+    }
+
+    #[Test]
+    public function aPluralHoldsANumberBesideIt(): void
+    {
+        $template = '{count, plural, one {# file} other {# files}} of {all, number}';
+
+        self::assertSame('1 file of 1,200', $this->say('en', $template, ['count' => 1, 'all' => 1200]));
+        self::assertSame('2 files of 1,200', $this->say('en', $template, ['count' => 2, 'all' => 1200]));
+    }
+
+    #[Test]
+    public function arabicUsesEachOfItsSixPluralForms(): void
+    {
+        $template = '{n, plural, zero {zero} one {one} two {two} few {few} many {many} other {other}} {n, number}';
+        $digits = new NumberFormatter('ar', NumberFormatter::DECIMAL);
+
+        foreach ([0 => 'zero', 1 => 'one', 2 => 'two', 3 => 'few', 10 => 'few', 11 => 'many', 99 => 'many', 100 => 'other', 102 => 'other', 103 => 'few'] as $number => $form) {
+            self::assertSame($form . ' ' . $digits->format($number), $this->say('ar', $template, ['n' => $number]));
+        }
+    }
+
+    #[Test]
+    #[DataProvider('locales')]
+    public function aChoiceIsMadeByAWordOrABoolean(string $locale): void
+    {
+        $template = '{who, select, owner {A} other {B}}{open, select, true {C} false {D} other {E}} {n, number, integer}';
+        $seven = new NumberFormatter($locale, NumberFormatter::DECIMAL)->format(7);
+
+        self::assertSame("AC {$seven}", $this->say($locale, $template, ['who' => 'owner', 'open' => true, 'n' => 7]));
+        self::assertSame("BD {$seven}", $this->say($locale, $template, ['who' => 'guest', 'open' => false, 'n' => 7]));
+    }
+
+    #[Test]
+    #[DataProvider('locales')]
+    public function aDateAndATimeAreWrittenAsTheirLocaleWritesThem(string $locale): void
+    {
+        $at = new DateTimeImmutable('2026-12-13 14:05:00');
+        $day = new IntlDateFormatter($locale, IntlDateFormatter::LONG, IntlDateFormatter::NONE)->format($at);
+        $hour = new IntlDateFormatter($locale, IntlDateFormatter::NONE, IntlDateFormatter::SHORT)->format($at);
+
+        foreach ([$at, $at->getTimestamp()] as $moment) {
+            self::assertSame("{$day} - {$hour}", $this->say($locale, '{at, date, long} - {at, time, short}', ['at' => $moment]));
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function say(string $locale, string $template, array $params): string
+    {
+        $translator = $this->createTranslator(new ArrayLoader(['en' => ['m' => $template], 'ar' => ['m' => $template]]), new ArrayCache());
+        $translator->setLocale($locale);
+
+        return $translator->translate('m', $params);
     }
 }

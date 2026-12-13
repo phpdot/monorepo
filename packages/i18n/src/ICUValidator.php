@@ -37,7 +37,7 @@ final class ICUValidator
             return [$e->getMessage()];
         }
 
-        if ($formatter->getErrorCode() !== 0) {
+        if (intl_is_failure($formatter->getErrorCode())) {
             return [$formatter->getErrorMessage()];
         }
 
