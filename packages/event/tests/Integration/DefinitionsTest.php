@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Event\Tests\Integration;
 
+use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Container\ScopedContainer;
 use PHPdot\Contracts\Event\Envelope;
@@ -20,6 +21,7 @@ use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Event\Cli\ListCommand;
 use PHPdot\Event\Config\EventConfig;
+use PHPdot\Event\EventDefinitions;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\Exception\EventException;
 use PHPdot\Event\Exception\ListenerException;
@@ -30,6 +32,7 @@ use PHPdot\Event\Tests\Fixtures\Discovery\Valid\UserRegistered;
 use PHPdot\Event\Tests\Support\CountingSerializer;
 use PHPdot\Event\Tests\Support\RecordingStore;
 use PHPdot\Event\Tests\Support\RecordingTracer;
+use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -67,10 +70,7 @@ final class DefinitionsTest extends TestCase
     #[Test]
     public function anAsyncListenerWithNoStoreBoundIsRefusedWhenTheProviderIsBuilt(): void
     {
-        $container = new ContainerBuilder()
-            ->addDefinitions([EventConfig::class => new EventConfig([self::VALID])])
-            ->addDefinitionsFromFile(dirname(__DIR__, 2) . '/di.php')
-            ->build();
+        $container = $this->container([self::VALID], bound: false);
 
         $this->expectException(ListenerException::class);
         $this->expectExceptionMessage('is bound');
@@ -100,17 +100,25 @@ final class DefinitionsTest extends TestCase
 
     /**
      * @param list<string> $paths
+     * @param bool $bound Whether a store, a serializer and a tracer are bound
      */
-    private function container(array $paths, RecordingStore $store = new RecordingStore()): ScopedContainer
+    private function container(array $paths, RecordingStore $store = new RecordingStore(), bool $bound = true): ScopedContainer
     {
+        $dir = sys_get_temp_dir() . '/phpdot_event_definitions_' . uniqid();
+        mkdir($dir);
+        file_put_contents($dir . '/event.php', '<?php return ' . var_export(['paths' => $paths], true) . ';');
+        $config = new Configuration($dir);
+        $definitions = EventDefinitions::definitions($config, new PackageManager($dir)->loadedManifest());
+        exec('rm -rf ' . escapeshellarg($dir));
+
         return new ContainerBuilder()
-            ->addDefinitions([
-                EventConfig::class => new EventConfig($paths),
+            ->addDefinitions([EventConfig::class => new EventConfig($paths)])
+            ->addDefinitions($bound ? [
                 TracerInterface::class => new RecordingTracer(),
                 PublicationStoreInterface::class => $store,
                 EventSerializerInterface::class => new CountingSerializer(),
-            ])
-            ->addDefinitionsFromFile(dirname(__DIR__, 2) . '/di.php')
+            ] : [])
+            ->addDefinitions($definitions)
             ->build();
     }
 

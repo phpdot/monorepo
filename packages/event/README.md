@@ -68,7 +68,7 @@ the listeners are:
 'paths' => glob(dirname(__DIR__) . '/app/*', GLOB_ONLYDIR) ?: [],
 ```
 
-The package's `di.php` binds `ListenerDiscoveryInterface` to `AttributeListenerDiscovery` over those
+The package's provider (`EventDefinitions`) binds `ListenerDiscoveryInterface` to `AttributeListenerDiscovery` over those
 directories, and the `ListenerProvider` the container builds already holds what it found; the
 PSR-14 interfaces resolve to it and to `EventDispatcher`. They are loaded when the provider is first asked for; get
 `ListenerProvider` from the container as a worker starts to see a wrong listener then and not at the first dispatch.
@@ -143,6 +143,10 @@ with retries. The store, the serializer, the relay and the worker are `phpdot/ev
 
 - The event must implement `AsyncEventInterface`: it carries an `Envelope`, whose `event_id` with the
   listener's class is what makes the listener run once.
+- `Envelope\EnvelopeFactory` is the one `EnvelopeFactoryInterface` (`#[Binds]`, scoped): it seals now, who is
+  acting and the trace. Who is acting is `PHPdot\Contracts\Security\CurrentActorInterface`: iam binds it to the
+  identity of the request, the console or the worker; without iam it is `system`. Events and queued mail need
+  nothing else.
 - The event's constructor parameters are its data, and are what is stored. Carry ids, not
   objects. A parameter marked `#[Sensitive]` is encrypted at rest.
 - The store and the serializer are resolved from the container at dispatch time, so a store
@@ -161,15 +165,15 @@ back and nothing is half-published.
 
 `EventDispatcher` asks the `ListenerProvider` for the ordered listeners of an event, resolves each
 handler class through the container, and either invokes it synchronously or records a publication
-for it. The listener set itself comes from a repository, so it can be discovered from attributes,
-persisted, and toggled without touching code.
+for it. The listener set comes from attribute discovery over `config/event.php`'s `paths`, loaded once per
+worker.
 
 ```mermaid
 graph TD
     EVENT["Event object<br/><br/>any class; StoppableEventInterface halts the chain"]
     DISPATCHER["EventDispatcher<br/><br/>PSR-14: orders, resolves, invokes"]
     PROVIDER["ListenerProvider<br/><br/>ordered listeners for an event"]
-    REPO["ListenerRepositoryInterface<br/><br/>attribute discovery + persistence"]
+    REPO["ListenerDiscoveryInterface<br/><br/>#[Listener] attributes under config paths"]
     SYNC["Synchronous invoke<br/><br/>container-resolved handler"]
     ASYNC["PublicationStoreInterface<br/><br/>one publication per async listener, in the caller's transaction"]
 

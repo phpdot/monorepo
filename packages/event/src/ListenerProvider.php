@@ -23,7 +23,6 @@ use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\PublicationStoreInterface;
-use PHPdot\Event\Contract\ListenerRepositoryInterface;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\Exception\ListenerException;
 use Psr\Container\ContainerInterface;
@@ -31,7 +30,7 @@ use Psr\EventDispatcher\ListenerProviderInterface;
 use Throwable;
 
 /**
- * Built once and then read-only for the worker's life: load(), loadFromRepository(),
+ * Built once and then read-only for the worker's life: load(),
  * addListener(), and removeListeners() belong to that building (or tests). A runtime write
  * lands in one Swoole worker only — invisible to the others and gone on reload.
  */
@@ -204,26 +203,6 @@ final class ListenerProvider implements ListenerProviderInterface
     }
 
     /**
-     * Load from persistent storage, merging with existing listeners.
-     *
-     * Repository entries override existing entries for the same
-     * event+handler pair (e.g. changed order, disabled flag).
-     *
-     * @param ListenerRepositoryInterface $repository
-     *
-     * @return void
-     */
-    public function loadFromRepository(ListenerRepositoryInterface $repository): void
-    {
-        $stored = $repository->getAll();
-
-        foreach ($stored as $entry) {
-            $this->mergeEntry($entry);
-        }
-        $this->resolvedCache = [];
-    }
-
-    /**
      * Get all registered listeners grouped by event class.
      *
      * @return array<string, list<ListenerEntry>>
@@ -342,34 +321,5 @@ final class ListenerProvider implements ListenerProviderInterface
         }
 
         return $handler;
-    }
-
-    /**
-     * Merge a repository entry with existing listeners.
-     *
-     * If an entry with the same event+handler already exists, replace it.
-     * Otherwise, add it.
-     *
-     * @param ListenerEntry $entry
-     *
-     * @return void
-     */
-    private function mergeEntry(ListenerEntry $entry): void
-    {
-        if (!isset($this->listeners[$entry->eventClass])) {
-            $this->listeners[$entry->eventClass] = [$entry];
-
-            return;
-        }
-
-        foreach ($this->listeners[$entry->eventClass] as $i => $existing) {
-            if ($existing->handlerClass === $entry->handlerClass) {
-                $this->listeners[$entry->eventClass][$i] = $entry;
-
-                return;
-            }
-        }
-
-        $this->listeners[$entry->eventClass][] = $entry;
     }
 }

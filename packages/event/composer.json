@@ -22,13 +22,18 @@
         "phpdot/attribute": "^0.7",
         "phpdot/console": "^0.7",
         "phpdot/contracts": "^0.7",
+        "psr/clock": "^1.0",
         "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0",
+        "symfony/clock": "^8.0",
         "symfony/console": "^8.0"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
+        "phpdot/logs": "^0.7",
+        "phpdot/package": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0"
@@ -62,6 +67,6 @@
         "issues": "https://github.com/phpdot/monorepo/issues"
     },
     "suggest": {
-        "phpdot/container": "Autowires the container-attribute services declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed)."
+        "phpdot/container": "Autowires the container-attribute services and #[Config] DTOs declared in src (the attributes stay inert until reflected)."
     }
 }

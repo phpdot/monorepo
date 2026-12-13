@@ -8,7 +8,6 @@ use Closure;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\ListenerProvider;
-use PHPdot\Event\Provider\InMemoryListenerRepository;
 use PHPdot\Event\Tests\Support\RecordingTracer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -87,15 +86,12 @@ final class DispatchFlowTest extends TestCase
     }
 
     #[Test]
-    public function loads_from_repository_and_dispatches(): void
+    public function loads_entries_and_dispatches(): void
     {
         $called = false;
 
-        $repo = new InMemoryListenerRepository();
-        $repo->save(new ListenerEntry(OrderPlaced::class, 'handler', order: 1));
-
         $provider = new ListenerProvider();
-        $provider->loadFromRepository($repo);
+        $provider->load([new ListenerEntry(OrderPlaced::class, 'handler', order: 1)]);
 
         $services = [
             'handler' => new class (static function () use (&$called): void {
@@ -118,17 +114,12 @@ final class DispatchFlowTest extends TestCase
     }
 
     #[Test]
-    public function respects_disabled_from_repository(): void
+    public function respects_a_disabled_entry(): void
     {
         $called = false;
 
         $provider = new ListenerProvider();
-        $provider->addListener(OrderPlaced::class, 'handler', order: 1);
-
-        // Repository disables the handler
-        $repo = new InMemoryListenerRepository();
-        $repo->save(new ListenerEntry(OrderPlaced::class, 'handler', order: 1, enabled: false));
-        $provider->loadFromRepository($repo);
+        $provider->load([new ListenerEntry(OrderPlaced::class, 'handler', order: 1, enabled: false)]);
 
         $services = [
             'handler' => new class (static function () use (&$called): void {

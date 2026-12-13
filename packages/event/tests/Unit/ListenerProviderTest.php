@@ -6,7 +6,6 @@ namespace PHPdot\Event\Tests\Unit;
 
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\ListenerProvider;
-use PHPdot\Event\Provider\InMemoryListenerRepository;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -166,53 +165,6 @@ final class ListenerProviderTest extends TestCase
         self::assertCount(2, $listeners);
         self::assertSame('ExactHandler', $listeners[0]->handlerClass);
         self::assertSame('ParentHandler', $listeners[1]->handlerClass);
-    }
-
-    #[Test]
-    public function loads_from_repository(): void
-    {
-        $repo = new InMemoryListenerRepository();
-        $repo->save(new ListenerEntry(SimpleEvent::class, 'HandlerA', order: 1));
-        $repo->save(new ListenerEntry(SimpleEvent::class, 'HandlerB', order: 2, enabled: false));
-
-        $provider = new ListenerProvider();
-        $provider->loadFromRepository($repo);
-
-        $all = $provider->getAll();
-        self::assertCount(2, $all[SimpleEvent::class]);
-    }
-
-    #[Test]
-    public function merges_repository_overrides(): void
-    {
-        $provider = new ListenerProvider();
-        $provider->addListener(SimpleEvent::class, 'HandlerA', order: 1);
-
-        // Repository has same handler but disabled
-        $repo = new InMemoryListenerRepository();
-        $repo->save(new ListenerEntry(SimpleEvent::class, 'HandlerA', order: 5, enabled: false));
-
-        $provider->loadFromRepository($repo);
-
-        $listeners = $provider->getAll()[SimpleEvent::class];
-        self::assertCount(1, $listeners);
-        self::assertSame(5, $listeners[0]->order);
-        self::assertFalse($listeners[0]->enabled);
-    }
-
-    #[Test]
-    public function adds_new_entries_from_repository(): void
-    {
-        $provider = new ListenerProvider();
-        $provider->addListener(SimpleEvent::class, 'HandlerA');
-
-        $repo = new InMemoryListenerRepository();
-        $repo->save(new ListenerEntry(SimpleEvent::class, 'HandlerB', order: 2));
-
-        $provider->loadFromRepository($repo);
-
-        $listeners = $provider->getAll()[SimpleEvent::class];
-        self::assertCount(2, $listeners);
     }
 
     #[Test]
