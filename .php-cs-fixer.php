@@ -5,8 +5,7 @@ declare(strict_types=1);
 $finder = PhpCsFixer\Finder::create()
     ->in([...glob(__DIR__ . '/packages/*/src'), ...glob(__DIR__ . '/packages/*/tests')])
     ->exclude('Psr7')
-    ->name('*.php')
-    ->append(glob(__DIR__ . '/packages/*/di.php'));
+    ->name('*.php');
 
 return (new PhpCsFixer\Config())
     ->setRiskyAllowed(true)

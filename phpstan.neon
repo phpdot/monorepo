@@ -87,7 +87,6 @@ parameters:
         - packages/rate-limit/tests
         - packages/realtime/src
         - packages/realtime/tests
-        - packages/realtime/di.php
         - packages/qrcode/src
         - packages/qrcode/tests
         - packages/redis/src
