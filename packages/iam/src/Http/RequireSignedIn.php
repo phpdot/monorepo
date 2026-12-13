@@ -26,12 +26,14 @@ final readonly class RequireSignedIn implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws NotSignedIn When anything but a browser asking for a page comes without a signed-in person
+     * @throws NotSignedIn When nobody is signed in
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        return $this->context->authenticated()
-            ? $handler->handle($request)
-            : $this->refusal->unauthenticated($request);
+        if (!$this->context->authenticated()) {
+            $this->refusal->unauthenticated($request);
+        }
+
+        return $handler->handle($request);
     }
 }

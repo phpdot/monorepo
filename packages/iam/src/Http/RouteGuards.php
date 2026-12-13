@@ -36,7 +36,7 @@ final readonly class RouteGuards implements MiddlewareInterface
 
     /**
      * @throws NoIdentityException When no entry point set an identity
-     * @throws NotSignedIn When a guest asks an unguarded route for anything but a page
+     * @throws NotSignedIn When a guest asks for an unguarded route
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
@@ -46,29 +46,29 @@ final readonly class RouteGuards implements MiddlewareInterface
             return $handler->handle($armed);
         }
 
-        return $this->refused($request, []) ?? $handler->handle($armed);
+        $this->refused($request, []);
+
+        return $handler->handle($armed);
     }
 
     /**
-     * The answer to a request that may not go on, or null when it may.
+     * Refuses a request that may not go on; returns when it may.
      *
      * @param list<string> $required The permissions asked for, all of them; none asks only for someone real
      *
      * @throws NoIdentityException When no entry point set an identity
-     * @throws NotSignedIn When a guest asks for anything but a page
+     * @throws NotSignedIn When nobody is signed in
      * @throws AuthorizationDeniedException When someone signed in lacks a permission asked for
      */
-    public function refused(ServerRequestInterface $request, array $required): ResponseInterface|null
+    public function refused(ServerRequestInterface $request, array $required): void
     {
         if (!$this->context->authenticated()) {
-            return $this->refusal->unauthenticated($request);
+            $this->refusal->unauthenticated($request);
         }
 
         if ($required !== [] && !$this->authorizer->hasAll($required)) {
             $this->refusal->denied($request, $required);
         }
-
-        return null;
     }
 
     private function guarded(ServerRequestInterface $request): bool

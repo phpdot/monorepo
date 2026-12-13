@@ -67,10 +67,7 @@ final class RouteGuardsTest extends TestCase
         self::assertSame(204, $this->ask(new UserIdentity('alice'), 'GET', '/bare')->getStatusCode());
         self::assertSame(204, $this->ask(new ClientIdentity('key-7'), 'POST', '/bare')->getStatusCode(), 'an API client is someone real');
 
-        $response = $this->ask(new GuestIdentity(), 'GET', '/bare');
-
-        self::assertSame(303, $response->getStatusCode());
-        self::assertSame('https://app.test/signin?return=%2Fbare', $response->getHeaderLine('Location'));
+        self::assertTrue($this->refusesTheGuest('GET', '/bare'), 'a guest is refused, never let through');
     }
 
     #[Test]
@@ -106,7 +103,7 @@ final class RouteGuardsTest extends TestCase
     public function aSignedInRouteLetsAnyoneRealThroughWhateverTheyHold(): void
     {
         self::assertSame(204, $this->ask(new UserIdentity('nobody-special'), 'GET', '/account')->getStatusCode());
-        self::assertSame(303, $this->ask(new GuestIdentity(), 'GET', '/account')->getStatusCode());
+        self::assertTrue($this->refusesTheGuest('GET', '/account'));
     }
 
     #[Test]
@@ -116,16 +113,13 @@ final class RouteGuardsTest extends TestCase
     }
 
     #[Test]
-    public function aGuestAtAPermissionRouteIsSentToSignIn(): void
+    public function aGuestAtAPermissionRouteIsRefusedAsNotSignedIn(): void
     {
-        $response = $this->ask(new GuestIdentity(), 'GET', '/hr');
-
-        self::assertSame(303, $response->getStatusCode());
-        self::assertSame('https://app.test/signin?return=%2Fhr', $response->getHeaderLine('Location'));
+        self::assertTrue($this->refusesTheGuest('GET', '/hr'));
     }
 
     #[Test]
-    public function someoneSignedInWithoutTheGrantIsRefusedWith403AndNeverSentToSignIn(): void
+    public function someoneSignedInWithoutTheGrantIsRefusedWith403NotAsAGuest(): void
     {
         $tracer = new RecordingTracer();
 
@@ -163,7 +157,7 @@ final class RouteGuardsTest extends TestCase
     public function theSignedInMiddlewareNamedByClassCountsAsTheRoutesGuard(): void
     {
         self::assertSame(204, $this->ask(new UserIdentity('alice'), 'GET', '/classic')->getStatusCode());
-        self::assertSame(303, $this->ask(new GuestIdentity(), 'GET', '/classic')->getStatusCode());
+        self::assertTrue($this->refusesTheGuest('GET', '/classic'));
     }
 
     #[Test]
@@ -184,6 +178,17 @@ final class RouteGuardsTest extends TestCase
         $this->expectException(NoIdentityException::class);
 
         $this->ask(null, 'GET', '/bare');
+    }
+
+    private function refusesTheGuest(string $method, string $path): bool
+    {
+        try {
+            $this->ask(new GuestIdentity(), $method, $path);
+        } catch (NotSignedIn) {
+            return true;
+        }
+
+        return false;
     }
 
     /**

@@ -25,7 +25,6 @@ use PHPdot\Iam\Http\IdentityMiddleware;
 use PHPdot\Iam\Http\Refusal;
 use PHPdot\Iam\Http\RequireGuest;
 use PHPdot\Iam\Http\RequireSignedIn;
-use PHPdot\Iam\Http\SafeReturn;
 use PHPdot\Iam\Identities\IdentityContext;
 use PHPdot\Iam\Identities\Types\GuestIdentity;
 use PHPdot\Iam\Identities\Types\UserIdentity;
@@ -90,26 +89,22 @@ final class SignedInEdgeTest extends TestCase
     }
 
     #[Test]
-    public function aPageRequestIsSentToTheSignInPageWithTheAddressToComeBackTo(): void
+    public function aGuestAskingForAPageIsRefusedTooAndTheRefusalIsNoted(): void
     {
         $tracer = new RecordingTracer();
-        $response = self::guard(self::guest(), $tracer)->process(new ServerRequest('GET', 'https://attacker.test/mail/5?tab=2', ['Accept' => self::BROWSER]), self::handler());
 
-        self::assertSame(303, $response->getStatusCode());
-        self::assertSame('https://app.test/signin?return=%2Fmail%2F5', $response->getHeaderLine('Location'), 'the host is the configured one, never the request\'s');
+        try {
+            self::guard(self::guest(), $tracer)->process(new ServerRequest('GET', 'https://app.test/mail/5?tab=2', ['Accept' => self::BROWSER]), self::handler());
+            self::fail('a guest was let through, or sent somewhere');
+        } catch (NotSignedIn $refused) {
+            self::assertSame([401, 'not_signed_in'], [$refused->getStatusCode(), $refused->getErrorCode()]);
+        }
+
         self::assertSame([['channel' => 'security', 'level' => 'info', 'message' => 'access.signin_required', 'context' => ['method' => 'GET', 'path' => '/mail/5']]], $tracer->logs);
     }
 
     #[Test]
-    public function anAddressThatDoesNotStayInsideTheSiteIsNotCarried(): void
-    {
-        $response = self::guard(self::guest())->process(new ServerRequest('GET', 'https://app.test/%2F%2Fevil.test/x', ['Accept' => self::BROWSER]), self::handler());
-
-        self::assertSame('https://app.test/signin', $response->getHeaderLine('Location'));
-    }
-
-    #[Test]
-    public function anythingButAPageRequestIsRefusedWith401(): void
+    public function anythingAGuestAsksForIsRefusedWith401(): void
     {
         foreach (['POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as $method) {
             try {
@@ -119,38 +114,14 @@ final class SignedInEdgeTest extends TestCase
                 self::assertSame([401, 'not_signed_in'], [$refused->getStatusCode(), $refused->getErrorCode()]);
             }
         }
-    }
 
-    #[Test]
-    public function anApiClientReadingWithoutASessionIsRefusedWith401AndNeverRedirected(): void
-    {
         foreach (['application/json', 'application/json, text/html;q=0.5', '*/*', ''] as $accept) {
             try {
                 self::guard(self::guest())->process(new ServerRequest('GET', 'https://app.test/api/notes', $accept === '' ? [] : ['Accept' => $accept]), self::handler());
-                self::fail("Accept [{$accept}] was redirected");
+                self::fail("Accept [{$accept}] went through");
             } catch (NotSignedIn $refused) {
                 self::assertSame(401, $refused->getStatusCode());
             }
-        }
-    }
-
-    #[Test]
-    public function anAjaxPostFromAPageIsRefusedWith401EvenWhenItAcceptsHtml(): void
-    {
-        $this->expectException(NotSignedIn::class);
-
-        self::guard(self::guest())->process(new ServerRequest('POST', 'https://app.test/notes', ['Accept' => self::BROWSER, 'X-Requested-With' => 'XMLHttpRequest']), self::handler());
-    }
-
-    #[Test]
-    public function onlyAPlainPathInsideTheSiteIsASafeReturn(): void
-    {
-        foreach (['/', '/mail/5', '/a-b_c.d~e/f', '/' . str_repeat('a', 400)] as $inside) {
-            self::assertSame($inside, SafeReturn::inside($inside));
-        }
-
-        foreach (['', 'mail', '//evil.test', '/\\evil.test', 'https://evil.test/', '/mail?next=//evil.test', '/mail#x', '/a b', "/mail\n", '/%2f%2fevil.test', '/' . str_repeat('a', 401), null, 5, ['/mail']] as $outside) {
-            self::assertNull(SafeReturn::inside($outside), json_encode($outside) . ' was taken as inside');
         }
     }
 
@@ -195,11 +166,7 @@ final class SignedInEdgeTest extends TestCase
 
     private static function guard(IdentityContext $context, RecordingTracer|null $tracer = null): RequireSignedIn
     {
-        $router = new Router(new ArrayContainer([]), new ResponseFactory());
-        $router->setBaseUrl('https://app.test');
-        $router->get('/signin', static fn(): ResponseInterface => new Response())->name('auth.signin');
-
-        return new RequireSignedIn($context, new Refusal(new Psr17Factory(), new IamConfig(), new ArrayContainer([Router::class => $router] + ($tracer === null ? [] : [TracerInterface::class => $tracer]))));
+        return new RequireSignedIn($context, new Refusal(new Psr17Factory(), new IamConfig(), new ArrayContainer($tracer === null ? [] : [TracerInterface::class => $tracer])));
     }
 
     private static function handler(): RequestHandlerInterface

@@ -78,6 +78,8 @@ final readonly class PermissionMiddleware
             return $handler->handle($request);
         }
 
-        return $guards->refused($request, $this->required) ?? $handler->handle($request);
+        $guards->refused($request, $this->required);
+
+        return $handler->handle($request);
     }
 }

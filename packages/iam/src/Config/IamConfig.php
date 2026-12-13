@@ -23,7 +23,7 @@ final readonly class IamConfig
     public array $reservedUsernames;
 
     /**
-     * @param string $signInRoute The name of the route a person who is not signed in is sent to
+     * @param string $signInRoute The name of the sign-in route a remembered browser is sent to when it signs out
      * @param int $usernameShortest The fewest characters a username may have
      * @param int $usernameLongest The most characters a username may have
      * @param string $usernamePrefix What every generated username starts with; a name that starts with it is nobody's to choose

@@ -108,22 +108,17 @@ and `--limit`.
 use PHPdot\Iam\Http\IdentityMiddleware;   // puts the signed-in identity, or the guest, on IdentityContext
 use PHPdot\Iam\Http\RequireSignedIn;      // lets everyone but the guest through
 use PHPdot\Iam\Http\RequireGuest;         // lets only the guest through: sign-up, sign-in
-use PHPdot\Iam\Http\SafeReturn;
-
-$next = SafeReturn::inside($query['return'] ?? null) ?? '/';
 ```
 
 - A session whose identity no longer exists, or that the revalidator refuses, is ended the
   moment `SessionAuthenticator::current()` reads it: the keys are removed, the session is
   invalidated, and `session.ended` (`identity_revoked`) is noted on the `security` channel.
-- `RequireSignedIn` answers a browser asking for a page — a `GET` whose `Accept` prefers
-  `text/html` — with a 303 to the sign-in route (`iam.signInRoute`, default `auth.signin`)
-  carrying `?return=` when the path is safe. Anything else (an API read with
-  `Accept: application/json`, an Ajax call, any other method, no `Accept` at all) throws
-  `Exception\NotSignedIn`, which the error handler renders as 401. It needs `phpdot/routing`.
+- `RequireSignedIn` lets nobody through who is not signed in: it throws `Exception\NotSignedIn`,
+  which the error handler renders as 401, whatever was asked for. Whether a page sends the guest to
+  a sign-in page, and how it remembers where they were going, is the application's: it catches
+  `NotSignedIn` for the requests it calls pages.
 - `RequireGuest` sends someone already signed in to the home route (`iam.homeRoute`, default `home`)
   with a 303, whatever the method: a door in front of sign-in has nothing for them.
-- `SafeReturn::inside()` accepts a plain path inside the site and nothing else.
 
 ### Route guards
 
@@ -155,8 +150,7 @@ $router->get('/reports', [ReportsController::class, 'index']); // no guard: anyo
 | `PermissionMiddleware::public()` | Everyone |
 | none | Anyone real. A forgotten guard is "anyone signed in", never "everyone" |
 
-- A guest's browser asking for a page is sent to the sign-in page; anything else is refused with
-  401 (`Exception\NotSignedIn`), as `RequireSignedIn` does.
+- A guest is refused with 401 (`Exception\NotSignedIn`), as `RequireSignedIn` does.
 - Someone signed in without the grant is refused with 403 (`Exception\AuthorizationDeniedException`)
   and `access.denied` is noted; they are never sent to a sign-in page they are already past.
 - `RouteGuards` must be a middleware of the router: a guard that runs without it throws.
