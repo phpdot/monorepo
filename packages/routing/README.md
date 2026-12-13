@@ -19,6 +19,7 @@ URL generation.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
+| `phpdot/attribute` | `^0.7` |
 | `phpdot/contracts` | `^0.7` |
 | `psr/container` | `^2.0` |
 | `psr/http-factory` | `^1.0` |
@@ -26,8 +27,8 @@ URL generation.
 | `psr/http-server-handler` | `^1.0` |
 | `psr/http-server-middleware` | `^1.0` |
 
-`phpdot/container` is a dev-only suggestion — the `#[Singleton]` attribute on `Router` is inert until a
-phpdot application reflects it.
+`phpdot/container` is a dev-only suggestion: the container attributes are inert until a phpdot application
+reflects them.
 
 ## Installation
 
@@ -36,6 +37,18 @@ composer require phpdot/routing
 ```
 
 ## Usage
+
+In a phpdot application the package's provider (`RoutingDefinitions`) builds the router from
+`config/routing.php`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `url` | `''` | The address people open the site at; empty, `url()` returns paths |
+| `basePath` | `''` | The path the site is mounted under |
+| `paths` | `[]` | The folders scanned for route providers (a project adds its development-only folders by its environment) |
+| `uniqueNames` | `true` | Two routes sharing a name stop the boot |
+
+It binds the one `RouteDiscovery` that mounted the router, so `routing:list` names each route's provider. By hand:
 
 ```php
 use PHPdot\Routing\Router;
@@ -158,6 +171,9 @@ $current->url();                  // https://example.com/mail/5?tab=all — this
 $current->is('mail');             // true on 'mail', 'mail:inbox', 'mail.open'
 $current->is(['mail', 'calendar']);
 ```
+
+It answers phpdot/contracts' `CurrentRouteNameInterface`, which the access log of phpdot/http-middleware reads: a
+request attribute set by the router would never reach a middleware that wraps it.
 
 The router fills it when a route matches, if its container holds one; with phpdot/container it is one
 instance per request, shared with child coroutines. On a 404 or 405 it stays empty: `name()` is null and

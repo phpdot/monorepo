@@ -12,11 +12,14 @@ declare(strict_types=1);
 
 namespace PHPdot\Routing;
 
+use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Scoped;
+use PHPdot\Contracts\Routing\CurrentRouteNameInterface;
 use Psr\Http\Message\UriInterface;
 
 #[Scoped(inherit: true)]
-final class CurrentRoute
+#[Binds(CurrentRouteNameInterface::class)]
+final class CurrentRoute implements CurrentRouteNameInterface
 {
     private MatchedRoute|null $route = null;
 

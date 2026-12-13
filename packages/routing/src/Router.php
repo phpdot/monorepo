@@ -15,7 +15,6 @@ declare(strict_types=1);
 namespace PHPdot\Routing;
 
 use Closure;
-use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Routing\Compiler\PatternRegistry;
 use PHPdot\Routing\Compiler\RouteCompiler;
@@ -43,7 +42,6 @@ use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 use Throwable;
 
-#[Singleton]
 class Router implements RequestHandlerInterface
 {
     use HttpMethodsTrait;
