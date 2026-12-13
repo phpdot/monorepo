@@ -22,6 +22,7 @@ use PHPdot\Event\Attribute\Listener;
 use PHPdot\Event\Config\EventConfig;
 use PHPdot\Event\Contract\ListenerDiscoveryInterface;
 use PHPdot\Event\Discovery\AttributeListenerDiscovery;
+use PHPdot\Event\Discovery\ListenerClasses;
 use PHPdot\Event\Exception\EventException;
 use Psr\Container\ContainerInterface;
 
@@ -34,7 +35,21 @@ final class EventDefinitions implements DefinitionsProviderInterface
         $packages = $manifest->attributed(Listener::class);
 
         return [
-            ListenerDiscoveryInterface::class => singleton(static fn(): ListenerDiscoveryInterface => new AttributeListenerDiscovery($paths, $packages)),
+            ListenerDiscoveryInterface::class => singleton(static function () use ($paths, $packages, $manifest): ListenerDiscoveryInterface {
+                $kept = $manifest->cached(ListenerClasses::NAME);
+
+                if ($kept === null) {
+                    return new AttributeListenerDiscovery($paths, $packages);
+                }
+
+                $classes = [];
+
+                foreach ($kept as $class) {
+                    $classes[] = is_string($class) && class_exists($class) ? $class : throw new EventException('The listeners optimize kept name a class that no longer exists: run optimize again or optimize:clear.');
+                }
+
+                return new AttributeListenerDiscovery([], [...$classes, ...$packages]);
+            }),
             ListenerProvider::class => singleton(static function (ContainerInterface $c): ListenerProvider {
                 $discovery = $c->get(ListenerDiscoveryInterface::class);
                 $container = $c->get(ContainerInterface::class);

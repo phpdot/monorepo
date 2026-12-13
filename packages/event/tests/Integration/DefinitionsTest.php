@@ -21,12 +21,15 @@ use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Event\Cli\ListCommand;
 use PHPdot\Event\Config\EventConfig;
+use PHPdot\Event\Discovery\AttributeListenerDiscovery;
+use PHPdot\Event\Discovery\ListenerClasses;
 use PHPdot\Event\EventDefinitions;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\Exception\EventException;
 use PHPdot\Event\Exception\ListenerException;
 use PHPdot\Event\ListenerProvider;
 use PHPdot\Event\Tests\Fixtures\Discovery\Valid\AuditSink;
+use PHPdot\Event\Tests\Fixtures\Discovery\Valid\FulfillOrder;
 use PHPdot\Event\Tests\Fixtures\Discovery\Valid\SendWelcomeEmail;
 use PHPdot\Event\Tests\Fixtures\Discovery\Valid\UserRegistered;
 use PHPdot\Event\Tests\Support\CountingSerializer;
@@ -84,6 +87,61 @@ final class DefinitionsTest extends TestCase
         $this->expectException(EventException::class);
 
         $this->container(['/no/such/place'])->get(ListenerProvider::class);
+    }
+
+    #[Test]
+    public function optimizeKeepsTheClassesAScanReadsListenersFrom(): void
+    {
+        $dir = $this->configured([self::VALID]);
+
+        try {
+            $kept = new ListenerClasses()->discover(new Configuration($dir), new PackageManager($dir)->loadedManifest());
+        } finally {
+            exec('rm -rf ' . escapeshellarg($dir));
+        }
+
+        $scanned = array_values(array_unique(array_column(new AttributeListenerDiscovery([self::VALID])->discover(), 'handlerClass')));
+        sort($kept);
+        sort($scanned);
+
+        self::assertSame($scanned, $kept);
+    }
+
+    #[Test]
+    public function keptListenersAreReadWithoutScanningTheFolders(): void
+    {
+        $dir = $this->configured(['/no/such/place']);
+        $manager = new PackageManager($dir);
+        $manager->cache(ListenerClasses::NAME, [SendWelcomeEmail::class, AuditSink::class, FulfillOrder::class]);
+
+        try {
+            $provider = new ContainerBuilder()
+                ->addDefinitions(EventDefinitions::definitions(new Configuration($dir), $manager->loadedManifest()))
+                ->addDefinitions([
+                    TracerInterface::class => new RecordingTracer(),
+                    PublicationStoreInterface::class => new RecordingStore(),
+                    EventSerializerInterface::class => new CountingSerializer(),
+                ])
+                ->build()
+                ->get(ListenerProvider::class);
+        } finally {
+            exec('rm -rf ' . escapeshellarg($dir));
+        }
+
+        self::assertInstanceOf(ListenerProvider::class, $provider);
+        self::assertSame([SendWelcomeEmail::class, AuditSink::class], array_column($provider->entriesForEvent($this->registered()), 'handlerClass'));
+    }
+
+    /**
+     * @param list<string> $paths
+     */
+    private function configured(array $paths): string
+    {
+        $dir = sys_get_temp_dir() . '/phpdot_event_definitions_' . uniqid();
+        mkdir($dir);
+        file_put_contents($dir . '/event.php', '<?php return ' . var_export(['paths' => $paths], true) . ';');
+
+        return $dir;
     }
 
     #[Test]
