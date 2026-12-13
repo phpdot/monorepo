@@ -43,7 +43,7 @@ final class DatabaseSessionRegistryTest extends DatabaseSessionRegistryTestCase
         try {
             $tables = new IamTables($connection, $config);
             $tables->create();
-            $registry = new DatabaseSessionRegistry($connection, new TickingClock(), $config);
+            $registry = new DatabaseSessionRegistry($connection, $config, clock: new TickingClock());
             $id = $registry->open('ada', 'user', new Device('01a1d13d-3514-4cba-b6d9-bacef2bba0b2', '', DeviceLabelsTest::CHROME_ON_MACOS), 'token-1', 'password', 3600);
 
             self::assertNotNull($registry->find($id));

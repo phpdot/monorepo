@@ -93,8 +93,8 @@ final class SecondStepSignInTest extends TestCase
 
         $this->clock = new TickingClock();
         $crypto = new Crypto(new CryptoConfig(key: Key::generate()));
-        $this->cutoff = new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, $config);
-        $this->devices = new SignedInDevices(new DatabaseSessionRegistry($connection, $this->clock, $config), new DatabaseRememberTokenStore($connection, $config), new DatabaseKnownDeviceStore($connection, $config), $this->clock, $this->cutoff);
+        $this->cutoff = new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $config, clock: $this->clock);
+        $this->devices = new SignedInDevices(new DatabaseSessionRegistry($connection, $config, clock: $this->clock), new DatabaseRememberTokenStore($connection, $config), new DatabaseKnownDeviceStore($connection, $config), $this->cutoff, clock: $this->clock);
         $scope = new DeviceScope();
         $scope->set(new Device('01a1d13d-3514-4cba-b6d9-bacef2bba0b2', '198.51.100.7', 'A browser', '', ''));
         $this->second = new SecondStep(
@@ -106,9 +106,9 @@ final class SecondStepSignInTest extends TestCase
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
             $this->devices,
             $scope,
-            $this->clock,
             $config,
             null,
+            clock: $this->clock,
         );
 
         $this->second->begin('alice', 'user');

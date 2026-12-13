@@ -15,14 +15,15 @@ use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Devices\Contract\KnownDeviceStoreInterface;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 #[Scoped]
 final readonly class KnownDevices
 {
     public function __construct(
         private KnownDeviceStoreInterface $store,
-        private ClockInterface $clock,
         private IamConfig $config,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

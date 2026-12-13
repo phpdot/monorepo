@@ -39,6 +39,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
+use Symfony\Component\Clock\NativeClock;
 
 /**
  * Proves the package wires through the real phpdot container: the
@@ -136,6 +137,36 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(PasskeyRecords::class, $records);
         self::assertSame($records, $container->get(CredentialRecordRepositoryInterface::class), 'a passkey is kept only while the service says one is being added, so both must hold the same records: the alias a host makes from #[Binds] gives the one object of the request');
         self::assertInstanceOf(DatabasePasskeyStore::class, $container->get(PasskeyStoreInterface::class));
+    }
+
+    #[Test]
+    public function aClockTheHostBindsReachesWhatTakesOneAndWithoutOneItIsTheNativeClock(): void
+    {
+        $frozen = new TickingClock();
+
+        self::assertSame($frozen, self::clockOfRecords([ClockInterface::class => singleton(static fn(): TickingClock => $frozen)]));
+        self::assertInstanceOf(NativeClock::class, self::clockOfRecords([]));
+    }
+
+    /**
+     * The clock the passkey records were given, in a container built from iam's attributes and these definitions.
+     *
+     * @param array<string, mixed> $clock
+     */
+    private static function clockOfRecords(array $clock): mixed
+    {
+        $container = (new ContainerBuilder())
+            ->withContextProvider(new TestContextProvider())
+            ->scanAttributesIn(\dirname(__DIR__, 2) . '/src')
+            ->addDefinitions([
+                DatabaseConnection::class => singleton(static fn(): DatabaseConnection => new DatabaseConnection(new SqliteConfig(database: ':memory:'))),
+                IamConfig::class => singleton(static fn(): IamConfig => new IamConfig()),
+                PasskeyStoreInterface::class => scoped(static fn(ContainerInterface $c): mixed => $c->get(DatabasePasskeyStore::class)),
+                ...$clock,
+            ])
+            ->build();
+
+        return new \ReflectionProperty(PasskeyRecords::class, 'clock')->getValue(self::entry($container, PasskeyRecords::class, PasskeyRecords::class));
     }
 
     /**

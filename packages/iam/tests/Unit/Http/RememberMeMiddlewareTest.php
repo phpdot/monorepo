@@ -100,16 +100,16 @@ final class RememberMeMiddlewareTest extends TestCase
         $router->post('/signout', static fn(): ResponseInterface => new Response())->name('auth.signout');
 
         $this->clock = new TickingClock();
-        $this->sessions = new DatabaseSessionRegistry($connection, $this->clock, $config);
+        $this->sessions = new DatabaseSessionRegistry($connection, $config, clock: $this->clock);
         $tokens = new DatabaseRememberTokenStore($connection, $config);
-        $this->remember = new RememberMe($tokens, $this->sessions, $this->clock, $config);
+        $this->remember = new RememberMe($tokens, $this->sessions, $config, clock: $this->clock);
         $this->signIn = new FakeRememberedSignIn($this->sessions);
         $this->scope = new DeviceScope();
         $this->scope->set(new Device(self::HERE, '198.51.100.7', 'A browser', 'Amman', 'JO'));
         $this->signer = new Crypto(new CryptoConfig(key: Key::generate()));
         $this->tracer = new RecordingTracer();
         $this->events = new RecordingDispatcher();
-        $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($connection, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
+        $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($connection, $config), new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), new IamConfig(), clock: $this->clock), clock: $this->clock);
         $this->services = [Router::class => $router, TracerInterface::class => $this->tracer, EventDispatcherInterface::class => $this->events];
         $this->middleware = $this->middleware($config, $this->services);
     }
@@ -119,7 +119,7 @@ final class RememberMeMiddlewareTest extends TestCase
      */
     private function middleware(IamConfig $config, array $services): RememberMeMiddleware
     {
-        return new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, $this->clock, new ArrayContainer($services));
+        return new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, new ArrayContainer($services), clock: $this->clock);
     }
 
     /**
@@ -142,11 +142,11 @@ final class RememberMeMiddlewareTest extends TestCase
         $config = new IamConfig(signOutRoute: 'auth.signout');
         $stores = $container->get(DatabaseConnection::class);
         self::assertInstanceOf(DatabaseConnection::class, $stores);
-        $this->sessions = new DatabaseSessionRegistry($stores, $this->clock, $config);
+        $this->sessions = new DatabaseSessionRegistry($stores, $config, clock: $this->clock);
         $tokens = new DatabaseRememberTokenStore($stores, $config);
-        $this->remember = new RememberMe($tokens, $this->sessions, $this->clock, $config);
-        $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($stores, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
-        $this->middleware = new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, $this->clock, $container);
+        $this->remember = new RememberMe($tokens, $this->sessions, $config, clock: $this->clock);
+        $this->devices = new SignedInDevices($this->sessions, $tokens, new DatabaseKnownDeviceStore($stores, $config), new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), new IamConfig(), clock: $this->clock), clock: $this->clock);
+        $this->middleware = new RememberMeMiddleware($this->signIn, $this->remember, $this->devices, $this->scope, $this->signer, new Psr17Factory(), $config, $container, clock: $this->clock);
     }
 
     #[Test]

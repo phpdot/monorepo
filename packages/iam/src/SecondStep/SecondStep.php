@@ -32,6 +32,7 @@ use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use SensitiveParameter;
+use Symfony\Component\Clock\NativeClock;
 use Throwable;
 
 #[Scoped]
@@ -52,9 +53,9 @@ final readonly class SecondStep
      * @param RateLimiter $limiter Counts wrong answers for the identity
      * @param SignedInDevices $devices
      * @param DeviceScope $scope
-     * @param ClockInterface $clock
      * @param IamConfig $config
      * @param ContainerInterface|null $container Asked for a tracer, an event dispatcher, Passkeys and OtherWaysInInterface when they are bound
+     * @param ClockInterface $clock
      */
     public function __construct(
         private SecondFactorStoreInterface $store,
@@ -65,9 +66,9 @@ final readonly class SecondStep
         private RateLimiter $limiter,
         private SignedInDevices $devices,
         private DeviceScope $scope,
-        private ClockInterface $clock,
         private IamConfig $config,
         private ContainerInterface|null $container,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     public function state(string $identityId, string $identityType): SecondStepState

@@ -4,7 +4,7 @@ The rich, encrypted, file-based writer for the PHPdot observability engine.
 
 `tracelog` is a **backend** for [phpdot/logs](https://github.com/phpdot/logs). It implements the engine's `WriterInterface` and persists every log line and finished span to disk as structured, per-channel JSON — with optional, fail-closed encryption for sensitive records. It owns no trace identity and mints no ids; it only receives records the engine has already correlated and writes them.
 
-It is a **peer** of [phpdot/psr3-bridge](https://github.com/phpdot/psr3-bridge) (the Monolog backend). Installing tracelog makes it the bound `WriterInterface` automatically — composer lists installed packages alphabetically, so the generated container definitions emit this package's binding after the engine's `NullWriter` and it wins deterministically. The packages that log never know which writer is installed.
+It is a **peer** of [phpdot/psr3-bridge](https://github.com/phpdot/psr3-bridge) (the Monolog backend). Installing tracelog makes it the bound `WriterInterface` automatically: tracelog owns that binding (one id, one `#[Binds]`; phpdot/package stops the build when two packages bind the same id), and the engine falls back to its `NullWriter` only when nothing is bound. The packages that log never know which writer is installed.
 
 ## Table of Contents
 

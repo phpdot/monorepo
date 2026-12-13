@@ -20,7 +20,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Totp\Otp;
 
-use PHPdot\Totp\Clock\SystemClock;
 use PHPdot\Totp\Enum\Algorithm;
 use PHPdot\Totp\Exception\InvalidParameterException;
 use PHPdot\Totp\Provisioning\ProvisioningUri;
@@ -28,6 +27,7 @@ use PHPdot\Totp\Result\OtpWindow;
 use PHPdot\Totp\Result\Verification;
 use PHPdot\Totp\Secret\Secret;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 final class Totp extends Otp
 {
@@ -46,7 +46,7 @@ final class Totp extends Otp
         Algorithm $algorithm = Algorithm::SHA1,
         int $digits = 6,
         private readonly int $period = 30,
-        private readonly ClockInterface $clock = new SystemClock(),
+        private readonly ClockInterface $clock = new NativeClock(),
         private readonly int $epoch = 0,
     ) {
         parent::__construct($secret, $algorithm, $digits);

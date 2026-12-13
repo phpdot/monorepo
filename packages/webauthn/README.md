@@ -30,6 +30,7 @@ as one stage.
 | `paragonie/constant_time_encoding` | `^2.6 \|\| ^3.0` |
 | `phpdot/contracts` | `^0.7` |
 | `psr/clock` | `^1.0` |
+| `symfony/clock` | `^8.0` |
 | `symfony/serializer` | `^8.0` |
 | `web-auth/cose-lib` | `^4.7` |
 | `web-auth/webauthn-lib` | `^5.3` |

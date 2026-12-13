@@ -23,6 +23,7 @@ use PHPdot\WebAuthn\Exception\CounterRegressedException;
 use PHPdot\WebAuthn\Exception\DuplicateCredentialException;
 use PHPdot\WebAuthn\Exception\UnknownCredentialException;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 use Throwable;
 
 #[Scoped]
@@ -37,7 +38,7 @@ final class PasskeyRecords implements CredentialRecordRepositoryInterface
 
     public function __construct(
         private readonly PasskeyStoreInterface $store,
-        private readonly ClockInterface $clock,
+        private readonly ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

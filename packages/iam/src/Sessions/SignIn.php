@@ -33,6 +33,7 @@ use PHPdot\Iam\Remember\Redemption;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
+use Symfony\Component\Clock\NativeClock;
 
 #[Scoped]
 #[Binds(RememberedSignInInterface::class)]
@@ -52,9 +53,9 @@ final readonly class SignIn implements RememberedSignInInterface
      * @param IdentityReconstructorInterface $reconstructor Finds a remembered person again; it answers null for one who may no longer sign in
      * @param IamConfig $config
      * @param RememberTokenStoreInterface $tokens
-     * @param ClockInterface $clock
      * @param IdentityRevalidatorInterface $revalidator What will check the sessions registered here on every request; the trusting one is refused
      * @param ContainerInterface|null $container Asked for a tracer when one is bound
+     * @param ClockInterface $clock
      */
     public function __construct(
         private SessionInterface $session,
@@ -66,9 +67,9 @@ final readonly class SignIn implements RememberedSignInInterface
         private IdentityReconstructorInterface $reconstructor,
         private IamConfig $config,
         private RememberTokenStoreInterface $tokens,
-        private ClockInterface $clock,
         private IdentityRevalidatorInterface $revalidator,
         private ContainerInterface|null $container,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     public function current(): string|null

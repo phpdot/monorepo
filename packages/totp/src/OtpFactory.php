@@ -22,12 +22,12 @@ declare(strict_types=1);
 namespace PHPdot\Totp;
 
 use PHPdot\Container\Attribute\Singleton;
-use PHPdot\Totp\Clock\SystemClock;
 use PHPdot\Totp\Enum\Algorithm;
 use PHPdot\Totp\Otp\Hotp;
 use PHPdot\Totp\Otp\Totp;
 use PHPdot\Totp\Secret\Secret;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 #[Singleton]
 final readonly class OtpFactory
@@ -38,7 +38,7 @@ final readonly class OtpFactory
      * @param ClockInterface $clock
      */
     public function __construct(
-        private ClockInterface $clock = new SystemClock(),
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

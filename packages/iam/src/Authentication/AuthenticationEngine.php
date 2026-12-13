@@ -33,9 +33,9 @@ use PHPdot\Iam\Authentication\Contract\NamesNoAccountInterface;
 use PHPdot\Iam\Authentication\Contract\PendingAuthStoreInterface;
 use PHPdot\Iam\Authentication\Contract\ProvenElsewhereInterface;
 use PHPdot\Iam\Authentication\Contract\SignInCutoffInterface;
-use PHPdot\Iam\Clock\SystemClock;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 final readonly class AuthenticationEngine
 {
@@ -51,7 +51,7 @@ final readonly class AuthenticationEngine
         private array $stages,
         private AuthenticationPolicyInterface $policy,
         private PendingAuthStoreInterface $store,
-        private ClockInterface $clock = new SystemClock(),
+        private ClockInterface $clock = new NativeClock(),
         private int $pendingTtl = 300,
         private LoginThrottleInterface $throttle = new NullThrottle(),
         private int $pendingTries = 1,

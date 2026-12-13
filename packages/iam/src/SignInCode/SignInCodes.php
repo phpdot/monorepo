@@ -28,6 +28,7 @@ use PHPdot\RateLimit\RateLimiter;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use SensitiveParameter;
+use Symfony\Component\Clock\NativeClock;
 use Throwable;
 
 #[Scoped]
@@ -50,20 +51,20 @@ final readonly class SignInCodes
      * @param CodeDeliveryInterface $delivery
      * @param SignerInterface $signer Makes a code from the id of its row
      * @param RateLimiter $limiter Counts answers for the identity
-     * @param ClockInterface $clock
      * @param IamConfig $config
      * @param DeviceScope $device The device the sends are counted on
      * @param ContainerInterface|null $container Asked for a tracer when one is bound
+     * @param ClockInterface $clock
      */
     public function __construct(
         private SignInCodeStoreInterface $store,
         private CodeDeliveryInterface $delivery,
         private SignerInterface $signer,
         private RateLimiter $limiter,
-        private ClockInterface $clock,
         private IamConfig $config,
         private DeviceScope $device,
         private ContainerInterface|null $container,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

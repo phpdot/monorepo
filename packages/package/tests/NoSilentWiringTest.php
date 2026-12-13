@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Nothing is wired by chance: a binding without a scope stops the build, and a package's server listeners reach the
- * server through the generated definitions.
+ * Nothing is wired by chance: a binding without a scope and an id two packages bind stop the build, and a package's
+ * server listeners reach the server through the generated definitions.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -17,10 +17,12 @@ use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Server\ServerListenersInterface;
 use PHPdot\Package\PackageManager;
 use PHPdot\Package\Tests\NoSilentWiring\Abstracted\Abstracted;
+use PHPdot\Package\Tests\NoSilentWiring\Alpha\AlphaShared;
 use PHPdot\Package\Tests\NoSilentWiring\Deaf\Deaf;
 use PHPdot\Package\Tests\NoSilentWiring\Listeners\OnExit;
 use PHPdot\Package\Tests\NoSilentWiring\Listeners\OnStart;
 use PHPdot\Package\Tests\NoSilentWiring\Unscoped\Unscoped;
+use PHPdot\Package\Tests\NoSilentWiring\Zulu\ZuluShared;
 use PHPdot\Server\Event\WorkerExiting;
 use PHPdot\Server\Event\WorkerStarted;
 use PHPUnit\Framework\Attributes\Test;
@@ -58,6 +60,23 @@ final class NoSilentWiringTest extends TestCase
         $this->expectExceptionMessage(Unscoped::class . ' binds ' . NoSilentWiring\Contract\SharedInterface::class . ' but has no scope attribute');
 
         $this->rebuilt();
+    }
+
+    #[Test]
+    public function twoPackagesBindingOneIdStopTheBuildNamingBoth(): void
+    {
+        $this->package('acme/zulu', 'Zulu');
+        $this->package('acme/alpha', 'Alpha');
+
+        try {
+            $this->rebuilt();
+            self::fail('Two packages binding one id were accepted.');
+        } catch (RuntimeException $refused) {
+            self::assertStringContainsString(AlphaShared::class . ' (acme/alpha)', $refused->getMessage());
+            self::assertStringContainsString(ZuluShared::class . ' (acme/zulu)', $refused->getMessage());
+        }
+
+        self::assertFileDoesNotExist($this->basePath . '/vendor/phpdot/definitions.php', 'nothing was written');
     }
 
     #[Test]

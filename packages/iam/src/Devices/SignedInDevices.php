@@ -18,6 +18,7 @@ use PHPdot\Iam\Remember\Contract\RememberTokenStoreInterface;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
 use PHPdot\Iam\Sessions\DeviceEntry;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 #[Scoped]
 final readonly class SignedInDevices
@@ -26,8 +27,8 @@ final readonly class SignedInDevices
         private SessionRegistryInterface $sessions,
         private RememberTokenStoreInterface $tokens,
         private KnownDeviceStoreInterface $known,
-        private ClockInterface $clock,
         private SignInCutoffInterface $cutoff,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

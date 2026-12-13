@@ -1,10 +1,10 @@
 # phpdot/totp
 
-Zero-dependency HOTP/TOTP for the PHPdot ecosystem — RFC 4226 and RFC 6238, built from scratch and
+HOTP/TOTP for the PHPdot ecosystem — RFC 4226 and RFC 6238, built from scratch and
 verified against the official RFC test vectors. Generate authenticator secrets, compute and verify codes,
 emit `otpauth://` provisioning URIs, and (optionally) render the enrollment QR via `phpdot/qrcode`. Time
-is injected as a PSR-20 clock, so codes are testable and read fresh under a long-lived Swoole worker; the
-only runtime dependency is the `psr/clock` interface.
+is injected as a PSR-20 clock, so codes are testable and read fresh under a long-lived Swoole worker; with
+none given, symfony/clock's `NativeClock` reads the system time.
 
 ## Table of Contents
 
@@ -21,9 +21,10 @@ only runtime dependency is the `psr/clock` interface.
 |---|---|
 | PHP | `>= 8.5` |
 | `psr/clock` | `^1.0` |
+| `symfony/clock` | `^8.0` |
 
 `phpdot/qrcode` | `^0.3`) is an optional suggestion — install it only if you want `QrCodeBridge` to render
-the enrollment QR code; the core (secrets, codes, provisioning URIs) needs nothing but `psr/clock`.
+the enrollment QR code; the core (secrets, codes, provisioning URIs) needs nothing more.
 
 ## Installation
 
@@ -114,7 +115,7 @@ through `phpdot/qrcode`.
 ```mermaid
 graph TD
     FACTORY["OtpFactory<br/><br/>#[Singleton] — inject this"]
-    CLOCK["ClockInterface (PSR-20)<br/><br/>SystemClock by default"]
+    CLOCK["ClockInterface (PSR-20)<br/><br/>symfony/clock NativeClock by default"]
     OTP["Otp (abstract)<br/><br/>RFC 4226 HMAC + truncation"]
     HOTP["Hotp<br/><br/>counter-based"]
     TOTP["Totp<br/><br/>time-based"]

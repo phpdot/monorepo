@@ -233,7 +233,7 @@ final class SignInLinksTest extends TestCase
     public function theWaitingAccountOutlivesTheSessionRenewalOfTheSignInThatFollows(): void
     {
         $session = new Session(SessionId::generate(), $this->clock->at, $this->clock->at);
-        $links = new SignInLinks($this->store, $this->holderWith(static fn(string $email): array => ['type' => 'user', 'id' => 'ada']), $session, $this->clock, new IamConfig(), null);
+        $links = new SignInLinks($this->store, $this->holderWith(static fn(string $email): array => ['type' => 'user', 'id' => 'ada']), $session, new IamConfig(), null, clock: $this->clock);
 
         self::assertTrue($links->wait('acme', 'subject-1', 'ada@example.com', 'Ada Example'));
 
@@ -302,9 +302,9 @@ final class SignInLinksTest extends TestCase
                 }
             },
             new ArraySession(),
-            $this->clock,
             new IamConfig(),
             new ArrayContainer([TracerInterface::class => $this->tracer, EventDispatcherInterface::class => $this->events]),
+            clock: $this->clock,
         );
     }
 

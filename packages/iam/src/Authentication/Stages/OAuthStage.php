@@ -20,6 +20,7 @@ use PHPdot\Iam\Authentication\Contract\IdentityReconstructorInterface;
 use PHPdot\Iam\Authentication\OAuthCredentials;
 use PHPdot\Iam\SignInLinks\Contract\SignInLinkStoreInterface;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 final readonly class OAuthStage implements AuthenticationStageInterface
 {
@@ -33,7 +34,7 @@ final readonly class OAuthStage implements AuthenticationStageInterface
     public function __construct(
         private SignInLinkStoreInterface $links,
         private IdentityReconstructorInterface $identities,
-        private ClockInterface $clock,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     public function factor(): string

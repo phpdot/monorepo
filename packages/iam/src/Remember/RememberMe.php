@@ -17,6 +17,7 @@ use PHPdot\Iam\Remember\Contract\RememberTokenStoreInterface;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
 use Psr\Clock\ClockInterface;
 use SensitiveParameter;
+use Symfony\Component\Clock\NativeClock;
 
 #[Scoped]
 final readonly class RememberMe
@@ -26,8 +27,8 @@ final readonly class RememberMe
     public function __construct(
         private RememberTokenStoreInterface $tokens,
         private SessionRegistryInterface $sessions,
-        private ClockInterface $clock,
         private IamConfig $config,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

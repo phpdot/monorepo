@@ -42,7 +42,7 @@ abstract class DatabaseSessionRegistryTestCase extends SessionRegistryContract
 
     protected function registry(): SessionRegistryInterface
     {
-        return new DatabaseSessionRegistry($this->database(), $this->clock, self::config());
+        return new DatabaseSessionRegistry($this->database(), self::config(), clock: $this->clock);
     }
 
     protected function tearDown(): void

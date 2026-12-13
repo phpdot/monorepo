@@ -161,6 +161,6 @@ final class EnvelopesTest extends TestCase
         $context = new IdentityContext();
         $context->setCurrent($identity);
 
-        return new CurrentEnvelopes($context, new FrozenClock(1796810400), $container);
+        return new CurrentEnvelopes($context, $container, clock: new FrozenClock(1796810400));
     }
 }

@@ -16,7 +16,6 @@ use PHPdot\Iam\Authentication\PasswordCredentials;
 use PHPdot\Iam\Authentication\PendingAuth;
 use PHPdot\Iam\Authentication\Requirement;
 use PHPdot\Iam\Authentication\RequirementSet;
-use PHPdot\Iam\Clock\SystemClock;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Identities\Types\UserIdentity;
 use PHPdot\Iam\Tests\Support\ArrayCache;
@@ -25,6 +24,7 @@ use PHPdot\Iam\Tests\Support\TickingClock;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 final class AuthenticationEngineTest extends TestCase
 {
@@ -508,7 +508,7 @@ final class AuthenticationEngineTest extends TestCase
     {
         $alice = new UserIdentity('alice');
         $clock = new TickingClock();
-        $cutoff = new CacheSignInCutoff(new ArrayCache(static fn(): int => $clock->at), $clock, new IamConfig());
+        $cutoff = new CacheSignInCutoff(new ArrayCache(static fn(): int => $clock->at), new IamConfig(), clock: $clock);
         $asked = 0;
         $otp = new FakeStage('otp', OtpCredentials::class, static function () use (&$asked, $alice): AuthenticationResult {
             $asked++;
@@ -549,7 +549,7 @@ final class AuthenticationEngineTest extends TestCase
     {
         $alice = new UserIdentity('alice');
         $clock = new TickingClock();
-        $cutoff = new CacheSignInCutoff(new ArrayCache(static fn(): int => $clock->at), $clock, new IamConfig());
+        $cutoff = new CacheSignInCutoff(new ArrayCache(static fn(): int => $clock->at), new IamConfig(), clock: $clock);
         $slowPassword = new FakeStage('password', PasswordCredentials::class, static function () use ($clock, $cutoff, $alice): AuthenticationResult {
             $clock->pass(1);
             $cutoff->mark('alice', 'user');
@@ -571,7 +571,7 @@ final class AuthenticationEngineTest extends TestCase
     {
         $alice = new UserIdentity('alice');
         $clock = new TickingClock();
-        $cutoff = new CacheSignInCutoff(new ArrayCache(static fn(): int => $clock->at), $clock, new IamConfig());
+        $cutoff = new CacheSignInCutoff(new ArrayCache(static fn(): int => $clock->at), new IamConfig(), clock: $clock);
         $slowOtp = new FakeStage('otp', OtpCredentials::class, static function () use ($clock, $cutoff, $alice): AuthenticationResult {
             $clock->pass(1);
             $cutoff->mark('alice', 'user');
@@ -841,7 +841,7 @@ final class AuthenticationEngineTest extends TestCase
         array $stages,
         FakePolicy $policy,
         MemoryPendingAuthStore $store,
-        ClockInterface $clock = new SystemClock(),
+        ClockInterface $clock = new NativeClock(),
         int $pendingTtl = 300,
         LoginThrottleInterface $throttle = new NullThrottle(),
         int $pendingTries = 1,

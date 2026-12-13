@@ -25,7 +25,7 @@ final class CacheSignInCutoffTest extends TestCase
     {
         $clock = new TickingClock();
         $cache = new ArrayCache(static fn(): int => $clock->at);
-        $cutoff = new CacheSignInCutoff($cache, $clock, new IamConfig());
+        $cutoff = new CacheSignInCutoff($cache, new IamConfig(), clock: $clock);
         $began = (float) $clock->at;
 
         self::assertFalse($cutoff->before('ada', 'user', $began), 'nothing was marked');
@@ -53,7 +53,7 @@ final class CacheSignInCutoffTest extends TestCase
     {
         $clock = new TickingClock();
         $cache = new ArrayCache(static fn(): int => $clock->at);
-        $cutoff = new CacheSignInCutoff($cache, $clock, new IamConfig(cutoffSeconds: 60));
+        $cutoff = new CacheSignInCutoff($cache, new IamConfig(cutoffSeconds: 60), clock: $clock);
 
         $cutoff->mark('ada', 'user');
         $between = $clock->at + 5.0;

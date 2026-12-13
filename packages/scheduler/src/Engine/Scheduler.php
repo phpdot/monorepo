@@ -18,7 +18,6 @@ namespace PHPdot\Scheduler\Engine;
 use DateTimeImmutable;
 use DateTimeZone;
 use PHPdot\Contracts\Logs\TracerInterface;
-use PHPdot\Scheduler\Clock\SystemClock;
 use PHPdot\Scheduler\Config\SchedulerConfig;
 use PHPdot\Scheduler\Contract\SchedulerStoreInterface;
 use PHPdot\Scheduler\Contract\TaskRunnerInterface;
@@ -33,6 +32,7 @@ use PHPdot\Scheduler\Runner\TaskSpec;
 use PHPdot\Scheduler\Schedule\Pattern;
 use PHPdot\Scheduler\Schedule\ScheduleDefinition;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 use Throwable;
 
 final class Scheduler
@@ -51,7 +51,7 @@ final class Scheduler
         private TracerInterface $tracer,
         private TaskRunnerInterface $runner = new ProcessRunner(),
         private SchedulerConfig $config = new SchedulerConfig(),
-        private ClockInterface $clock = new SystemClock(),
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

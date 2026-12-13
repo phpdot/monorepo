@@ -84,7 +84,7 @@ final class SignInCodesTest extends TestCase
         $this->clock = new TickingClock();
         $this->device = new DeviceScope();
         $this->device->set(new Device(self::BROWSER));
-        $this->known = new KnownDevices(new DatabaseKnownDeviceStore($this->connection, $config), $this->clock, $config);
+        $this->known = new KnownDevices(new DatabaseKnownDeviceStore($this->connection, $config), $config, clock: $this->clock);
         $this->tracer = new RecordingTracer();
         $this->delivery = new RecordingCodeDelivery();
         $this->signer = new Crypto(new CryptoConfig(key: Key::generate()));
@@ -462,10 +462,10 @@ final class SignInCodesTest extends TestCase
             $this->delivery,
             $this->signer,
             $this->limiter,
-            $this->clock,
             $config,
             $this->device,
             new ArrayContainer([TracerInterface::class => $this->tracer]),
+            clock: $this->clock,
         );
     }
 

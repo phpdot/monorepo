@@ -13,9 +13,9 @@ declare(strict_types=1);
 namespace PHPdot\Scheduler\Cli;
 
 use PHPdot\Console\Command;
-use PHPdot\Scheduler\Clock\SystemClock;
 use PHPdot\Scheduler\Contract\SchedulerStoreInterface;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -35,7 +35,7 @@ final class ListCommand extends Command
      */
     public function __construct(
         private readonly SchedulerStoreInterface $store,
-        private readonly ClockInterface $clock = new SystemClock(),
+        private readonly ClockInterface $clock = new NativeClock(),
     ) {
         parent::__construct();
     }

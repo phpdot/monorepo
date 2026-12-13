@@ -23,6 +23,7 @@ use PHPdot\Iam\SignInLinks\Event\SignInLinkConnected;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Clock\NativeClock;
 
 #[Scoped]
 final readonly class SignInLinks
@@ -33,17 +34,17 @@ final readonly class SignInLinks
      * @param SignInLinkStoreInterface $store
      * @param EmailHolderInterface $holders
      * @param SessionInterface $session
-     * @param ClockInterface $clock
      * @param IamConfig $config
      * @param ContainerInterface|null $container Asked for a tracer and an event dispatcher when they are bound
+     * @param ClockInterface $clock
      */
     public function __construct(
         private SignInLinkStoreInterface $store,
         private EmailHolderInterface $holders,
         private SessionInterface $session,
-        private ClockInterface $clock,
         private IamConfig $config,
         private ContainerInterface|null $container,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

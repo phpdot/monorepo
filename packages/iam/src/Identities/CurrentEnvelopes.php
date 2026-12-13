@@ -20,6 +20,7 @@ use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Iam\Exception\NoIdentityException;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
+use Symfony\Component\Clock\NativeClock;
 
 #[Scoped]
 #[Binds(EnvelopeFactoryInterface::class)]
@@ -27,13 +28,13 @@ final readonly class CurrentEnvelopes implements EnvelopeFactoryInterface
 {
     /**
      * @param IdentityContext $context
-     * @param ClockInterface $clock
      * @param ContainerInterface|null $container Asked for a tracer, when one is bound
+     * @param ClockInterface $clock
      */
     public function __construct(
         private IdentityContext $context,
-        private ClockInterface $clock,
         private ContainerInterface|null $container,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

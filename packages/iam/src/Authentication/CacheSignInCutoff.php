@@ -18,6 +18,7 @@ use PHPdot\Iam\Authentication\Contract\SignInCutoffInterface;
 use PHPdot\Iam\Config\IamConfig;
 use Psr\Clock\ClockInterface;
 use Psr\SimpleCache\CacheInterface;
+use Symfony\Component\Clock\NativeClock;
 
 #[Singleton]
 #[Binds(SignInCutoffInterface::class)]
@@ -25,8 +26,8 @@ final readonly class CacheSignInCutoff implements SignInCutoffInterface
 {
     public function __construct(
         private CacheInterface $cache,
-        private ClockInterface $clock,
         private IamConfig $config,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     public function mark(string $identityId, string $identityType): void

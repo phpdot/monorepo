@@ -87,11 +87,11 @@ final class SignInTest extends TestCase
 
         $this->clock = new TickingClock();
         $this->session = new ArraySession();
-        $this->registry = new DatabaseSessionRegistry($connection, $this->clock, $config);
+        $this->registry = new DatabaseSessionRegistry($connection, $config, clock: $this->clock);
         $tokens = new DatabaseRememberTokenStore($connection, $config);
         $store = $this->store = new DatabaseKnownDeviceStore($connection, $config);
-        $this->remember = new RememberMe($tokens, $this->registry, $this->clock, $config);
-        $this->known = new KnownDevices($store, $this->clock, $config);
+        $this->remember = new RememberMe($tokens, $this->registry, $config, clock: $this->clock);
+        $this->known = new KnownDevices($store, $config, clock: $this->clock);
         $this->scope = new DeviceScope();
         $this->scope->set(new Device(self::BROWSER, '198.51.100.7', DeviceLabelsTest::EDGE_ON_WINDOWS, 'Amman', 'JO'));
         $this->tracer = new RecordingTracer();
@@ -113,7 +113,7 @@ final class SignInTest extends TestCase
         $this->tokens = $tokens;
         $revalidator = new StandingRevalidator($this->session, $this->registry, $config);
         $this->authenticator = new SessionAuthenticator($this->session, $reconstructor, new MemoryPendingAuthStore(), $revalidator);
-        $this->devices = new SignedInDevices($this->registry, $tokens, $store, $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
+        $this->devices = new SignedInDevices($this->registry, $tokens, $store, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), new IamConfig(), clock: $this->clock), clock: $this->clock);
         $this->signIn = new SignIn(
             $this->session,
             $this->authenticator,
@@ -124,9 +124,9 @@ final class SignInTest extends TestCase
             $reconstructor,
             $config,
             $tokens,
-            $this->clock,
             $revalidator,
             new ArrayContainer([TracerInterface::class => $this->tracer]),
+            clock: $this->clock,
         );
     }
 
@@ -317,7 +317,7 @@ final class SignInTest extends TestCase
     {
         $this->signIn->enter(new UserIdentity('ada'), 'password');
         $device = (string) $this->scope->current()?->id;
-        $short = new KnownDevices($this->store, $this->clock, new IamConfig(knownDeviceDays: 7));
+        $short = new KnownDevices($this->store, new IamConfig(knownDeviceDays: 7), clock: $this->clock);
 
         $this->clock->pass(8 * 86400);
 
@@ -359,9 +359,9 @@ final class SignInTest extends TestCase
             $this->reconstructor,
             new IamConfig(),
             $this->tokens,
-            $this->clock,
             new TrustingRevalidator(),
             null,
+            clock: $this->clock,
         );
         $before = $this->session->id();
 
@@ -379,7 +379,7 @@ final class SignInTest extends TestCase
         self::assertSame(self::BROWSER, $this->scope->current()?->id);
 
         $wrapped = new StandingRevalidator($this->session, $this->registry, new IamConfig(), new TrustingRevalidator());
-        $checked = new SignIn($this->session, $this->authenticator, $this->registry, $this->devices, $this->known, $this->scope, $this->reconstructor, new IamConfig(), $this->tokens, $this->clock, $wrapped, null);
+        $checked = new SignIn($this->session, $this->authenticator, $this->registry, $this->devices, $this->known, $this->scope, $this->reconstructor, new IamConfig(), $this->tokens, $wrapped, null, clock: $this->clock);
 
         self::assertNotNull($checked->enter(new UserIdentity('ada'), 'password'), 'trusting inside the standing check is the default and is fine');
     }

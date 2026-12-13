@@ -86,7 +86,7 @@ final class ActingAsTest extends TestCase
     {
         $context = $this->context(new ArrayContextProvider());
         $context->setCurrent(new CliIdentity());
-        $envelopes = new CurrentEnvelopes($context, new FrozenClock(1796810400), null);
+        $envelopes = new CurrentEnvelopes($context, null, clock: new FrozenClock(1796810400));
 
         $during = new ActorRunner($context)->runAs('user:42', static fn(): string|null => $envelopes->seal()->actor_id);
 

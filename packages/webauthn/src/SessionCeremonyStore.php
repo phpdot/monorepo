@@ -21,6 +21,7 @@ use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Session\SessionInterface;
 use PHPdot\WebAuthn\Contract\CeremonyStoreInterface;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 #[Scoped]
 #[Binds(CeremonyStoreInterface::class)]
@@ -31,7 +32,7 @@ final class SessionCeremonyStore implements CeremonyStoreInterface
     public function __construct(
         private readonly SessionInterface $session,
         private readonly WebauthnConfig $config,
-        private readonly ClockInterface $clock,
+        private readonly ClockInterface $clock = new NativeClock(),
     ) {}
 
     public function save(string $challenge, string $stateJson): void

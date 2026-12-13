@@ -19,6 +19,7 @@ use PHPdot\Iam\Devices\Device;
 use PHPdot\Iam\Sessions\Contract\SessionRegistryInterface;
 use Psr\Clock\ClockInterface;
 use SensitiveParameter;
+use Symfony\Component\Clock\NativeClock;
 
 #[Scoped]
 #[Binds(SessionRegistryInterface::class)]
@@ -28,8 +29,8 @@ final readonly class DatabaseSessionRegistry implements SessionRegistryInterface
 
     public function __construct(
         private DatabaseConnection $connection,
-        private ClockInterface $clock,
         private IamConfig $config,
+        private ClockInterface $clock = new NativeClock(),
     ) {
         $this->table = $config->tablePrefix . 'sessions';
     }

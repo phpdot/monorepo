@@ -38,6 +38,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 use SensitiveParameter;
+use Symfony\Component\Clock\NativeClock;
 
 final readonly class RememberMeMiddleware implements MiddlewareInterface
 {
@@ -49,8 +50,8 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
      * @param SignerInterface $signer
      * @param ResponseFactoryInterface $responses
      * @param IamConfig $config
-     * @param ClockInterface $clock
      * @param ContainerInterface $container Asked for the router when a sign-out is answered, and for a tracer, an event dispatcher and a transaction when they are bound
+     * @param ClockInterface $clock
      */
     public function __construct(
         private RememberedSignInInterface $signIn,
@@ -60,8 +61,8 @@ final readonly class RememberMeMiddleware implements MiddlewareInterface
         private SignerInterface $signer,
         private ResponseFactoryInterface $responses,
         private IamConfig $config,
-        private ClockInterface $clock,
         private ContainerInterface $container,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface

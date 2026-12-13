@@ -161,6 +161,7 @@ runtime, never by a deploy.
 | `phpdot/contracts` | `^0.7` |
 | `phpdot/database` | `^0.7` |
 | `psr/clock` | `^1.0` |
+| `symfony/clock` | `^8.0` |
 | `symfony/console` | `^8.0` |
 | `symfony/process` | `^8.0` |
 

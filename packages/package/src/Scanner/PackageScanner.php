@@ -152,6 +152,8 @@ final class PackageScanner
         ksort($diFiles);
         ksort($translations);
 
+        $this->refuseSharedBindings($results);
+
         return new ScanResult($results, $packagesMeta, $diFiles, $translations);
     }
 
@@ -265,6 +267,40 @@ final class PackageScanner
             optionalParams: $configName === null ? $this->resolveOptionalParams($ref) : [],
             listensTo: $listensTo,
         );
+    }
+
+    /**
+     * Two classes that bind the same id leave the winner to the order of the scan: the build stops and names both.
+     *
+     * @param list<ScannedClass> $classes
+     *
+     * @throws RuntimeException When an id is bound by more than one class
+     *
+     * @return void
+     */
+    private function refuseSharedBindings(array $classes): void
+    {
+        $owners = [];
+
+        foreach ($classes as $scanned) {
+            foreach ($scanned->binds as $interface) {
+                $owners[$interface][] = "{$scanned->class} ({$scanned->package})";
+            }
+        }
+
+        $shared = array_filter($owners, static fn(array $classes): bool => count($classes) > 1);
+
+        if ($shared === []) {
+            return;
+        }
+
+        $lines = [];
+
+        foreach ($shared as $interface => $classes) {
+            $lines[] = $interface . ' is bound by ' . implode(' and ', $classes);
+        }
+
+        throw new RuntimeException('One id, one #[Binds]: ' . implode('; ', $lines) . '. Keep the binding in the package that owns it.');
     }
 
     /**

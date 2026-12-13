@@ -18,6 +18,7 @@ use PHPdot\Contracts\Session\SessionInterface;
 use PHPdot\WebAuthn\WebauthnConfig;
 use Psr\Clock\ClockInterface;
 use SensitiveParameter;
+use Symfony\Component\Clock\NativeClock;
 
 #[Scoped]
 final readonly class PasskeyChallenges
@@ -33,7 +34,7 @@ final readonly class PasskeyChallenges
     public function __construct(
         private SessionInterface $session,
         private WebauthnConfig $config,
-        private ClockInterface $clock,
+        private ClockInterface $clock = new NativeClock(),
     ) {}
 
     /**

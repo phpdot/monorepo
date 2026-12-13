@@ -82,7 +82,7 @@ final class SecondStepTest extends TestCase
         new IamTables($this->connection, $config)->create();
 
         $this->clock = new TickingClock();
-        $this->sessions = new DatabaseSessionRegistry($this->connection, $this->clock, $config);
+        $this->sessions = new DatabaseSessionRegistry($this->connection, $config, clock: $this->clock);
         $this->tokens = new DatabaseRememberTokenStore($this->connection, $config);
         $this->scope = new DeviceScope();
         $this->scope->set(new Device(self::HERE, '198.51.100.7', 'A browser', 'Amman', 'JO'));
@@ -96,11 +96,11 @@ final class SecondStepTest extends TestCase
             new BackupCodes($this->crypto, $config),
             $this->crypto,
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
-            new SignedInDevices($this->sessions, $this->tokens, new DatabaseKnownDeviceStore($this->connection, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig())),
+            new SignedInDevices($this->sessions, $this->tokens, new DatabaseKnownDeviceStore($this->connection, $config), new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), new IamConfig(), clock: $this->clock), clock: $this->clock),
             $this->scope,
-            $this->clock,
             $config,
             new ArrayContainer([TracerInterface::class => $this->tracer, EventDispatcherInterface::class => $this->events]),
+            clock: $this->clock,
         );
     }
 
@@ -400,11 +400,11 @@ final class SecondStepTest extends TestCase
             new BackupCodes($this->crypto, $config),
             $this->crypto,
             new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig()),
-            new SignedInDevices($this->sessions, $this->tokens, new DatabaseKnownDeviceStore($this->connection, $config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig())),
+            new SignedInDevices($this->sessions, $this->tokens, new DatabaseKnownDeviceStore($this->connection, $config), new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), new IamConfig(), clock: $this->clock), clock: $this->clock),
             $this->scope,
-            $this->clock,
             $config,
             new ArrayContainer([TracerInterface::class => $this->tracer, EventDispatcherInterface::class => $this->events]),
+            clock: $this->clock,
         );
     }
 

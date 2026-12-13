@@ -133,7 +133,7 @@ final class PasskeysTest extends TestCase
         $this->clock = new TickingClock();
         $this->crypto = new Crypto(new CryptoConfig(key: Key::generate()));
         $this->limiter = new RateLimiter(new MemoryLimitStore(fn(): int => $this->clock->at), new RateLimitConfig());
-        $this->sessions = new DatabaseSessionRegistry($this->connection, $this->clock, $this->config);
+        $this->sessions = new DatabaseSessionRegistry($this->connection, $this->config, clock: $this->clock);
         $this->events = new RecordingDispatcher();
         $this->tracer = new RecordingTracer();
         $this->throttle = new CountingThrottle();
@@ -535,11 +535,11 @@ final class PasskeysTest extends TestCase
             new BackupCodes($this->crypto, $this->config),
             $this->crypto,
             $this->limiter,
-            new SignedInDevices($this->sessions, new DatabaseRememberTokenStore($this->connection, $this->config), new DatabaseKnownDeviceStore($this->connection, $this->config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, $this->config)),
+            new SignedInDevices($this->sessions, new DatabaseRememberTokenStore($this->connection, $this->config), new DatabaseKnownDeviceStore($this->connection, $this->config), new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->config, clock: $this->clock), clock: $this->clock),
             $this->scope,
-            $this->clock,
             $this->config,
             $unbuildable,
+            clock: $this->clock,
         );
 
         $answer = $second->answer('ada', 'user', SecondStep::PASSKEY, $soft->get($this->passkeys->ask('ada', 'user')));
@@ -590,11 +590,11 @@ final class PasskeysTest extends TestCase
             new BackupCodes($this->crypto, $this->config),
             $this->crypto,
             $this->limiter,
-            new SignedInDevices($this->sessions, new DatabaseRememberTokenStore($this->connection, $this->config), new DatabaseKnownDeviceStore($this->connection, $this->config), $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, $this->config)),
+            new SignedInDevices($this->sessions, new DatabaseRememberTokenStore($this->connection, $this->config), new DatabaseKnownDeviceStore($this->connection, $this->config), new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->config, clock: $this->clock), clock: $this->clock),
             $this->scope,
-            $this->clock,
             $this->config,
             new ArrayContainer($entries),
+            clock: $this->clock,
         );
     }
 

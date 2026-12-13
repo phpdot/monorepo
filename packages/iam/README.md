@@ -42,6 +42,7 @@ you wrote.
 | `psr/http-server-handler` | `^1.0` |
 | `psr/http-server-middleware` | `^1.0` |
 | `psr/simple-cache` | `^3.0` |
+| `symfony/clock` | `^8.0` |
 | `symfony/console` | `^8.0` |
 
 `phpdot/container` is a dev-only suggestion for the binding attributes; `phpdot/http` and

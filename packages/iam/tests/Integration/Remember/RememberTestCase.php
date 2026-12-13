@@ -84,12 +84,12 @@ abstract class RememberTestCase extends TestCase
 
         $this->connection = $connection;
         $this->clock = new TickingClock();
-        $this->sessions = new DatabaseSessionRegistry($connection, $this->clock, $config);
+        $this->sessions = new DatabaseSessionRegistry($connection, $config, clock: $this->clock);
         $this->tokens = new DatabaseRememberTokenStore($connection, $config);
         $store = new DatabaseKnownDeviceStore($connection, $config);
-        $this->remember = new RememberMe($this->tokens, $this->sessions, $this->clock, $config);
-        $this->known = new KnownDevices($store, $this->clock, $config);
-        $this->devices = new SignedInDevices($this->sessions, $this->tokens, $store, $this->clock, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), $this->clock, new IamConfig()));
+        $this->remember = new RememberMe($this->tokens, $this->sessions, $config, clock: $this->clock);
+        $this->known = new KnownDevices($store, $config, clock: $this->clock);
+        $this->devices = new SignedInDevices($this->sessions, $this->tokens, $store, new CacheSignInCutoff(new ArrayCache(fn(): int => $this->clock->at), new IamConfig(), clock: $this->clock), clock: $this->clock);
     }
 
     protected function tearDown(): void
