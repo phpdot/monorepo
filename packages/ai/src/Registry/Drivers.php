@@ -29,17 +29,17 @@ declare(strict_types=1);
 
 namespace PHPdot\Ai\Registry;
 
+use PHPdot\Ai\Config\AiConfig;
 use PHPdot\Ai\Contract\LlmDriver;
 use PHPdot\Ai\Exception\LlmError;
 use PHPdot\Ai\Internal\Values;
-use PHPdot\Config\Configuration;
 use PHPdot\Container\Attribute\Singleton;
 
 #[Singleton]
 final readonly class Drivers
 {
     public function __construct(
-        private Configuration $config,
+        private AiConfig $config,
         private DriverFactories $factories,
     ) {}
 
@@ -63,7 +63,7 @@ final readonly class Drivers
      */
     public function default(): string
     {
-        $named = Values::string($this->config->get('ai.default'));
+        $named = $this->config->default;
 
         if ($named !== '' && $this->isConfigured($named)) {
             return $named;
@@ -143,11 +143,7 @@ final readonly class Drivers
 
         return $this->factories
             ->for($block->shape)
-            ->build(
-                $block,
-                Values::int($this->config->get('ai.timeout'), 300),
-                Values::int($this->config->get('ai.maxTokens'), 8192),
-            );
+            ->build($block, $this->config);
     }
 
     /**
@@ -159,11 +155,7 @@ final readonly class Drivers
     {
         $blocks = [];
 
-        foreach (Values::array($this->config->get('ai.providers')) as $name => $settings) {
-            if (!is_string($name) || !is_array($settings)) {
-                continue;
-            }
-
+        foreach ($this->config->providers as $name => $settings) {
             $blocks[$name] = $this->block($name, $settings);
         }
 
@@ -182,7 +174,7 @@ final readonly class Drivers
      */
     private function block(string $name, null|array $settings = null): ProviderBlock
     {
-        $settings ??= Values::array($this->config->get('ai.providers.' . $name));
+        $settings ??= $this->config->providers[$name] ?? [];
 
         if ($settings === []) {
             throw new LlmError('No provider is configured under [' . $name . '].');

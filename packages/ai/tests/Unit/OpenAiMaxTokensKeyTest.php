@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPdot\Ai\Tests\Unit;
 
 use PHPdot\Ai\Bridge\OpenAi\Driver;
+use PHPdot\Ai\Config\AiConfig;
 use PHPdot\Ai\Conversation\ConversationDTO;
 use PHPdot\Ai\Conversation\MessageDTO;
 use PHPdot\Ai\Conversation\MessageRole;
@@ -57,7 +58,7 @@ final class OpenAiMaxTokensKeyTest extends ProviderHarness
             maxTokensKey: 'max_tokens',
         );
 
-        (new \PHPdot\Ai\Bridge\OpenAi\Factory())->build($block, 10, 64)->stream(
+        (new \PHPdot\Ai\Bridge\OpenAi\Factory())->build($block, new AiConfig(timeout: 10, maxTokens: 64))->stream(
             new ConversationDTO([new MessageDTO(MessageRole::USER, 'hi')]),
             'gpt-test',
             [],
@@ -75,7 +76,7 @@ final class OpenAiMaxTokensKeyTest extends ProviderHarness
      */
     private function driver(): Driver
     {
-        return (new \PHPdot\Ai\Bridge\OpenAi\Factory())->build($this->block(), 10, 64);
+        return (new \PHPdot\Ai\Bridge\OpenAi\Factory())->build($this->block(), new AiConfig(timeout: 10, maxTokens: 64));
     }
 
     /**

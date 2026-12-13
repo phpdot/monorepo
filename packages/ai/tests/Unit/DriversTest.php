@@ -6,6 +6,7 @@ namespace PHPdot\Ai\Tests\Unit;
 
 use PHPdot\Ai\Bridge\Anthropic\Driver as AnthropicDriver;
 use PHPdot\Ai\Bridge\OpenAi\Driver as OpenAiDriver;
+use PHPdot\Ai\Config\AiConfig;
 use PHPdot\Ai\Exception\AiException;
 use PHPdot\Ai\Exception\LlmError;
 use PHPdot\Ai\Registry\DriverFactories;
@@ -25,7 +26,7 @@ final class DriversTest extends TestCase
     protected function setUp(): void
     {
         $this->drivers = new Drivers(
-            new Configuration(__DIR__ . '/../Support/config'),
+            new Configuration(__DIR__ . '/../Support/config')->dto('ai', AiConfig::class),
             new DriverFactories(),
         );
     }
@@ -76,7 +77,7 @@ final class DriversTest extends TestCase
     public function anUnknownWireShapeIsRefusedByName(): void
     {
         $drivers = new Drivers(
-            new Configuration(__DIR__ . '/../Support/broken'),
+            new Configuration(__DIR__ . '/../Support/broken')->dto('ai', AiConfig::class),
             new DriverFactories(),
         );
 

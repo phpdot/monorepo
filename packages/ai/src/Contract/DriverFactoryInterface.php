@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Ai\Contract;
 
+use PHPdot\Ai\Config\AiConfig;
 use PHPdot\Ai\Registry\LlmShape;
 use PHPdot\Ai\Registry\ProviderBlock;
 
@@ -31,10 +32,9 @@ interface DriverFactoryInterface
      * The driver for one provider block of this shape.
      *
      * @param ProviderBlock $block The provider as configured
-     * @param int $timeout Seconds a whole turn may take
-     * @param int $maxTokens Ceiling on one answer
+     * @param AiConfig $config The timeouts and the ceiling on one answer
      *
      * @return LlmDriver
      */
-    public function build(ProviderBlock $block, int $timeout, int $maxTokens): LlmDriver;
+    public function build(ProviderBlock $block, AiConfig $config): LlmDriver;
 }

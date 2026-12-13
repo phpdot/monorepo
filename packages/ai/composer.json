@@ -23,11 +23,11 @@
     "require": {
         "php": ">=8.5",
         "ext-curl": "*",
-        "ext-json": "*",
-        "phpdot/config": "^0.7"
+        "ext-json": "*"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
@@ -35,7 +35,7 @@
         "swoole/ide-helper": "^6.0"
     },
     "suggest": {
-        "phpdot/container": "Autowires the #[Singleton] Drivers accessor (the attribute stays inert until reflected, so standalone consumers don't need it installed) (^0.3).",
+        "phpdot/container": "Autowires the Drivers accessor and reads config/ai.php into AiConfig (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
         "ext-swoole": "The runtime the client is proven under — with SWOOLE_HOOK_ALL and SWOOLE_HOOK_NATIVE_CURL on, each turn's curl yields the coroutine instead of blocking the worker for the minutes a hard prompt can take."
     },
     "autoload": {

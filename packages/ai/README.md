@@ -48,6 +48,7 @@ hundreds while the factories stay at two:
 return [
     'default'   => 'anthropic',
     'timeout'   => 300,    // seconds a whole turn may take
+    'connectTimeout' => 10, // seconds connecting may take
     'maxTokens' => 8192,
 
     'providers' => [

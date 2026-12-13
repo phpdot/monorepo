@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace PHPdot\Ai\Bridge\OpenAi;
 
 use PHPdot\Ai\Bridge\OpenAi\Driver as OpenAiDriver;
+use PHPdot\Ai\Config\AiConfig;
 use PHPdot\Ai\Contract\DriverFactoryInterface;
 use PHPdot\Ai\Registry\LlmShape;
 use PHPdot\Ai\Registry\ProviderBlock;
@@ -28,18 +29,17 @@ final class Factory implements DriverFactoryInterface
 
     /**
      * @param ProviderBlock $block The provider as configured
-     * @param int $timeout Seconds a whole turn may take
-     * @param int $maxTokens Ceiling on one answer
+     * @param AiConfig $config The timeouts and the ceiling on one answer
      *
      * @return OpenAiDriver
      */
-    public function build(ProviderBlock $block, int $timeout, int $maxTokens): OpenAiDriver
+    public function build(ProviderBlock $block, AiConfig $config): OpenAiDriver
     {
         return new OpenAiDriver(
-            new StreamingHttp($timeout),
+            new StreamingHttp($config->timeout, $config->connectTimeout),
             $block->baseUrl,
             $block->apiKey,
-            $maxTokens,
+            $config->maxTokens,
             $block->maxTokensKey,
         );
     }

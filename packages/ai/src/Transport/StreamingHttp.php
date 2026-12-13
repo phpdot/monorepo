@@ -32,8 +32,12 @@ final readonly class StreamingHttp
 {
     /**
      * @param int $timeout Seconds a whole turn may take
+     * @param int $connectTimeout Seconds connecting may take
      */
-    public function __construct(private int $timeout) {}
+    public function __construct(
+        private int $timeout,
+        private int $connectTimeout = 10,
+    ) {}
 
     /**
      * POST a JSON body and hand back each SSE frame as it completes.
@@ -61,7 +65,7 @@ final readonly class StreamingHttp
             CURLOPT_POSTFIELDS     => json_encode($payload, JSON_THROW_ON_ERROR),
             CURLOPT_HTTPHEADER     => [...$headers, 'Content-Type: application/json', 'Accept: text/event-stream'],
             CURLOPT_TIMEOUT        => $this->timeout,
-            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
             CURLOPT_RETURNTRANSFER => false,
 
             CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$status): int {

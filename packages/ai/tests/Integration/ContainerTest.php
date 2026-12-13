@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Ai\Tests\Integration;
 
+use PHPdot\Ai\Config\AiConfig;
 use PHPdot\Ai\Registry\DriverFactories;
 use PHPdot\Ai\Registry\Drivers;
 use PHPdot\Config\Configuration;
@@ -11,11 +12,10 @@ use PHPdot\Container\ContainerBuilder;
 use PHPdot\Container\Testing\TestContextProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Throwable;
 
 /**
  * Proves the package wires through the real phpdot container: the attribute
- * services are discovered by a directory scan over the host's Configuration
+ * services are discovered by a directory scan over the host's AiConfig
  * binding, and the accessor is a singleton because it holds nothing but
  * configuration.
  */
@@ -29,7 +29,7 @@ final class ContainerTest extends TestCase
             ->withContextProvider($requests)
             ->scanAttributesIn(\dirname(__DIR__) . '/src')
             ->addDefinitions([
-                Configuration::class => new Configuration(__DIR__ . '/../Support/config'),
+                AiConfig::class => new Configuration(__DIR__ . '/../Support/config')->dto('ai', AiConfig::class),
             ])
             ->build();
 
@@ -52,19 +52,15 @@ final class ContainerTest extends TestCase
     }
 
     #[Test]
-    public function aMissingConfigurationBindingFailsLoudly(): void
+    public function withoutAConfigurationNoProviderIsOffered(): void
     {
-        $container = (new ContainerBuilder())
+        $drivers = (new ContainerBuilder())
             ->withContextProvider(new TestContextProvider())
             ->scanAttributesIn(\dirname(__DIR__) . '/src')
-            ->build();
+            ->build()
+            ->get(Drivers::class);
 
-        try {
-            $container->get(Drivers::class);
-
-            self::fail('The accessor resolved without a Configuration binding.');
-        } catch (Throwable $failure) {
-            self::addToAssertionCount(1);
-        }
+        self::assertInstanceOf(Drivers::class, $drivers);
+        self::assertSame([], $drivers->names());
     }
 }
