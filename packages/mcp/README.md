@@ -161,8 +161,9 @@ because the registry never trusts its caller. Sessions live in the `McpSessionSt
 config/mcp.php names — never the host's shared cache, whose
 `clear()` would take live sessions with it — and the store must be shared across workers: a
 per-worker store loses the session the moment Swoole dispatches to a sibling. Discovery is
-lazy and post-fork; its memo is per-worker instance state, never a static, never a
-persistent cache.
+lazy and post-fork; its memo is per-worker instance state, never a static. The folder scan is a
+discovery (`ToolClasses`, kept as `mcp.tools`): after `php dot optimize` the registry reads the
+tools from the kept classes, checked the same way, without scanning; `optimize:clear` scans again.
 
 ```mermaid
 graph TD

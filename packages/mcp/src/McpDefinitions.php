@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 /**
- * The MCP endpoint's session store, by the name config/mcp.php gives (file or redis, a store of its own), and who is
- * acting behind a request: iam's bridge, which the boot stops without.
+ * The MCP endpoint's session store, by the name config/mcp.php gives (file or redis, a store of its own), the tools
+ * (from what `optimize` kept, else a scan), and who is acting behind a request: iam's bridge, which the boot stops
+ * without.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -30,6 +31,8 @@ use PHPdot\Mcp\Contract\McpSessionStoreInterface;
 use PHPdot\Mcp\Exception\ConfigurationException;
 use PHPdot\Mcp\Server\McpConfig;
 use PHPdot\Mcp\Server\McpSessions;
+use PHPdot\Mcp\Tool\ToolClasses;
+use PHPdot\Mcp\Tool\ToolRegistry;
 use PHPdot\Redis\Config\RedisConnectionsConfig;
 use PHPdot\Redis\RedisConnection;
 use Psr\Container\ContainerInterface;
@@ -51,6 +54,20 @@ final class McpDefinitions implements DefinitionsProviderInterface
 
         return [
             McpSessionStoreInterface::class => singleton($mcp->sessions === 'redis' ? self::redis($mcp) : static fn(): McpSessionStoreInterface => new McpSessions(new Store(new FileDriver($mcp->sessionPath)))),
+            ToolRegistry::class => singleton(static function (ContainerInterface $c) use ($mcp, $manifest): ToolRegistry {
+                $kept = $manifest->cached(ToolClasses::NAME);
+                $classes = null;
+
+                if ($kept !== null) {
+                    $classes = [];
+
+                    foreach ($kept as $class) {
+                        $classes[] = is_string($class) && class_exists($class) ? $class : throw ConfigurationException::missing('the tool classes optimize kept, one of which no longer exists: run optimize again or optimize:clear');
+                    }
+                }
+
+                return new ToolRegistry($c, $mcp, classes: $classes);
+            }),
             ActorResolverInterface::class => scoped(static function (ContainerInterface $c): ActorResolverInterface {
                 $authorizer = $c->get(AuthorizerInterface::class);
 

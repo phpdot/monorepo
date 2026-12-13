@@ -38,15 +38,14 @@ declare(strict_types=1);
 
 namespace PHPdot\Mcp\Tool;
 
+use PHPdot\Attribute\Registry;
 use PHPdot\Attribute\Scanner;
-use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Mcp\Contract\ToolActorInterface;
 use PHPdot\Mcp\Exception\ToolException;
 use PHPdot\Mcp\Server\McpConfig;
 use Psr\Container\ContainerInterface;
 use ReflectionMethod;
 
-#[Singleton]
 final class ToolRegistry
 {
     /** @var array<string, ToolDescriptor>|null Discovered once per worker, inside the worker. */
@@ -58,11 +57,13 @@ final class ToolRegistry
      * @param ContainerInterface $container Resolves a tool class and its service
      * @param McpConfig $config Where to look, and who the server is
      * @param Scanner|null $scanner The discovery machinery; defaults to an uncached Scanner
+     * @param list<class-string>|null $classes The tool classes `optimize` kept; null scans the folders
      */
     public function __construct(
         private readonly ContainerInterface $container,
         private readonly McpConfig $config,
         null|Scanner $scanner = null,
+        private readonly null|array $classes = null,
     ) {
         $this->scanner = $scanner ?? new Scanner();
     }
@@ -166,6 +167,24 @@ final class ToolRegistry
     }
 
     /**
+     * The scanned tools: the classes `optimize` kept, else the configured folders; null when no folder exists.
+     *
+     * @return Registry|null
+     */
+    private function registry(): null|Registry
+    {
+        if ($this->classes !== null) {
+            return $this->scanner->scanClasses($this->classes, filter: [AsTool::class], visibilityFilter: ReflectionMethod::IS_PUBLIC);
+        }
+
+        $directories = ToolClasses::existing($this->config->discoveryDirs);
+
+        return $directories === []
+            ? null
+            : $this->scanner->scan($directories, filter: [AsTool::class], visibilityFilter: ReflectionMethod::IS_PUBLIC);
+    }
+
+    /**
      * The scan itself: public methods carrying the attribute, as descriptors.
      *
      * A directory that does not exist answers nothing — the same silence a glob
@@ -176,21 +195,13 @@ final class ToolRegistry
      */
     private function discover(): array
     {
-        $directories = [];
+        $registry = $this->registry();
 
-        foreach ($this->config->discoveryDirs as $directory) {
-            if (is_dir($directory)) {
-                $directories[] = $directory;
-            }
-        }
-
-        if ($directories === []) {
+        if ($registry === null) {
             return [];
         }
 
-        $results = $this->scanner
-            ->scan($directories, filter: [AsTool::class], visibilityFilter: ReflectionMethod::IS_PUBLIC)
-            ->findMethodAttributes(AsTool::class);
+        $results = $registry->findMethodAttributes(AsTool::class);
 
         $tools = [];
 

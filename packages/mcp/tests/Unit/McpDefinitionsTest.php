@@ -19,6 +19,9 @@ use PHPdot\Mcp\Exception\ConfigurationException;
 use PHPdot\Mcp\McpDefinitions;
 use PHPdot\Mcp\Server\McpConfig;
 use PHPdot\Mcp\Tests\Support\FakeAuthorizer;
+use PHPdot\Mcp\Tests\Support\Scan\Clean\CatalogTools;
+use PHPdot\Mcp\Tool\ToolClasses;
+use PHPdot\Mcp\Tool\ToolRegistry;
 use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +30,8 @@ use stdClass;
 
 final class McpDefinitionsTest extends TestCase
 {
+    private const string CLEAN = __DIR__ . '/../Support/Scan/Clean';
+
     private string $dir;
 
     protected function setUp(): void
@@ -93,6 +98,28 @@ final class McpDefinitionsTest extends TestCase
         $resolver = $this->container([], [AuthorizerInterface::class => new FakeAuthorizer([], true)])->get(ActorResolverInterface::class);
 
         self::assertInstanceOf(IamActorResolver::class, $resolver);
+    }
+
+    #[Test]
+    public function optimizeKeepsTheClassesAScanReadsToolsFrom(): void
+    {
+        file_put_contents($this->dir . '/mcp.php', '<?php return ' . var_export(['name' => 'dot', 'version' => '1.0.0', 'sessionPath' => $this->dir . '/sessions', 'discoveryDirs' => [self::CLEAN]], true) . ';');
+
+        self::assertSame([CatalogTools::class], new ToolClasses()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest()));
+    }
+
+    #[Test]
+    public function keptToolsAreTheOnesAScanFinds(): void
+    {
+        new PackageManager($this->dir)->cache(ToolClasses::NAME, [CatalogTools::class]);
+        $container = $this->container(['discoveryDirs' => [$this->dir . '/no-such-folder']], [AuthorizerInterface::class => new FakeAuthorizer([], true)]);
+        $kept = $container->get(ToolRegistry::class);
+        self::assertInstanceOf(ToolRegistry::class, $kept);
+
+        $scanned = new ToolRegistry($container, new McpConfig(name: 'dot', version: '1.0.0', discoveryDirs: [self::CLEAN], sessionPath: $this->dir . '/sessions'));
+
+        self::assertEquals($scanned->all(), $kept->all());
+        self::assertNotSame([], $kept->all());
     }
 
     /**
