@@ -39,6 +39,7 @@ use PHPdot\Contracts\Logs\TracerInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Stringable;
+use Swoole\Coroutine;
 use Throwable;
 
 #[Singleton]
@@ -51,11 +52,12 @@ final class TracerLogger implements LoggerInterface
     private readonly TracerInterface $tracer;
 
     /**
-     * Guards against re-entrancy: true while a call is being forwarded to the
-     * tracer, so a PSR-3 consumer invoked from inside the write path is dropped
-     * instead of recursing through the writer.
+     * The coroutines forwarding a call right now: a call from inside its own write path is dropped instead of
+     * recursing, and a call that yields mid-write never silences another request's lines.
+     *
+     * @var array<int, true>
      */
-    private bool $forwarding = false;
+    private array $forwarding = [];
 
     /**
      * Create a PSR-3 facade over the tracer.
@@ -85,11 +87,13 @@ final class TracerLogger implements LoggerInterface
      */
     public function log(mixed $level, string|Stringable $message, array $context = []): void
     {
-        if ($this->forwarding) {
+        $coroutine = extension_loaded('swoole') ? Coroutine::getCid() : -1;
+
+        if (isset($this->forwarding[$coroutine])) {
             return;
         }
 
-        $this->forwarding = true;
+        $this->forwarding[$coroutine] = true;
 
         try {
             $context = $this->normalizeContext($context);
@@ -112,7 +116,7 @@ final class TracerLogger implements LoggerInterface
                 default => $this->tracer->info($text, $context),
             };
         } finally {
-            $this->forwarding = false;
+            unset($this->forwarding[$coroutine]);
         }
     }
 

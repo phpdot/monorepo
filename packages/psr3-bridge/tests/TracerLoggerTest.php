@@ -28,6 +28,9 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 use RuntimeException;
+use Swoole\Coroutine;
+
+use function Swoole\Coroutine\run;
 
 final class TracerLoggerTest extends TestCase
 {
@@ -137,6 +140,23 @@ final class TracerLoggerTest extends TestCase
         $logs = $this->logsIn($writer->records);
         self::assertCount(1, $logs, 'the re-entered call is dropped, never recursed');
         self::assertSame('the original call', $logs[0]['message']);
+    }
+
+    #[Test]
+    public function aCallThatYieldsMidWriteNeverSilencesAnotherCoroutine(): void
+    {
+        $writer = $this->capturingWriter();
+        $logger = new TracerLogger($this->tracer($writer));
+        $writer->onWrite = static function (): void {
+            Coroutine::sleep(0.01);
+        };
+
+        run(static function () use ($logger): void {
+            Coroutine::create(static fn() => $logger->info('first request'));
+            Coroutine::create(static fn() => $logger->info('second request'));
+        });
+
+        self::assertCount(2, $this->logsIn($writer->records), 'both requests are logged while the first one waits on its write');
     }
 
     private function tracer(WriterInterface $writer): CoreTracer

@@ -29,9 +29,10 @@
         "phpunit/phpunit": "^13.0"
     },
     "suggest": {
+        "ext-swoole": "TracerLogger keeps one re-entrancy guard per coroutine, so a write that yields never silences another request's lines.",
         "monolog/monolog": "The usual PSR-3 implementation behind Psr3Writer when an application wants its own handler stack.",
-        "phpdot/tracelog": "The file-based writer peer — install it instead when you want encrypted per-channel files rather than a PSR-3 handler stack.",
-        "phpdot/container": "The #[Singleton] attributes in src stay inert until a phpdot application reflects them, so standalone consumers do not need it installed."
+        "phpdot/container": "The #[Singleton] attributes in src stay inert until a phpdot application reflects them, so standalone consumers do not need it installed.",
+        "phpdot/tracelog": "The file-based writer peer — install it instead when you want encrypted per-channel files rather than a PSR-3 handler stack."
     },
     "autoload": {
         "psr-4": {
