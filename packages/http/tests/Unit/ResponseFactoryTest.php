@@ -21,6 +21,17 @@ final class ResponseFactoryTest extends TestCase
         $this->factory = new ResponseFactory();
     }
 
+    #[Test]
+    public function aClientRequestCarriesItsMethodAndUriAndNoBody(): void
+    {
+        $request = $this->factory->createRequest('POST', 'https://api.example.test/v1/items?page=2');
+
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('https://api.example.test/v1/items?page=2', (string) $request->getUri());
+        self::assertSame('api.example.test', $request->getHeaderLine('Host'));
+        self::assertSame('', (string) $request->getBody());
+    }
+
     // --- json() ---
 
     #[Test]

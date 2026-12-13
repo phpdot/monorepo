@@ -637,6 +637,7 @@ $request = new Request($psr7, $container->get(HttpConfig::class));
 `ResponseFactory` is tagged `#[Singleton]` plus `#[Binds(...)]` for each of the PSR-17 factory interfaces it implements:
 
 ```
+Psr\Http\Message\RequestFactoryInterface        → ResponseFactory   (client requests, for phpdot/http-client)
 Psr\Http\Message\ResponseFactoryInterface       → ResponseFactory
 Psr\Http\Message\ServerRequestFactoryInterface  → ResponseFactory
 Psr\Http\Message\StreamFactoryInterface         → ResponseFactory

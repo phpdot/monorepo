@@ -38,6 +38,8 @@ use PHPdot\Http\Response\RedirectResponse;
 use PHPdot\Http\Response\SseWriter;
 use PHPdot\Http\Response\StreamedResponse;
 use PHPdot\Http\Support\StatusText;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
@@ -51,12 +53,14 @@ use Psr\Http\Message\UriInterface;
 use RuntimeException;
 
 #[Singleton]
+#[Binds(RequestFactoryInterface::class)]
 #[Binds(ResponseFactoryInterface::class)]
 #[Binds(ServerRequestFactoryInterface::class)]
 #[Binds(StreamFactoryInterface::class)]
 #[Binds(UriFactoryInterface::class)]
 #[Binds(UploadedFileFactoryInterface::class)]
 final class ResponseFactory implements
+    RequestFactoryInterface,
     ResponseFactoryInterface,
     ServerRequestFactoryInterface,
     StreamFactoryInterface,
@@ -114,6 +118,17 @@ final class ResponseFactory implements
     public function createResponse(int $code = 200, string $reasonPhrase = ''): Response
     {
         return new Response($code, [], '', '1.1', $reasonPhrase);
+    }
+
+    /**
+     * Create a new client request (PSR-17), for an outbound HTTP client to send.
+     *
+     * @param string $method The HTTP method
+     * @param UriInterface|string $uri The URI
+     */
+    public function createRequest(string $method, $uri): RequestInterface
+    {
+        return new ServerRequest($method, $uri);
     }
 
     /**
