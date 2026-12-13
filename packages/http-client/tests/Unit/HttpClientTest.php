@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
+namespace PHPdot\HttpClient\Tests\Unit;
+
+use InvalidArgumentException;
+use PHPdot\Http\Factory\ResponseFactory;
+use PHPdot\HttpClient\HttpClient;
+use PHPdot\HttpClient\HttpClientConfig;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Client\ClientExceptionInterface;
+use RuntimeException;
+
+final class HttpClientTest extends TestCase
+{
+    #[Test]
+    public function aCallIsAnsweredWithPhpdotsOwnMessages(): void
+    {
+        $folder = sys_get_temp_dir() . '/phpdot_http_client_' . uniqid();
+        mkdir($folder);
+        file_put_contents($folder . '/index.php', '<?php header("X-Seen: " . $_SERVER["REQUEST_METHOD"]); echo "pong";');
+        $port = self::freePort();
+        $server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $folder], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+        self::assertIsResource($server);
+
+        try {
+            self::waitFor($port);
+            $factory = new ResponseFactory();
+
+            $response = self::client(new HttpClientConfig())->sendRequest($factory->createRequest('GET', 'http://127.0.0.1:' . $port . '/'));
+
+            self::assertSame(200, $response->getStatusCode());
+            self::assertSame('GET', $response->getHeaderLine('X-Seen'));
+            self::assertSame('pong', (string) $response->getBody());
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+            exec('rm -rf ' . escapeshellarg($folder));
+        }
+    }
+
+    #[Test]
+    public function aServiceThatNeverAnswersFailsWithinTheConfiguredTime(): void
+    {
+        $listener = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertIsResource($listener);
+        $address = stream_socket_get_name($listener, false);
+        self::assertIsString($address);
+        $factory = new ResponseFactory();
+        $started = microtime(true);
+
+        try {
+            self::client(new HttpClientConfig(connectTimeout: 1.0, idleTimeout: 0.3, maxDuration: 0.5))->sendRequest($factory->createRequest('GET', 'http://' . $address . '/'));
+            self::fail('A silent service held the call with no limit.');
+        } catch (ClientExceptionInterface) {
+            self::assertLessThan(2.0, microtime(true) - $started);
+        } finally {
+            fclose($listener);
+        }
+    }
+
+    #[Test]
+    public function aTimeoutOfZeroIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("'maxDuration' must be above zero");
+
+        new HttpClientConfig(maxDuration: 0.0);
+    }
+
+    private static function client(HttpClientConfig $config): HttpClient
+    {
+        $factory = new ResponseFactory();
+
+        return new HttpClient($config, $factory, $factory);
+    }
+
+    private static function freePort(): int
+    {
+        $probe = stream_socket_server('tcp://127.0.0.1:0');
+
+        if ($probe === false) {
+            throw new RuntimeException('No free port.');
+        }
+
+        $address = (string) stream_socket_get_name($probe, false);
+        fclose($probe);
+
+        return (int) substr($address, (int) strrpos($address, ':') + 1);
+    }
+
+    private static function waitFor(int $port): void
+    {
+        for ($try = 0; $try < 50; $try++) {
+            $socket = @fsockopen('127.0.0.1', $port, $code, $message, 0.1);
+
+            if ($socket !== false) {
+                fclose($socket);
+
+                return;
+            }
+
+            usleep(50_000);
+        }
+
+        throw new RuntimeException("php -S did not start on port {$port}.");
+    }
+}

@@ -1,0 +1,65 @@
+{
+    "name": "phpdot/http-client",
+    "description": "The application's outbound PSR-18 HTTP client for the PHPdot ecosystem: symfony/http-client with a connect, an idle and a total timeout from config.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Omar Hamdan",
+            "email": "omar@phpdot.com"
+        }
+    ],
+    "keywords": [
+        "http",
+        "client",
+        "psr-18",
+        "timeout",
+        "phpdot"
+    ],
+    "require": {
+        "php": ">=8.5",
+        "phpdot/http": "^0.7",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^2.0",
+        "symfony/http-client": "^8.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/container": "^0.7",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "phpdot/container": "Binds the client as Psr\\Http\\Client\\ClientInterface and generates config/http-client.php (the attributes stay inert without it)."
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPdot\\HttpClient\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPdot\\HttpClient\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=256M",
+        "cs-fix": "php-cs-fixer fix",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "check": [
+            "@test",
+            "@analyse",
+            "@cs-check"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "support": {
+        "source": "https://github.com/phpdot/http-client",
+        "issues": "https://github.com/phpdot/monorepo/issues"
+    }
+}

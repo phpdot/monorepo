@@ -51,6 +51,8 @@ parameters:
         - packages/i18n/tests
         - packages/iam/src
         - packages/iam/tests
+        - packages/http-client/src
+        - packages/http-client/tests
         - packages/http-middleware/src
         - packages/http-middleware/tests
         - packages/logs/src
