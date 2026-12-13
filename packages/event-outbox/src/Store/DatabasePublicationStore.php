@@ -16,8 +16,6 @@ declare(strict_types=1);
 
 namespace PHPdot\EventOutbox\Store;
 
-use PHPdot\Container\Attribute\Binds;
-use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Event\Publication;
 use PHPdot\Contracts\Event\PublicationStatus;
 use PHPdot\Contracts\Event\PublicationStoreInterface;
@@ -25,8 +23,6 @@ use PHPdot\Database\DatabaseConnection;
 use PHPdot\EventOutbox\Config\EventOutboxConfig;
 use Throwable;
 
-#[Scoped]
-#[Binds(PublicationStoreInterface::class)]
 final readonly class DatabasePublicationStore implements PublicationStoreInterface
 {
     private const int ERROR_LENGTH = 2000;

@@ -152,6 +152,12 @@ nullable or not. Carry ids, not objects.
 | `queuedLeaseSeconds` | `60` | How long a queued publication waits for a worker before it is queued again |
 | `processingLeaseSeconds` | `300` | How long a listener may run before the run is taken as lost |
 | `backoffSeconds` | `[60, 300, 1800, 7200, 43200]` | Wait before each new attempt; the last value repeats |
+| `store` | `database` | Where publications are kept: `database` (in the caller's transaction) or `memory` (tests) |
+| `connection` | `null` | The database connection the store writes on, by name; `null` is the database's default |
+
+The package's provider (`EventOutboxDefinitions`) binds the store by that name and the relay over the
+`PublicationTransportInterface` another package gives (`phpdot/rabbitmq`'s). Without one, the relay stops naming
+what is missing.
 
 A listener that can run longer than `processingLeaseSeconds` will be started a second time
 while the first is still running: raise the lease above the slowest listener.
@@ -181,7 +187,7 @@ its clock and `all()` / `find($id)` to see what was recorded.
 
 ```php
 $store = new InMemoryPublicationStore();
-// bind it as PublicationStoreInterface, dispatch, then:
+// or 'store' => 'memory' in config/event-outbox.php; dispatch, then:
 self::assertSame(SendPasswordResetMail::class, $store->all()[0]->listener);
 ```
 

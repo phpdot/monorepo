@@ -13,15 +13,11 @@ declare(strict_types=1);
 
 namespace PHPdot\EventOutbox;
 
-use PHPdot\Container\Attribute\Binds;
-use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Contracts\Event\PublicationTransportInterface;
 use PHPdot\EventOutbox\Config\EventOutboxConfig;
 use PHPdot\EventOutbox\Contract\RelayInterface;
 
-#[Scoped]
-#[Binds(RelayInterface::class)]
 final readonly class Relay implements RelayInterface
 {
     public function __construct(

@@ -19,12 +19,19 @@ use PHPdot\EventOutbox\Exception\InvalidConfigurationException;
 final readonly class EventOutboxConfig
 {
     /**
+     * The stores a project chooses by name.
+     */
+    public const array STORES = ['database', 'memory'];
+
+    /**
      * @param string $table The publications table
      * @param int $relayBatch How many publications one relay pass claims
      * @param int $relayIntervalMs The relay's pause between passes, in milliseconds
      * @param int $queuedLeaseSeconds How long a queued publication waits for a worker before it is queued again
      * @param int $processingLeaseSeconds How long a worker may run a listener before the run is taken as lost
      * @param list<int> $backoffSeconds The wait before each new attempt; the last value repeats
+     * @param string $store Where publications are kept: database (in the caller's transaction) or memory (tests)
+     * @param string|null $connection The database connection the database store writes on; null for the default
      */
     public function __construct(
         public string $table = 'event_publications',
@@ -33,7 +40,13 @@ final readonly class EventOutboxConfig
         public int $queuedLeaseSeconds = 60,
         public int $processingLeaseSeconds = 300,
         public array $backoffSeconds = [60, 300, 1800, 7200, 43200],
+        public string $store = 'database',
+        public string|null $connection = null,
     ) {
+        if (!in_array($store, self::STORES, true)) {
+            throw InvalidConfigurationException::forField('store', 'it must be one of ' . implode(', ', self::STORES) . ", \"{$store}\" given");
+        }
+
         if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/D', $table) !== 1) {
             throw InvalidConfigurationException::forField('table', 'it must be a plain table name, optionally with a schema');
         }
