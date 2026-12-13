@@ -123,6 +123,8 @@ final class OneOwnerPerIdTest extends TestCase
 
         new CommandTester(new OptimizeCommand($manager, $config))->execute([]);
 
+        self::assertSame($this->basePath . '/vendor/phpdot/optimized', $manager->cachePath(), 'never vendor/phpdot/cache, where phpdot/cache itself is installed');
+
         self::assertSame([$manager->cachePath() . '/base.greetings.php'], glob($manager->cachePath() . '/*.php'));
         self::assertSame(['found by Base'], $manager->cached('base.greetings'));
 

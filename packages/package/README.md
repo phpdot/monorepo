@@ -358,7 +358,7 @@ packages' `#[Listener]`s this way), and what `optimize` `cached()` for a discove
 (`name()`, package-prefixed, and `discover()`, which finds plain values). The manifest lists every one
 (`PackageManager::discoveries()`, refusing two under one name); `optimize` runs each and writes its result, and the
 package's provider reads `cached(name)` inside its definition, scanning when there is no file. `php dot optimize`
-clears what was kept, then runs every discovery and keeps one file each in `vendor/phpdot/cache/`;
+clears what was kept, then runs every discovery and keeps one file each in `vendor/phpdot/optimized/` (never `cache/`, where phpdot/cache itself is installed);
 `php dot optimize:clear` removes them; every rebuild removes them too. phpdot/package is in the manifest like any
 package, so these two commands (and `package:*`) reach the project's console through console's `attributed()`.
 

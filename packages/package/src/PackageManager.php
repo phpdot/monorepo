@@ -34,7 +34,7 @@ final class PackageManager
     private const string PHPDOT_DIR = 'phpdot';
     private const string DEFINITIONS_FILE = 'definitions.php';
     private const string MANIFEST_FILE = 'manifest.php';
-    private const string CACHE_DIR = 'cache';
+    private const string CACHE_DIR = 'optimized';
 
     private readonly string $basePath;
     private readonly string $vendorPath;
