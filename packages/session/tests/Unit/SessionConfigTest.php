@@ -25,7 +25,10 @@ final class SessionConfigTest extends TestCase
         self::assertSame('Lax', $config->sameSite);
         self::assertFalse($config->partitioned);
         self::assertSame(2, $config->gcProbability);
-        self::assertSame('/tmp/phpdot_sessions', $config->savePath);
+        self::assertSame('{path.base}/storage/sessions', $config->savePath);
+        self::assertSame('file', $config->handler, 'the default needs nothing outside');
+        self::assertNull($config->connection);
+        self::assertSame('session:', $config->prefix);
     }
 
     #[Test]

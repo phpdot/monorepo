@@ -14,12 +14,10 @@ declare(strict_types=1);
 
 namespace PHPdot\Session\Handler;
 
-use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\Session\SessionHandlerInterface;
 use PHPdot\Session\Exception\SessionReadException;
 use PHPdot\Session\Exception\SessionWriteException;
 
-#[Scoped]
 final class RedisHandler implements SessionHandlerInterface
 {
     /**

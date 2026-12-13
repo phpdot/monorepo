@@ -26,15 +26,20 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
         "phpdot/http": "^0.7",
+        "phpdot/package": "^0.7",
+        "phpdot/pool": "^0.7",
+        "phpdot/redis": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0"
     },
     "suggest": {
         "ext-redis": "To use the Redis session handler (RedisHandler).",
-        "phpdot/container": "Autowires the container-attribute services and #[Config] DTOs declared in src and loads di.php, which binds SessionInterface to the request's session (the attributes and the file stay inert until read, so standalone consumers don't need it installed)."
+        "phpdot/container": "Autowires the container-attribute services and #[Config] DTOs declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
+        "phpdot/redis": "Enables the redis handler by name ('handler' => 'redis'), on a named Redis connection."
     },
     "autoload": {
         "psr-4": {

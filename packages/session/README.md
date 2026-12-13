@@ -85,7 +85,7 @@ $scope->session(); // the request's session; throws SessionException when none w
 $scope->current(); // the same session, or null when none was set
 ```
 
-In a phpdot application the package binds the contract to the holder (`di.php`), so a service asks for
+In a phpdot application the package's provider binds the contract to the holder, so a service asks for
 `PHPdot\Contracts\Session\SessionInterface` and receives the request's session, or a `SessionException` when none
 was set. The application binds nothing; binding the same id overrides it.
 
@@ -100,9 +100,20 @@ The session issues and verifies CSRF tokens, and supports `invalidate()` (new id
 tests), and `NullHandler` all implement `PHPdot\Contracts\Session\SessionHandlerInterface`; `JsonSerializer`
 and `PhpSerializer` handle payload encoding. Any of them is a drop-in.
 
+In a phpdot application `config/session.php` chooses the handler by name, and `SessionDefinitions` binds it:
+
+| `handler` | Kept in | Settings |
+|---|---|---|
+| `file` (default) | `savePath`, default `{path.base}/storage/sessions` | `savePath` |
+| `redis` | the Redis connection `connection` names (null: Redis's default), borrowed per request | `connection`, `prefix` (default `session:`) |
+| `array` | one worker's memory, one instance per worker: tests only | — |
+
+Any other name stops the boot naming those allowed; `redis` without phpdot/redis stops it too. There is no
+database handler. Only JSON is the serializer (`unserialize` of a stored session is an object-injection risk).
+
 `FileHandler` creates its directory `0700` and session files `0600` — session files hold authenticated
-identity, so nothing is ever group- or world-readable, including under the default `savePath` in the
-shared `/tmp`. On multi-user hosts prefer a directory owned by the application user anyway.
+identity, so nothing is ever group- or world-readable. On multi-user hosts prefer a directory owned by the
+application user anyway.
 
 ## Architecture
 

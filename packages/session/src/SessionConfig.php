@@ -27,6 +27,11 @@ final readonly class SessionConfig
     public const string SAME_SITE_NONE   = 'None';
 
     /**
+     * The handlers a project chooses by name: array keeps sessions in one worker's memory, for tests only.
+     */
+    public const array HANDLERS = ['redis', 'file', 'array'];
+
+    /**
      * Immutable session cookie and lifetime settings.
      *
      * @param string $name
@@ -38,7 +43,10 @@ final readonly class SessionConfig
      * @param string $sameSite
      * @param bool $partitioned
      * @param int $gcProbability
-     * @param string $savePath
+     * @param string $savePath The folder the file handler keeps sessions in
+     * @param string $handler Where sessions are kept: redis, file or array (one worker's memory, tests only)
+     * @param string|null $connection The Redis connection the redis handler uses; null for Redis's default
+     * @param string $prefix The key prefix the redis handler writes under
      */
     public function __construct(
         public string $name = 'phpdot_session',
@@ -50,8 +58,23 @@ final readonly class SessionConfig
         public string $sameSite = self::SAME_SITE_LAX,
         public bool $partitioned = false,
         public int $gcProbability = 2,
-        public string $savePath = '/tmp/phpdot_sessions',
+        public string $savePath = '{path.base}/storage/sessions',
+        public string $handler = 'file',
+        public string|null $connection = null,
+        public string $prefix = 'session:',
     ) {
+        if (!\in_array($handler, self::HANDLERS, true)) {
+            throw new SessionConfigException(\sprintf(
+                'SessionConfig: handler must be one of %s, got "%s".',
+                implode(', ', self::HANDLERS),
+                $handler,
+            ));
+        }
+
+        if ($prefix === '') {
+            throw new SessionConfigException('SessionConfig: prefix must not be empty.');
+        }
+
         if ($name === '') {
             throw new SessionConfigException('SessionConfig: name must not be empty.');
         }

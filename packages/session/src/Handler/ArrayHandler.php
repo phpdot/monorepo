@@ -13,10 +13,10 @@ declare(strict_types=1);
 
 namespace PHPdot\Session\Handler;
 
-use PHPdot\Container\Attribute\Scoped;
+use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Session\SessionHandlerInterface;
 
-#[Scoped]
+#[Singleton]
 final class ArrayHandler implements SessionHandlerInterface
 {
     /**
