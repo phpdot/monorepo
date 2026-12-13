@@ -1,6 +1,6 @@
 {
     "name": "phpdot/container-swoole",
-    "description": "Swoole context provider and per-request dispatcher for phpdot/container",
+    "description": "Swoole context provider for phpdot/container",
     "type": "library",
     "license": "MIT",
     "authors": [
@@ -21,9 +21,7 @@
         "ext-swoole": ">=6.2",
         "phpdot/container": "^0.7",
         "phpdot/contracts": "^0.7",
-        "psr/container": "^2.0",
-        "psr/http-message": "^2.0",
-        "psr/http-server-handler": "^1.0"
+        "psr/container": "^2.0"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",

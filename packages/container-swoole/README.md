@@ -11,7 +11,6 @@ Each Swoole coroutine gets its own isolated service scope via `Coroutine::getCon
 - [Usage](#usage)
 - [How It Works](#how-it-works)
 - [Server Example](#server-example)
-- [Request dispatching](#request-dispatching)
 - [Architecture](#architecture)
 - [Testing](#testing)
 - [License](#license)
@@ -125,35 +124,16 @@ $server->on('request', function ($req, $res) use ($container) {
 $server->start();
 ```
 
-## Request dispatching
-
-`ContainerDispatcher` is a PSR-15 handler that resolves your real handler from the container **on every request** — inside the worker, after the fork. Serve it instead of the handler itself so the request path loads lazily (which keeps it hot-reloadable) and scoped services isolate per coroutine:
-
-```php
-use PHPdot\Container\Swoole\ContainerDispatcher;
-
-// $container built as above; App\Handler is your PSR-15 entry point.
-$dispatcher = new ContainerDispatcher($container, App\Handler::class);
-
-// Hand $dispatcher to your PSR-15 server (e.g. phpdot/server-swoole's serve()).
-// On each request it calls $container->get(App\Handler::class) — resolving,
-// and loading, in the worker.
-```
-
-If the configured id doesn't resolve to a `Psr\Http\Server\RequestHandlerInterface`, it throws — a fast failure for a misconfigured handler id.
-
 ## Architecture
 
 ```mermaid
 graph TD
     REQ["Incoming request<br/><br/>one Swoole coroutine each"]
-    DISP["ContainerDispatcher<br/><br/>PSR-15 handler: opens a fresh<br/>per-request scope, runs the inner handler"]
     CONTAINER["phpdot/container<br/><br/>resolves scoped services<br/>through the active context"]
     PROV["SwooleContextProvider<br/><br/>Contracts ContextProviderInterface,<br/>backed by Swoole\Coroutine::getContext()"]
     CTX["SwooleContext<br/><br/>Context + ContextDestroy: per-coroutine<br/>scoped-instance store, freed at coroutine end"]
 
-    REQ --> DISP
-    DISP --> CONTAINER
+    REQ --> CONTAINER
     CONTAINER --> PROV
     PROV --> CTX
 ```
