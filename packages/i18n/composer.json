@@ -28,6 +28,8 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/cache": "^0.7",
+        "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
         "phpdot/http": "^0.7",
         "phpdot/package": "^0.7",
@@ -38,7 +40,8 @@
     },
     "suggest": {
         "phpdot/container": "Autowires the container-attribute services and #[Config] DTOs declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
-        "phpdot/routing": "Enables Http\\MessagesCatalog, the route provider that serves a language's messages to the browser."
+        "phpdot/routing": "Enables Http\\MessagesCatalog, the route provider that serves a language's messages to the browser.",
+        "phpdot/cache": "The store the translator keeps its compiled catalogues in, by name (config/i18n.php cacheStore); a phpdot application needs it."
     },
     "autoload": {
         "psr-4": {

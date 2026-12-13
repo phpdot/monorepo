@@ -12,8 +12,8 @@ declare(strict_types=1);
  * key is missing in the active language; returns `[key]` and tracks the
  * miss when not found in either.
  *
- * The `#[Scoped]` attribute is a hint to `phpdot/container` so each
- * execution unit (request, coroutine, etc.) gets its own instance — the
+ * In a phpdot application the package's provider builds one per execution
+ * unit (request, coroutine), over the cache store config/i18n.php names; the
  * class itself is runtime-agnostic and works standalone with any PSR-16
  * cache and a manual `new Translator(...)`.
  *
@@ -23,16 +23,11 @@ declare(strict_types=1);
 
 namespace PHPdot\I18n;
 
-use PHPdot\Container\Attribute\Binds;
-use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
 use PHPdot\I18n\Loader\LoaderInterface;
 use Psr\SimpleCache\CacheInterface;
 
-#[Scoped(inherit: true)]
-#[Binds(MessageTranslatorInterface::class)]
-#[Binds(LocaleAwareInterface::class)]
 final class Translator implements MessageTranslatorInterface, LocaleAwareInterface
 {
     private string $locale;

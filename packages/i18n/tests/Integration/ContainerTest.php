@@ -2,50 +2,54 @@
 
 declare(strict_types=1);
 
+/**
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
 namespace PHPdot\I18n\Tests\Integration;
 
+use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
-
-use function PHPdot\Container\singleton;
-
 use PHPdot\Container\Testing\TestContextProvider;
 use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
-use PHPdot\I18n\I18nConfig;
+use PHPdot\I18n\Exception\TranslationException;
+use PHPdot\I18n\I18nDefinitions;
+use PHPdot\I18n\Loader\ChainLoader;
+use PHPdot\I18n\Loader\JsonLoader;
+use PHPdot\I18n\Loader\LoaderInterface;
+use PHPdot\I18n\Loader\PhpArrayLoader;
 use PHPdot\I18n\Tests\Fixtures\ArrayCache;
 use PHPdot\I18n\Translator;
-use PHPdot\Package\Generator\DefinitionGenerator;
-use PHPdot\Package\Scanner\PackageScanner;
+use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Psr\SimpleCache\CacheInterface;
 
 final class ContainerTest extends TestCase
 {
-    private string $definitions = '';
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir() . '/phpdot_i18n_definitions_' . uniqid();
+        mkdir($this->dir);
+    }
 
     protected function tearDown(): void
     {
-        if ($this->definitions !== '' && is_file($this->definitions)) {
-            unlink($this->definitions);
-        }
+        exec('rm -rf ' . escapeshellarg($this->dir));
     }
 
     #[Test]
-    public function bothContractsResolveToTheOneTranslatorOfTheScope(): void
+    public function bothContractsResolveToTheOneTranslatorOfTheScopeOverTheNamedStore(): void
     {
-        $classes = (new PackageScanner())->scanDirectory(\dirname(__DIR__, 2) . '/src', 'PHPdot\\I18n\\', 'phpdot/i18n');
-        $this->definitions = sys_get_temp_dir() . '/phpdot-i18n-definitions-' . bin2hex(random_bytes(4)) . '.php';
-        file_put_contents($this->definitions, (new DefinitionGenerator())->generate($classes));
-
         $requests = new TestContextProvider();
-        $container = (new ContainerBuilder())
+        $cache = new ArrayCache();
+        $container = new ContainerBuilder()
             ->withContextProvider($requests)
-            ->addDefinitionsFromFile($this->definitions)
-            ->addDefinitions([
-                I18nConfig::class => singleton(static fn(): I18nConfig => new I18nConfig()),
-                CacheInterface::class => singleton(static fn(): ArrayCache => new ArrayCache()),
-            ])
+            ->addDefinitions([...$this->definitions([]), 'cache.array' => $cache])
             ->build();
 
         $words = $container->get(MessageTranslatorInterface::class);
@@ -58,5 +62,49 @@ final class ContainerTest extends TestCase
         $requests->newContext('next-request');
 
         self::assertNotSame($words, $container->get(MessageTranslatorInterface::class));
+    }
+
+    /**
+     * @param class-string<LoaderInterface> $expected
+     */
+    #[Test]
+    #[TestWith(['php', PhpArrayLoader::class])]
+    #[TestWith(['json', JsonLoader::class])]
+    #[TestWith(['chain', ChainLoader::class])]
+    public function theLoaderIsChosenByName(string $name, string $expected): void
+    {
+        $container = new ContainerBuilder()->addDefinitions($this->definitions(['loader' => $name]))->build();
+
+        self::assertInstanceOf($expected, $container->get(LoaderInterface::class));
+    }
+
+    #[Test]
+    public function aLoaderNotOfferedStopsTheBoot(): void
+    {
+        $this->expectException(TranslationException::class);
+        $this->expectExceptionMessage('php, json, chain');
+
+        $this->definitions(['loader' => 'yaml']);
+    }
+
+    #[Test]
+    public function aCacheStoreTheProjectDoesNotDefineStopsTheBoot(): void
+    {
+        $this->expectException(TranslationException::class);
+        $this->expectExceptionMessage("names the cache store 'shared', which config/cache.php does not define");
+
+        $this->definitions(['cacheStore' => 'shared']);
+    }
+
+    /**
+     * @param array<string, mixed> $i18n
+     *
+     * @return array<string, mixed>
+     */
+    private function definitions(array $i18n): array
+    {
+        file_put_contents($this->dir . '/i18n.php', '<?php return ' . var_export($i18n, true) . ';');
+
+        return I18nDefinitions::definitions(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest());
     }
 }

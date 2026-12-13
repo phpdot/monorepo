@@ -95,8 +95,21 @@ last, the application's text replaces a package's for the same key.
 new PhpArrayLoader($config, ['/app/vendor/acme/cache/translations']);
 ```
 
-With `phpdot/package` the container passes every installed package's `translations` folder
-there by itself.
+### In a phpdot application
+
+The package's provider (`I18nDefinitions`) wires it from `config/i18n.php`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `default` | `en` | The language every request starts in |
+| `supported` | `['en']` | The languages the project offers |
+| `paths` | `[]` | The project's translation folders, read after the packages' |
+| `loader` | `php` | `php` (with every installed package's `translations` folder first), `json`, or `chain` (php, then json) |
+| `cacheStore` | `array` | The phpdot/cache store the compiled catalogues are kept in; `array` keeps them in each worker |
+| `ttl` | `3600` | How long a compiled catalogue is kept |
+
+The translator is one per request (inherited by its child coroutines) and answers both `MessageTranslatorInterface`
+and `LocaleAwareInterface`. A loader not offered, or a store config/cache.php does not define, stops the boot.
 
 ### Messages for the browser
 

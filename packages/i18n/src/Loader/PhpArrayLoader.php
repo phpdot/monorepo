@@ -10,7 +10,7 @@ declare(strict_types=1);
  * flatten onto that with dots, so `messages.php` gives `messages.welcome`. A later
  * path wins a duplicate key, so the application's text replaces a package's.
  * Files that don't return an array are skipped, to keep partial deploys safe.
- * Auto-bound to `LoaderInterface` via `#[Binds]`.
+ * In a phpdot application the package's provider binds it as `LoaderInterface` when config/i18n.php names `php`.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -18,12 +18,8 @@ declare(strict_types=1);
 
 namespace PHPdot\I18n\Loader;
 
-use PHPdot\Container\Attribute\Binds;
-use PHPdot\Container\Attribute\Singleton;
 use PHPdot\I18n\I18nConfig;
 
-#[Singleton]
-#[Binds(LoaderInterface::class)]
 final class PhpArrayLoader implements LoaderInterface
 {
     /**
