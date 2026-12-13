@@ -469,6 +469,7 @@ the build goes on.
 
 The build stops, and writes nothing, on wiring that would otherwise be left to chance:
 
+- a `#[Binds]` class without a scope attribute: it names the class; no scope is chosen for it;
 - a `#[ServerListener]` that cannot be built (abstract) or whose `__invoke` takes no event class.
 
 ---
@@ -624,7 +625,7 @@ For `#[Config]` classes, the scanner parses `@param` PHPDoc descriptions from th
 | `#[Scoped]` | class | Fresh instance per request/coroutine |
 | `#[Transient]` | class | New instance every resolution |
 | `#[Config('name')]` | class | Singleton, hydrated from `config/{name}.php` via `Configuration::dto()` |
-| `#[Binds(Interface::class)]` | class | Registers as default for interface (repeatable). Bakes into `definitions.php` — no separate scaffold file. |
+| `#[Binds(Interface::class)]` | class | Registers as default for interface (repeatable). Bakes into `definitions.php` — no separate scaffold file. Needs a scope attribute. |
 | `#[InstallHook]` | class | Discovered and run once at install (after configs are generated). The class must implement `InstallHandler`. Not a container service. |
 | `#[Definitions]` | class | Called by `load()` with the configuration; returns definitions by id. The class must implement `DefinitionsProvider`. Not a container service. |
 

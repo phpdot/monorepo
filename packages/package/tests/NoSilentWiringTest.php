@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Nothing is wired by chance: a package's server listeners reach the server through the generated definitions.
+ * Nothing is wired by chance: a binding without a scope stops the build, and a package's server listeners reach the
+ * server through the generated definitions.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -19,6 +20,7 @@ use PHPdot\Package\Tests\NoSilentWiring\Abstracted\Abstracted;
 use PHPdot\Package\Tests\NoSilentWiring\Deaf\Deaf;
 use PHPdot\Package\Tests\NoSilentWiring\Listeners\OnExit;
 use PHPdot\Package\Tests\NoSilentWiring\Listeners\OnStart;
+use PHPdot\Package\Tests\NoSilentWiring\Unscoped\Unscoped;
 use PHPdot\Server\Event\WorkerExiting;
 use PHPdot\Server\Event\WorkerStarted;
 use PHPUnit\Framework\Attributes\Test;
@@ -45,6 +47,17 @@ final class NoSilentWiringTest extends TestCase
     protected function tearDown(): void
     {
         exec('rm -rf ' . escapeshellarg($this->basePath));
+    }
+
+    #[Test]
+    public function aBindingWithoutAScopeStopsTheBuildNamingTheClass(): void
+    {
+        $this->package('acme/unscoped', 'Unscoped');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(Unscoped::class . ' binds ' . NoSilentWiring\Contract\SharedInterface::class . ' but has no scope attribute');
+
+        $this->rebuilt();
     }
 
     #[Test]

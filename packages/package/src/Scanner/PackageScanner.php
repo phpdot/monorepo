@@ -228,6 +228,14 @@ final class PackageScanner
             $binds[] = $attr->newInstance()->interface;
         }
 
+        if ($binds !== [] && $scope === null) {
+            throw new RuntimeException(sprintf(
+                '%s binds %s but has no scope attribute: give it #[Singleton], #[Scoped] or #[Transient]; no scope is chosen for it.',
+                $class,
+                implode(', ', $binds),
+            ));
+        }
+
         $listensTo = $ref->getAttributes(self::SERVER_LISTENER) !== [] && class_exists(self::SERVER_LISTENER)
             ? $this->eventOf($ref)
             : null;

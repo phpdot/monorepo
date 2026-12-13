@@ -14,8 +14,10 @@ declare(strict_types=1);
 namespace PHPdot\Iam\Authentication;
 
 use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Iam\Authentication\Contract\LoginThrottleInterface;
 
+#[Singleton]
 #[Binds(LoginThrottleInterface::class)]
 final readonly class NullThrottle implements LoginThrottleInterface
 {
