@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 namespace PHPdot\Server;
 
+use PHPdot\Container\Scope;
+use PHPdot\Container\ScopedContainer;
+
 use function PHPdot\Container\singleton;
 
 use PHPdot\Contracts\Config\ConfigurationInterface;
@@ -42,13 +45,29 @@ final class ServerDefinitions implements DefinitionsProviderInterface
         }
 
         return [
-            self::HANDLER => singleton(static function (ContainerInterface $c): RequestHandlerInterface {
-                $handler = $c->get(RequestHandlerInterface::class);
-
-                return $handler instanceof RequestHandlerInterface
-                    ? $handler
-                    : throw new ServerException('The container entry ' . RequestHandlerInterface::class . ' is not a request handler.');
-            }),
+            self::HANDLER => singleton(static fn(ContainerInterface $c): RequestHandlerInterface => self::rootHandler($c)),
         ];
+    }
+
+    /**
+     * The project's request handler, which the server holds for a worker's life: bound scoped or transient, the
+     * first request's pipeline would serve every later one, so the boot stops instead.
+     *
+     * @throws ServerException When the handler is not one, or is not bound once per worker
+     */
+    public static function rootHandler(ContainerInterface $c): RequestHandlerInterface
+    {
+        $container = $c->has(ContainerInterface::class) ? $c->get(ContainerInterface::class) : $c;
+        $scope = $container instanceof ScopedContainer ? $container->scope(RequestHandlerInterface::class) : null;
+
+        if ($scope === Scope::SCOPED || $scope === Scope::TRANSIENT) {
+            throw new ServerException('Bind ' . RequestHandlerInterface::class . ' with singleton(): the server keeps the project\'s pipeline for a worker\'s life, and a ' . strtolower($scope->name) . ' one would serve the first request\'s to every other.');
+        }
+
+        $handler = $c->get(RequestHandlerInterface::class);
+
+        return $handler instanceof RequestHandlerInterface
+            ? $handler
+            : throw new ServerException('The container entry ' . RequestHandlerInterface::class . ' is not a request handler.');
     }
 }

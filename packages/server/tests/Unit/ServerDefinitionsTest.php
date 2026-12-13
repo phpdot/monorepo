@@ -6,10 +6,14 @@ namespace PHPdot\Server\Tests\Unit;
 
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
+
+use function PHPdot\Container\scoped;
+
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Package\PackageManager;
 use PHPdot\Server\Cli\StartCommand;
 use PHPdot\Server\Config\ServerConfig;
+use PHPdot\Server\Exception\ServerException;
 use PHPdot\Server\ServerDefinitions;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -43,6 +47,30 @@ final class ServerDefinitionsTest extends TestCase
 
         $inject = new ReflectionParameter([StartCommand::class, '__construct'], 'handler')->getAttributes()[0]->getArguments();
         self::assertSame([ServerDefinitions::HANDLER], $inject, 'the start command asks for server.handler, which a wrapping package replaces');
+    }
+
+    #[Test]
+    public function aPipelineBoundPerRequestStopsTheBoot(): void
+    {
+        $dir = sys_get_temp_dir() . '/phpdot_server_definitions_' . uniqid();
+        mkdir($dir);
+        $config = new Configuration($dir);
+
+        $container = new ContainerBuilder()
+            ->addDefinitions([RequestHandlerInterface::class => scoped(static fn(): RequestHandlerInterface => new class implements RequestHandlerInterface {
+                public function handle(ServerRequestInterface $request): ResponseInterface
+                {
+                    return new ResponseFactory()->createResponse(204);
+                }
+            })])
+            ->addDefinitions(ServerDefinitions::definitions($config, new PackageManager($dir)->loadedManifest()))
+            ->build();
+        rmdir($dir);
+
+        $this->expectException(ServerException::class);
+        $this->expectExceptionMessage('with singleton()');
+
+        $container->get(ServerDefinitions::HANDLER);
     }
 
     #[Test]
