@@ -23,6 +23,7 @@ use PHPdot\Iam\Exception\NoIdentityException;
 use PHPdot\Iam\Exception\NotSignedIn;
 use PHPdot\Iam\Http\IdentityMiddleware;
 use PHPdot\Iam\Http\Refusal;
+use PHPdot\Iam\Http\RequireGuest;
 use PHPdot\Iam\Http\RequireSignedIn;
 use PHPdot\Iam\Http\SafeReturn;
 use PHPdot\Iam\Identities\IdentityContext;
@@ -159,6 +160,37 @@ final class SignedInEdgeTest extends TestCase
         $context->setCurrent(new GuestIdentity());
 
         return $context;
+    }
+
+    #[Test]
+    public function aDoorForTheGuestLetsTheGuestThroughAndSendsSomeoneSignedInHome(): void
+    {
+        foreach (['GET', 'POST'] as $method) {
+            $request = new ServerRequest($method, 'https://app.test/signin', ['Accept' => self::BROWSER]);
+
+            self::assertSame(204, self::guestDoor(self::as(new GuestIdentity()))->process($request, self::handler())->getStatusCode());
+
+            $sent = self::guestDoor(self::as(new UserIdentity('alice')))->process($request, self::handler());
+
+            self::assertSame([303, 'https://app.test/'], [$sent->getStatusCode(), $sent->getHeaderLine('Location')], $method);
+        }
+    }
+
+    private static function as(GuestIdentity|UserIdentity $identity): IdentityContext
+    {
+        $context = new IdentityContext();
+        $context->setCurrent($identity);
+
+        return $context;
+    }
+
+    private static function guestDoor(IdentityContext $context): RequireGuest
+    {
+        $router = new Router(new ArrayContainer([]), new ResponseFactory());
+        $router->setBaseUrl('https://app.test');
+        $router->get('/', static fn(): ResponseInterface => new Response())->name('home');
+
+        return new RequireGuest($context, new Refusal(new Psr17Factory(), new IamConfig(), new ArrayContainer([Router::class => $router])));
     }
 
     private static function guard(IdentityContext $context, RecordingTracer|null $tracer = null): RequireSignedIn

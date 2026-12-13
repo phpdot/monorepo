@@ -24,6 +24,7 @@ use PHPdot\Iam\Exception\NoIdentityException;
 use PHPdot\Iam\Exception\NotSignedIn;
 use PHPdot\Iam\Http\PermissionMiddleware;
 use PHPdot\Iam\Http\Refusal;
+use PHPdot\Iam\Http\RequireGuest;
 use PHPdot\Iam\Http\RequireSignedIn;
 use PHPdot\Iam\Http\RouteGuards;
 use PHPdot\Iam\Identities\Contract\Identity\IdentityInterface;
@@ -48,6 +49,16 @@ final class RouteGuardsTest extends TestCase
     public function aRouteMarkedPublicLetsAGuestThrough(): void
     {
         self::assertSame(204, $this->ask(new GuestIdentity(), 'GET', '/open')->getStatusCode());
+    }
+
+    #[Test]
+    public function aDoorForTheGuestIsAGuardThatLetsOnlyTheGuestThrough(): void
+    {
+        self::assertSame(204, $this->ask(new GuestIdentity(), 'GET', '/signup')->getStatusCode());
+
+        $sent = $this->ask(new UserIdentity('alice'), 'GET', '/signup');
+
+        self::assertSame([303, 'https://app.test/'], [$sent->getStatusCode(), $sent->getHeaderLine('Location')]);
     }
 
     #[Test]
@@ -251,6 +262,7 @@ final class RouteGuardsTest extends TestCase
         $refusal = new Refusal(new Psr17Factory(), new IamConfig(), $container);
         $container->bind(RouteGuards::class, new RouteGuards($context, $authorizer, $refusal));
         $container->bind(RequireSignedIn::class, new RequireSignedIn($context, $refusal));
+        $container->bind(RequireGuest::class, new RequireGuest($context, $refusal));
 
         $router = new Router($container, new ResponseFactory());
         $late->router = $router;
@@ -267,6 +279,8 @@ final class RouteGuardsTest extends TestCase
         $router->get('/hr', $reached)->middleware(PermissionMiddleware::require('hr.employee.view'));
         $router->post('/hr/{id}', $reached)->middleware(PermissionMiddleware::require('hr.employee.view', 'hr.employee.edit'));
         $router->get('/classic', $reached)->middleware(RequireSignedIn::class);
+        $router->get('/', $reached)->name('home')->middleware(PermissionMiddleware::signedIn());
+        $router->get('/signup', $reached)->middleware(RequireGuest::class);
         $router->group('/payroll', static function (RouteGroup $group) use ($reached): void {
             $group->get('/runs', $reached);
         })->middleware(PermissionMiddleware::require('hr.payroll.view'));

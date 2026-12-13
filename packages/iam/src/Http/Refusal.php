@@ -53,18 +53,21 @@ final readonly class Refusal
             throw new NotSignedIn();
         }
 
-        $router = $this->container->get(Router::class);
-
-        if (!$router instanceof Router) {
-            throw new RuntimeException('The container did not yield the router.');
-        }
-
+        $router = $this->router();
         $wanted = SafeReturn::inside($path);
 
         return $this->responses->createResponse(303)->withHeader(
             'Location',
             $router->url($this->config->signInRoute, [], $wanted === null ? [] : [SafeReturn::PARAMETER => $wanted]),
         );
+    }
+
+    /**
+     * Someone signed in at a door meant for the guest: sent to the home route.
+     */
+    public function signedIn(): ResponseInterface
+    {
+        return $this->responses->createResponse(303)->withHeader('Location', $this->router()->url($this->config->homeRoute));
     }
 
     /**
@@ -107,6 +110,17 @@ final readonly class Refusal
         }
 
         return $best === 'text/html' || $best === 'application/xhtml+xml';
+    }
+
+    private function router(): Router
+    {
+        $router = $this->container->get(Router::class);
+
+        if (!$router instanceof Router) {
+            throw new RuntimeException('The container did not yield the router.');
+        }
+
+        return $router;
     }
 
     private function tracer(): TracerInterface|null

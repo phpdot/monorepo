@@ -74,7 +74,7 @@ final readonly class RouteGuards implements MiddlewareInterface
     private function guarded(ServerRequestInterface $request): bool
     {
         foreach (MatchedRoute::from($request)?->route->getMiddlewares() ?? [] as $middleware) {
-            if ($middleware === RequireSignedIn::class || PermissionMiddleware::made($middleware)) {
+            if ($middleware === RequireSignedIn::class || $middleware === RequireGuest::class || PermissionMiddleware::made($middleware)) {
                 return true;
             }
         }

@@ -52,6 +52,7 @@ final readonly class IamConfig
      * @param int $signInLinkSeconds How long a provider account waits to be connected by the owner of its address
      * @param int $cutoffSeconds How long a sign-in cut-off is kept; longer than any sign-in may wait
      * @param string $signOutRoute The name of the sign-out route; a remembered browser posting to it is not signed back in first. None when empty
+     * @param string $homeRoute The name of the route someone already signed in is sent to from a door meant for the guest
      *
      * @throws InvalidArgumentException When a value cannot be used
      */
@@ -85,6 +86,7 @@ final readonly class IamConfig
         public int $signInCodeAttempts = 5,
         public int $signInCodeDailyAttempts = 20,
         public int $signInLinkSeconds = 600,
+        public string $homeRoute = 'home',
     ) {
         if ($signInLinkSeconds < 1) {
             throw new InvalidArgumentException('iam: a waiting sign-in link is kept for at least a second.');
