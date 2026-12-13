@@ -32,7 +32,8 @@
         "phpunit/phpunit": "^13.0"
     },
     "suggest": {
-        "phpdot/container": "Binds the client as Psr\\Http\\Client\\ClientInterface and generates config/http-client.php (the attributes stay inert without it)."
+        "phpdot/container": "Binds the client as Psr\\Http\\Client\\ClientInterface and generates config/http-client.php (the attributes stay inert without it).",
+        "phpdot/http": "Its PSR-17 ResponseFactory and StreamFactory, which the client builds its responses with; any PSR-17 implementation works."
     },
     "autoload": {
         "psr-4": {
