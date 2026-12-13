@@ -24,6 +24,7 @@ use PHPdot\Mcp\Tests\Support\Scan\Clean\CatalogTools;
 use PHPdot\Mcp\Tool\ToolClasses;
 use PHPdot\Mcp\Tool\ToolRegistry;
 use PHPdot\Package\PackageManager;
+use PHPdot\Redis\Exception\RedisException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -84,6 +85,7 @@ final class McpDefinitionsTest extends TestCase
     #[Test]
     public function aRedisStoreRunsOnTheNamedConnection(): void
     {
+        file_put_contents($this->dir . '/redis.php', '<?php return ' . var_export(['connections' => ['default' => [], 'mcp' => []]], true) . ';');
         $sessions = $this->container(['sessions' => 'redis', 'sessionConnection' => 'mcp'], ['redis.mcp' => new stdClass()])->get(McpSessionStoreInterface::class);
 
         self::assertInstanceOf(McpSessionStoreInterface::class, $sessions);
@@ -100,6 +102,15 @@ final class McpDefinitionsTest extends TestCase
         $resolver = $this->container([], [AuthorizerInterface::class => new FakeAuthorizer([], true)])->get(ActorResolverInterface::class);
 
         self::assertInstanceOf(IamActorResolver::class, $resolver);
+    }
+
+    #[Test]
+    public function aConnectionRedisDoesNotDefineStopsTheBoot(): void
+    {
+        $this->expectException(RedisException::class);
+        $this->expectExceptionMessage("config/mcp.php names the Redis connection 'mpc'");
+
+        $this->container(['sessions' => 'redis', 'sessionConnection' => 'mpc']);
     }
 
     #[Test]

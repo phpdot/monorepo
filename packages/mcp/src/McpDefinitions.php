@@ -54,7 +54,7 @@ final class McpDefinitions implements DefinitionsProviderInterface
         }
 
         return [
-            McpSessionStoreInterface::class => singleton($mcp->sessions === 'redis' ? self::redis($mcp) : static fn(): McpSessionStoreInterface => new McpSessions(new Store(new FileDriver($mcp->sessionPath)))),
+            McpSessionStoreInterface::class => singleton($mcp->sessions === 'redis' ? self::redis($mcp, $config) : static fn(): McpSessionStoreInterface => new McpSessions(new Store(new FileDriver($mcp->sessionPath)))),
             ToolRegistry::class => singleton(static function (ContainerInterface $c) use ($mcp, $manifest): ToolRegistry {
                 $kept = KeptDiscovery::found($manifest, ToolClasses::NAME, $mcp->discoveryDirs);
                 $classes = null;
@@ -86,13 +86,13 @@ final class McpDefinitions implements DefinitionsProviderInterface
      *
      * @return \Closure(ContainerInterface): McpSessionStoreInterface
      */
-    private static function redis(McpConfig $mcp): \Closure
+    private static function redis(McpConfig $mcp, ConfigurationInterface $config): \Closure
     {
         if (!class_exists(RedisConnection::class)) {
             throw ConfigurationException::missing('phpdot/redis, which the redis session store (mcp.sessions) runs on');
         }
 
-        $id = RedisConnectionsConfig::id($mcp->sessionConnection);
+        $id = $config->dto('redis', RedisConnectionsConfig::class)->idOf($mcp->sessionConnection, 'config/mcp.php');
         $prefix = $mcp->sessionPrefix;
 
         return static fn(ContainerInterface $c): McpSessionStoreInterface => new McpSessions(new Store(new RedisDriver(
