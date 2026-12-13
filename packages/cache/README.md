@@ -39,7 +39,7 @@ composer require phpdot/cache
 use PHPdot\Cache\Store;
 use PHPdot\Cache\Driver\RedisDriver;
 
-$cache = new Store(new RedisDriver($redis, prefix: 'app:'));
+$cache = new Store(new RedisDriver(fn(): \Redis => $redis, prefix: 'app:'));
 
 $cache->set('user:1', $userData, 3600);
 $user = $cache->get('user:1');
@@ -62,7 +62,7 @@ $config = $cache->rememberForever('app:config', fn() => loadConfig());
 ### Swap backends
 
 ```php
-$cache = new Store(new RedisDriver($redis, prefix: 'app:'));
+$cache = new Store(new RedisDriver(fn(): \Redis => $redis, prefix: 'app:'));
 $cache = new Store(new FileDriver('/var/cache/app'));
 $cache = new Store(new ArrayDriver());
 $cache = new Store(new ApcuDriver(prefix: 'app:'));
@@ -86,7 +86,7 @@ Give a driver a signer and every value is signed for the key it is kept under:
 ```php
 use PHPdot\Contracts\Crypt\SignerInterface;
 
-$cache = new Store(new RedisDriver($redis, prefix: 'app:cache:', signer: $signer));  // SignerInterface
+$cache = new Store(new RedisDriver(fn(): \Redis => $redis, prefix: 'app:cache:', signer: $signer));  // SignerInterface
 $cache = new Store(new FileDriver('/var/cache/app', signer: $signer));
 ```
 
@@ -138,6 +138,30 @@ $cache = new Store(new MongoDriver($collection));
 | `ArrayDriver` | PHP array | None | No (per-worker) | Testing, short-lived |
 | `ApcuDriver` | ext-apcu | None (SHM) | Yes (per-server) | Single server, fast reads |
 | `NullDriver` | None | None | N/A | Testing, disabled cache |
+
+## Named stores (in a phpdot application)
+
+`config/cache.php` names its stores and which is the default, as Laravel's `cache.stores`. The package's
+defaults need nothing outside: `array`, `file` (`{path.base}/storage/cache/data`) and `null`, default `file`.
+
+```php
+return [
+    'default' => 'redis',
+    'stores' => [
+        'array' => ['driver' => 'array'],
+        'file'  => ['driver' => 'file', 'path' => '{path.base}/storage/cache/data'],
+        'redis' => ['driver' => 'redis', 'connection' => null, 'prefix' => 'cache:'],  // null: Redis's default connection
+        'null'  => ['driver' => 'null'],
+    ],
+];
+```
+
+`CacheDefinitions` makes every store `cache.<name>` (one `Store` per worker); the default is also
+`StoreInterface` and PSR-16's `CacheInterface`. A feature that keeps data names its store in its own config and
+resolves `CacheConfig::id($name)`. A Redis store borrows the coroutine's pooled connection on every call, so the
+store stays one per worker. A file or Redis store signs every value when the application binds
+`SignerInterface` (phpdot/crypto does). The boot stops on a default that names no store, an unknown driver (naming
+the drivers allowed), a missing `path` or `prefix`, or a driver whose package or extension is not installed.
 
 ## PSR-16 Compliance
 

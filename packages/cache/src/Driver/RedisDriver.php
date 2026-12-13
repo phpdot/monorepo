@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Redis cache driver using ext-redis.
+ * Redis cache driver using ext-redis, asking for its client on every call (a pooled connection is the coroutine's).
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Cache\Driver;
 
+use Closure;
 use PHPdot\Cache\DriverInterface;
 use PHPdot\Cache\Exception\InvalidNamespaceException;
 use PHPdot\Cache\Payload;
@@ -23,14 +24,14 @@ final class RedisDriver implements DriverInterface
     /**
      * Create the Redis-backed cache driver.
      *
-     * @param \Redis $redis Connected Redis client.
+     * @param Closure(): \Redis $redis Gives the connected client for the call: the coroutine's pooled one, or always the same.
      * @param string $prefix Key prefix the cache owns; clear() removes every key under it.
      * @param SignerInterface|null $signer Signs every value for its key when given, so a value written by anyone else is a miss.
      *
      * @throws InvalidNamespaceException When the prefix is empty.
      */
     public function __construct(
-        private readonly \Redis $redis,
+        private readonly Closure $redis,
         private readonly string $prefix,
         SignerInterface|null $signer = null,
     ) {
@@ -46,7 +47,7 @@ final class RedisDriver implements DriverInterface
      */
     public function get(string $key): mixed
     {
-        $result = $this->redis->get($this->prefix . $key);
+        $result = $this->client()->get($this->prefix . $key);
 
         if (!\is_string($result)) {
             return null;
@@ -68,10 +69,10 @@ final class RedisDriver implements DriverInterface
         }
 
         if ($ttl > 0) {
-            return $this->redis->setex($prefixed, $ttl, $data);
+            return $this->client()->setex($prefixed, $ttl, $data);
         }
 
-        return $this->redis->set($prefixed, $data) !== false;
+        return $this->client()->set($prefixed, $data) !== false;
     }
 
     /**
@@ -79,7 +80,7 @@ final class RedisDriver implements DriverInterface
      */
     public function delete(string $key): bool
     {
-        return $this->redis->del($this->prefix . $key) > 0;
+        return $this->client()->del($this->prefix . $key) > 0;
     }
 
     /**
@@ -87,14 +88,15 @@ final class RedisDriver implements DriverInterface
      */
     public function clear(): bool
     {
+        $redis = $this->client();
         $cursor = null;
         $pattern = $this->prefix . '*';
 
         do {
-            $keys = $this->redis->scan($cursor, $pattern, 1000);
+            $keys = $redis->scan($cursor, $pattern, 1000);
 
             if ($keys !== false && $keys !== []) {
-                $this->redis->del(...$keys);
+                $redis->del(...$keys);
             }
         } while ($cursor > 0);
 
@@ -119,7 +121,7 @@ final class RedisDriver implements DriverInterface
         }
 
         $prefixedKeys = \array_map(fn(string $key): string => $this->prefix . $key, $keys);
-        $values = $this->redis->mget($prefixedKeys);
+        $values = $this->client()->mget($prefixedKeys);
 
         $results = [];
 
@@ -161,17 +163,18 @@ final class RedisDriver implements DriverInterface
             $sealed[$prefixed] = $data;
         }
 
-        $this->redis->multi(\Redis::PIPELINE);
+        $redis = $this->client();
+        $redis->multi(\Redis::PIPELINE);
 
         foreach ($sealed as $prefixed => $data) {
             if ($ttl > 0) {
-                $this->redis->setex($prefixed, $ttl, $data);
+                $redis->setex($prefixed, $ttl, $data);
             } else {
-                $this->redis->set($prefixed, $data);
+                $redis->set($prefixed, $data);
             }
         }
 
-        $this->redis->exec();
+        $redis->exec();
 
         return $success;
     }
@@ -187,6 +190,14 @@ final class RedisDriver implements DriverInterface
 
         $prefixedKeys = \array_map(fn(string $key): string => $this->prefix . $key, $keys);
 
-        return $this->redis->del(...$prefixedKeys) > 0;
+        return $this->client()->del(...$prefixedKeys) > 0;
+    }
+
+    /**
+     * The client of this call.
+     */
+    private function client(): \Redis
+    {
+        return ($this->redis)();
     }
 }

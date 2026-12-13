@@ -12,11 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Cache\Driver;
 
 use PHPdot\Cache\DriverInterface;
-use PHPdot\Container\Attribute\Binds;
-use PHPdot\Container\Attribute\Singleton;
 
-#[Singleton]
-#[Binds(DriverInterface::class)]
 final class ArrayDriver implements DriverInterface
 {
     /**

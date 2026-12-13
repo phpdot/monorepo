@@ -33,7 +33,7 @@ final class RedisDriverTest extends TestCase
             self::markTestSkipped('Redis server not available');
         }
 
-        $this->driver = new RedisDriver($this->redis, 'test:');
+        $this->driver = new RedisDriver(fn(): \Redis => $this->redis, 'test:');
     }
 
     protected function tearDown(): void
@@ -94,7 +94,7 @@ final class RedisDriverTest extends TestCase
     #[Test]
     public function prefixIsolation(): void
     {
-        $otherDriver = new RedisDriver($this->redis, 'other:');
+        $otherDriver = new RedisDriver(fn(): \Redis => $this->redis, 'other:');
 
         $this->driver->set('key', 'from-test');
         $otherDriver->set('key', 'from-other');

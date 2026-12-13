@@ -12,13 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Cache;
 
 use PHPdot\Cache\Exception\InvalidArgumentException;
-use PHPdot\Container\Attribute\Binds;
-use PHPdot\Container\Attribute\Singleton;
-use Psr\SimpleCache\CacheInterface;
 
-#[Singleton]
-#[Binds(CacheInterface::class)]
-#[Binds(StoreInterface::class)]
 final class Store implements StoreInterface
 {
     /**

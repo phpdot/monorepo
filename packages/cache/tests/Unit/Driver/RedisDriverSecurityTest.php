@@ -47,8 +47,8 @@ final class RedisDriverSecurityTest extends TestCase
             self::markTestSkipped('Redis server not available');
         }
 
-        $this->plain = new RedisDriver($this->redis, self::PREFIX);
-        $this->signed = new RedisDriver($this->redis, self::PREFIX, new HmacSigner('a-test-key-of-thirty-two-bytes-ok'));
+        $this->plain = new RedisDriver(fn(): \Redis => $this->redis, self::PREFIX);
+        $this->signed = new RedisDriver(fn(): \Redis => $this->redis, self::PREFIX, new HmacSigner('a-test-key-of-thirty-two-bytes-ok'));
     }
 
     protected function tearDown(): void
@@ -131,7 +131,7 @@ final class RedisDriverSecurityTest extends TestCase
         self::assertIsString($stored);
         $this->redis->set('phpdot:other-cache:words', $stored);
 
-        $other = new RedisDriver($this->redis, 'phpdot:other-cache:', new HmacSigner('a-test-key-of-thirty-two-bytes-ok'));
+        $other = new RedisDriver(fn(): \Redis => $this->redis, 'phpdot:other-cache:', new HmacSigner('a-test-key-of-thirty-two-bytes-ok'));
 
         self::assertNull($other->get('words'));
     }
@@ -141,7 +141,7 @@ final class RedisDriverSecurityTest extends TestCase
     {
         $this->signed->set('words', self::WORDS);
 
-        $other = new RedisDriver($this->redis, self::PREFIX, new HmacSigner('another-key-of-thirty-two-bytes-x'));
+        $other = new RedisDriver(fn(): \Redis => $this->redis, self::PREFIX, new HmacSigner('another-key-of-thirty-two-bytes-x'));
 
         self::assertNull($other->get('words'));
     }
@@ -194,6 +194,6 @@ final class RedisDriverSecurityTest extends TestCase
     {
         $this->expectException(InvalidNamespaceException::class);
 
-        new RedisDriver($this->redis, '');
+        new RedisDriver(fn(): \Redis => $this->redis, '');
     }
 }
