@@ -74,6 +74,20 @@ final class RedisDefinitionsTest extends TestCase
     }
 
     #[Test]
+    public function aConnectionAFeatureNamesMustBeDefined(): void
+    {
+        $redis = new RedisConnectionsConfig(connections: ['default' => [], 'sessions' => []]);
+
+        self::assertSame('redis.sessions', $redis->idOf('sessions', 'config/session.php'));
+        self::assertSame(RedisConnection::class, $redis->idOf(null, 'config/session.php'));
+
+        $this->expectException(RedisException::class);
+        $this->expectExceptionMessage("config/session.php names the Redis connection 'sesions', which config/redis.php does not define; it defines: default, sessions.");
+
+        $redis->idOf('sesions', 'config/session.php');
+    }
+
+    #[Test]
     public function aDefaultThatNamesNoConnectionStopsTheBoot(): void
     {
         $this->expectException(RedisException::class);

@@ -82,7 +82,8 @@ return [
 
 Each connection resolves as `redis.<name>`; the default is also `RedisConnection` itself. A feature that uses
 Redis (cache stores, sessions, realtime) names its connection in its own config, so moving it to its own server is a
-change of that block. `RedisConnectionsConfig::id($name)` gives the id (null: the default). An unknown key or a
+change of that block. `RedisConnectionsConfig::id($name)` gives the id (null: the default); a feature's provider
+asks `$redis->idOf($name, 'config/<feature>.php')`, which stops the boot when the name is not defined. An unknown key or a
 value of the wrong type stops the boot naming the connection.
 
 ### Pooling

@@ -71,6 +71,26 @@ final readonly class RedisConnectionsConfig
     }
 
     /**
+     * The container id of the connection a feature's config names, checked at boot: a name config/redis.php does not
+     * define stops the boot here, naming the feature, rather than every request later.
+     *
+     * @param string|null $name The connection's name; null for the default
+     * @param string $usedBy Where the name was written, such as `config/session.php`
+     *
+     * @throws RedisException When no connection has the name
+     *
+     * @return string
+     */
+    public function idOf(string|null $name, string $usedBy): string
+    {
+        if ($name !== null && !$this->has($name)) {
+            throw new RedisException("{$usedBy} names the Redis connection '{$name}', which config/redis.php does not define; it defines: " . implode(', ', array_keys($this->connections)) . '.');
+        }
+
+        return self::id($name);
+    }
+
+    /**
      * The container id a feature asks for to get a connection: the default's is RedisConnection itself.
      *
      * @param string|null $name The connection's name; null for the default
