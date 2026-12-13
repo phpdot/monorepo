@@ -27,6 +27,7 @@ use ReflectionIntersectionType;
 use ReflectionNamedType;
 use ReflectionType;
 use ReflectionUnionType;
+use RuntimeException;
 use Throwable;
 
 final class PackageScanner
@@ -39,6 +40,11 @@ final class PackageScanner
     private const string DI_FILE = 'di.php';
 
     private const string TRANSLATIONS_DIR = 'translations';
+
+    /**
+     * The server's listener attribute, named rather than imported: phpdot/package does not depend on phpdot/server.
+     */
+    private const string SERVER_LISTENER = 'PHPdot\\Server\\Attribute\\ServerListener';
 
     /**
      * Scan all installed packages for discoverable classes.
@@ -202,6 +208,10 @@ final class PackageScanner
         $ref = new ReflectionClass($class);
 
         if ($ref->isAbstract() || $ref->isInterface() || $ref->isTrait() || $ref->isEnum()) {
+            if ($ref->getAttributes(self::SERVER_LISTENER) !== []) {
+                throw new RuntimeException("{$class} is a #[ServerListener] but cannot be built: a listener is a concrete class.");
+            }
+
             return null;
         }
 
@@ -213,16 +223,20 @@ final class PackageScanner
         $definitions = $ref->getAttributes(Definitions::class) !== []
             && $ref->implementsInterface(DefinitionsProvider::class);
 
-        if ($scope === null && !$installHook && !$definitions) {
-            return null;
-        }
-
-        $params = $this->resolveParams($ref);
-
         $binds = [];
         foreach ($ref->getAttributes(Binds::class) as $attr) {
             $binds[] = $attr->newInstance()->interface;
         }
+
+        $listensTo = $ref->getAttributes(self::SERVER_LISTENER) !== [] && class_exists(self::SERVER_LISTENER)
+            ? $this->eventOf($ref)
+            : null;
+
+        if ($scope === null && !$installHook && !$definitions && $listensTo === null) {
+            return null;
+        }
+
+        $params = $this->resolveParams($ref);
 
         $configAttrs = $ref->getAttributes(Config::class);
         $configName = $configAttrs !== [] ? $configAttrs[0]->newInstance()->name : null;
@@ -241,7 +255,38 @@ final class PackageScanner
             inherit: $scope === Scope::SCOPED && $this->inherits($ref),
             definitions: $definitions,
             optionalParams: $configName === null ? $this->resolveOptionalParams($ref) : [],
+            listensTo: $listensTo,
         );
+    }
+
+    /**
+     * The lifecycle event a #[ServerListener] answers: the class its __invoke takes. A listener is only kept when the
+     * server is installed (the attribute class exists), so its event class must load too.
+     *
+     * @param ReflectionClass<object> $ref
+     *
+     * @throws RuntimeException When __invoke takes no event class, or one that does not load
+     *
+     * @return class-string
+     */
+    private function eventOf(ReflectionClass $ref): string
+    {
+        $type = $ref->hasMethod('__invoke') ? ($ref->getMethod('__invoke')->getParameters()[0] ?? null)?->getType() : null;
+
+        if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
+            throw new RuntimeException("{$ref->getName()} is a #[ServerListener] without __invoke(SomeLifecycleEvent \$event).");
+        }
+
+        if (!class_exists($type->getName())) {
+            throw new RuntimeException("{$ref->getName()} is a #[ServerListener] whose event {$type->getName()} does not load.");
+        }
+
+        /**
+         * @var class-string $event
+         */
+        $event = $type->getName();
+
+        return $event;
     }
 
     /**

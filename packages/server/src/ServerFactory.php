@@ -16,6 +16,7 @@ declare(strict_types=1);
 namespace PHPdot\Server;
 
 use PHPdot\Container\Attribute\Singleton;
+use PHPdot\Contracts\Server\ServerListenersInterface;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Server\Config\HttpServerConfig;
 use PHPdot\Server\Config\TcpServerConfig;
@@ -42,6 +43,8 @@ final class ServerFactory
      * @param TcpServerConfig $tcp TCP transport configuration
      * @param ResponseFactory $responseFactory PSR-17 factory set for the HTTP transport
      * @param ContainerInterface $container Builds #[ServerListener] instances post-fork
+     * @param null|ServerListenersInterface $packages The listeners the installed packages ship, found when the
+     *                                                definitions were built; subscribed without any folder named
      */
     public function __construct(
         private readonly Server $server,
@@ -49,13 +52,14 @@ final class ServerFactory
         private readonly TcpServerConfig $tcp,
         private readonly ResponseFactory $responseFactory,
         private readonly ContainerInterface $container,
+        private readonly null|ServerListenersInterface $packages = null,
     ) {}
 
     /**
-     * Add directories to scan for #[ServerListener] classes — the application
-     * wires its own layout here, exactly like console command discovery
-     * (Application::discover in the entry): vendor/phpdot for package-shipped
-     * listeners plus the app's code roots. Call before create().
+     * Add directories to scan for the application's own #[ServerListener]
+     * classes, like console command discovery (Application::discover in the
+     * entry). A package's listeners need none: they come with the package
+     * definitions. Call before create().
      *
      * @param list<string> $directories Absolute directories to scan
      *
@@ -107,8 +111,9 @@ final class ServerFactory
     }
 
     /**
-     * Discover #[ServerListener] routes for the discover()-registered
-     * directories. Runs in a SUBPROCESS (ListenerScan): scanning reflects and
+     * The packages' #[ServerListener] routes, then those of the
+     * discover()-registered directories, each class once. The directories
+     * are scanned in a SUBPROCESS (ListenerScan): scanning reflects and
      * therefore loads classes, and any class loaded pre-fork is frozen into
      * every worker generation — reload would stop applying its edits. Only
      * class-name strings enter this process; instances are never built here
@@ -119,6 +124,7 @@ final class ServerFactory
      */
     private function discoverListeners(): array
     {
+        $routes = $this->packages?->routes() ?? [];
         $result = new ListenerScan()->run($this->listenerDirs);
 
         if ($result['skipped'] !== []) {
@@ -128,6 +134,10 @@ final class ServerFactory
             ));
         }
 
-        return $result['routes'];
+        foreach ($result['routes'] as $event => $classes) {
+            $routes[$event] = array_values(array_unique([...$routes[$event] ?? [], ...$classes]));
+        }
+
+        return $routes;
     }
 }

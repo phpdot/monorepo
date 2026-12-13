@@ -19,6 +19,8 @@ Scans vendor packages for container attributes (`#[Singleton]`, `#[Scoped]`, `#[
   - [Definitions from Configuration](#definitions-from-configuration)
   - [Package Translations](#package-translations)
   - [Overriding Defaults](#overriding-defaults)
+  - [Server Listeners](#server-listeners)
+  - [Build Stops](#build-stops)
   - [CLI Inspector](#cli-inspector)
   - [PackageManager](#packagemanager)
   - [PackageScanner](#packagescanner)
@@ -76,7 +78,9 @@ composer require phpdot/i18n
 PackageScanner reads vendor/composer/installed.json
     → finds packages with phpdot/container in require or require-dev
     → extracts package metadata (description, url, author)
-    → reflects attributed classes (#[Singleton], #[Scoped], #[Transient], #[Config], #[Binds], #[InstallHook])
+    → reflects attributed classes (#[Singleton], #[Scoped], #[Transient], #[Config], #[Binds], #[InstallHook],
+      #[ServerListener])
+    → stops the build on wiring left to chance (see Build Stops)
     → parses @param PHPDoc descriptions for #[Config] DTOs
     ↓
 DefinitionGenerator      → vendor/phpdot/definitions.php    (cached container definitions)
@@ -447,6 +451,25 @@ $builder->when(AdminController::class)
 ```
 
 To discover what's available to override, use the CLI inspector below.
+
+---
+
+### Server Listeners
+
+A package's `#[ServerListener]` classes (phpdot/server) run with nothing named by the application.
+The scan reads the event each one's `__invoke` takes, and the definitions bind
+`PHPdot\Contracts\Server\ServerListenersInterface` to the routes, event class => listener
+classes, sorted by class name. The server's factory subscribes them; the classes themselves load
+only after the workers fork. When phpdot/server is not installed, the listeners are left out and
+the build goes on.
+
+---
+
+### Build Stops
+
+The build stops, and writes nothing, on wiring that would otherwise be left to chance:
+
+- a `#[ServerListener]` that cannot be built (abstract) or whose `__invoke` takes no event class.
 
 ---
 

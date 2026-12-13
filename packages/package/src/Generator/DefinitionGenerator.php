@@ -58,6 +58,7 @@ final class DefinitionGenerator
         }
 
         $lines[] = $this->generateSelfBindings();
+        $lines[] = $this->generateServerListeners($classes);
 
         foreach ($classes as $scanned) {
             if ($scanned->class === self::TRANSLATION_LOADER && $scanned->scope !== null) {
@@ -101,6 +102,51 @@ final class DefinitionGenerator
             ),
 
         PHP;
+    }
+
+    /**
+     * The #[ServerListener] classes of every scanned package, by the event each answers: the server subscribes them,
+     * so a package's listeners run without the application naming a folder. Only class names are written, so nothing
+     * is loaded before the workers fork.
+     *
+     * @param list<ScannedClass> $classes
+     *
+     * @return string
+     */
+    private function generateServerListeners(array $classes): string
+    {
+        $routes = [];
+
+        foreach ($classes as $scanned) {
+            if ($scanned->listensTo !== null) {
+                $routes[$scanned->listensTo][] = $scanned->class;
+            }
+        }
+
+        ksort($routes);
+        $entries = [];
+
+        foreach ($routes as $event => $listeners) {
+            sort($listeners);
+            $entries[] = '                    ' . var_export($event, true) . ' => [' . implode(', ', array_map(static fn(string $listener): string => var_export($listener, true), $listeners)) . '],';
+        }
+
+        $list = $entries === [] ? '[]' : "[\n" . implode("\n", $entries) . "\n                ]";
+
+        return <<<PHP
+
+                /**
+                 * phpdot/package
+                 * Server listeners — every #[ServerListener] the installed packages ship, by the event it answers.
+                 */
+
+                \\PHPdot\\Contracts\\Server\\ServerListenersInterface::class => new ScopedDefinition(
+                    scope: Scope::SINGLETON,
+                    factory: static fn (): \\PHPdot\\Contracts\\Server\\ServerListenersInterface
+                        => new \\PHPdot\\Package\\ServerListeners({$list}),
+                ),
+
+            PHP;
     }
 
     /**

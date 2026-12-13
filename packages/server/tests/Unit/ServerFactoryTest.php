@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace PHPdot\Server\Tests\Unit;
 
+use PHPdot\Contracts\Server\ServerListenersInterface;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Server\Config\HttpServerConfig;
 use PHPdot\Server\Config\ServerConfig;
 use PHPdot\Server\Config\TcpServerConfig;
+use PHPdot\Server\Event\WorkerStarted;
 use PHPdot\Server\Exception\ServerException;
+use PHPdot\Server\Listener\ListenerBridge;
 use PHPdot\Server\Server;
 use PHPdot\Server\ServerFactory;
 use PHPdot\Server\Tests\Fixtures\Listener\ScanProbe;
+use PHPdot\Server\Tests\Fixtures\Own\OwnProbe;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -102,6 +106,67 @@ final class ServerFactoryTest extends TestCase
         self::assertFalse(
             class_exists(ScanProbe::class, false),
             'create() must keep scanned listener classes OUT of the pre-fork master',
+        );
+    }
+
+    #[Test]
+    public function thePackagesListenersAreSubscribedWithoutAnyFolderNamedOrLoaded(): void
+    {
+        $routes = [WorkerStarted::class => ['Acme\\Package\\OnStart']];
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1));
+
+        new ServerFactory(
+            $server,
+            new HttpServerConfig(enabled: true, host: '127.0.0.1', port: 18125),
+            new TcpServerConfig(enabled: false),
+            new ResponseFactory(),
+            $this->stubContainer(),
+            packages: new readonly class ($routes) implements ServerListenersInterface {
+                /**
+                 * @param array<string, list<string>> $routes
+                 */
+                public function __construct(
+                    private array $routes,
+                ) {}
+
+                public function routes(): array
+                {
+                    return $this->routes;
+                }
+            },
+        )->create();
+
+        $bridges = array_values(array_filter($server->events()->listeners(), static fn(object $listener): bool => $listener instanceof ListenerBridge));
+
+        self::assertCount(1, $bridges);
+        self::assertSame($routes, new \ReflectionProperty(ListenerBridge::class, 'routes')->getValue($bridges[0]));
+    }
+
+    #[Test]
+    public function aListenerBothAPackageAndAnApplicationFolderNameIsSubscribedOnce(): void
+    {
+        $server = new Server(\PHPdot\Server\Tests\Support\Services::traced(), new ServerConfig(workerNum: 1));
+
+        new ServerFactory(
+            $server,
+            new HttpServerConfig(enabled: true, host: '127.0.0.1', port: 18126),
+            new TcpServerConfig(enabled: false),
+            new ResponseFactory(),
+            $this->stubContainer(),
+            packages: new readonly class implements ServerListenersInterface {
+                public function routes(): array
+                {
+                    return [WorkerStarted::class => ['Acme\\Package\\OnStart', OwnProbe::class]];
+                }
+            },
+        )->discover([dirname(__DIR__) . '/Fixtures/Own'])->create();
+
+        $bridges = array_values(array_filter($server->events()->listeners(), static fn(object $listener): bool => $listener instanceof ListenerBridge));
+
+        self::assertCount(1, $bridges);
+        self::assertSame(
+            [WorkerStarted::class => ['Acme\\Package\\OnStart', OwnProbe::class]],
+            new \ReflectionProperty(ListenerBridge::class, 'routes')->getValue($bridges[0]),
         );
     }
 

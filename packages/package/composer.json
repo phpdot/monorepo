@@ -20,6 +20,7 @@
         "composer-runtime-api": "^2.2",
         "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
+        "phpdot/contracts": "^0.7",
         "symfony/console": "^8.0"
     },
     "require-dev": {

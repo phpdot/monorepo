@@ -246,11 +246,14 @@ Events: `ServerStarted`, `WorkerStarted`, `WorkerExiting`, `ServerShutdown`
 (`PHPdot\Server\Event\`). The `ListenerBridge` fixes the class list pre-fork (the boot scan)
 but constructs instances LAZILY through the container in whichever process first needs them —
 post-fork in workers. A throwing listener is logged and isolated, never allowed to kill the
-worker; a misdeclared one is skipped with a log line. Discovery paths are wired by the
-application, exactly like console command discovery:
+worker; a misdeclared one stops the start.
+
+A package's listeners need nothing from the application: phpdot/package finds them when it builds
+the definitions (`ServerListenersInterface`) and the factory subscribes them. Within one event they
+run in class-name order. An application's own listeners live in folders it names:
 
 ```php
-$factory->discover([$vendorPhpdot, $appSourceDir]);   // then $factory->create()
+$factory->discover([$appSourceDir]);   // then $factory->create()
 ```
 
 ### Task workers

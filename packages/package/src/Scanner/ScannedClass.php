@@ -29,6 +29,7 @@ final readonly class ScannedClass
      * @param bool $inherit Whether #[Scoped] asks child execution units to read the ancestor's instance
      * @param bool $definitions Whether the class is a #[Definitions] provider
      * @param array<string, non-empty-list<string>> $optionalParams Optional constructor params as name => the entry ids that may fill it
+     * @param class-string|null $listensTo The lifecycle event a #[ServerListener] answers, null for any other class
      */
     public function __construct(
         public string $class,
@@ -42,5 +43,6 @@ final readonly class ScannedClass
         public bool $inherit = false,
         public bool $definitions = false,
         public array $optionalParams = [],
+        public null|string $listensTo = null,
     ) {}
 }
