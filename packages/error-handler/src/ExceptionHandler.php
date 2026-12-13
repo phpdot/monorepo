@@ -464,7 +464,8 @@ final class ExceptionHandler
     }
 
     /**
-     * Determine if the request expects a JSON response.
+     * Determine if the request expects a JSON response: its Accept names a JSON type (`application/json`,
+     * `application/problem+json`, `application/vnd.api+json`), in any case. The same rule as StatusPages and Request.
      *
      * @param ?ServerRequestInterface $request
      *
@@ -476,9 +477,8 @@ final class ExceptionHandler
             return false;
         }
 
-        $accept = $request->getHeaderLine('Accept');
+        $accept = strtolower($request->getHeaderLine('Accept'));
 
-        return str_contains($accept, 'application/json')
-            || str_contains($accept, 'application/problem+json');
+        return str_contains($accept, '/json') || str_contains($accept, '+json');
     }
 }

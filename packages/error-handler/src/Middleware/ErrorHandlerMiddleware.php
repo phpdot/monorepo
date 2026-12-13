@@ -71,9 +71,8 @@ final class ErrorHandlerMiddleware implements MiddlewareInterface
      */
     private function wantsJson(ServerRequestInterface $request): bool
     {
-        $accept = $request->getHeaderLine('Accept');
+        $accept = strtolower($request->getHeaderLine('Accept'));
 
-        return str_contains($accept, 'application/json')
-            || str_contains($accept, 'application/problem+json');
+        return str_contains($accept, '/json') || str_contains($accept, '+json');
     }
 }

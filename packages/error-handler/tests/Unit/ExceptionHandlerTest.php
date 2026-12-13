@@ -90,6 +90,21 @@ final class ExceptionHandlerTest extends TestCase
     }
 
     #[Test]
+    public function aVendorJsonTypeInAnyCaseIsAnsweredInJsonAsStatusPagesDo(): void
+    {
+        $handler = new ExceptionHandler(
+            environment: 'production',
+            devRenderer: $this->createRendererReturning('DEV'),
+            prodRenderer: $this->createRendererReturning('PROD'),
+            jsonRenderer: $this->createRendererReturning('JSON_OUTPUT'),
+        );
+
+        $request = new ServerRequest('GET', '/test', ['Accept' => 'Application/VND.API+JSON']);
+
+        self::assertSame('JSON_OUTPUT', $handler->handle(new \RuntimeException('test'), $request));
+    }
+
+    #[Test]
     public function handleUsesJsonRendererWhenAcceptProblemJson(): void
     {
         $jsonRenderer = $this->createRendererReturning('JSON_OUTPUT');
