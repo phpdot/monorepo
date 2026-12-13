@@ -184,6 +184,10 @@ tables look like. Its tables are named by `SchedulerConfig` (`schedulesTable`, `
 project once; run again, it finds it by its name and writes nothing. The file is the project's from then on (schema,
 roles, grants, row level security); keep the table settings naming the same tables.
 
+In a phpdot application the provider (`SchedulerDefinitions`) binds the store on the connection `SchedulerConfig`'s
+`connection` names (`null`, the default, is the database's default connection), and `ProcessRunner` is the
+`TaskRunnerInterface`.
+
 ## Status
 
 Released with the monorepo under its one version number. See the monorepo

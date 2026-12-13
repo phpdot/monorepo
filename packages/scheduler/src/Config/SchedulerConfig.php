@@ -39,6 +39,7 @@ final class SchedulerConfig
      * @param string $schedulesTable The schedules table, optionally with its schema
      * @param string $runsTable The runs table, optionally with its schema
      * @param string $catalogTable The catalog table, optionally with its schema
+     * @param string|null $connection The database connection the store reads and writes on; null for the default
      *
      * @throws InvalidConfigurationException When the lease arithmetic cannot work.
      */
@@ -53,6 +54,7 @@ final class SchedulerConfig
         public string $schedulesTable = 'scheduler_schedules',
         public string $runsTable = 'scheduler_runs',
         public string $catalogTable = 'scheduler_catalog',
+        public string|null $connection = null,
     ) {
         $this->bootSalt = bin2hex(random_bytes(4));
 

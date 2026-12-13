@@ -15,10 +15,14 @@ declare(strict_types=1);
 namespace PHPdot\Scheduler\Runner;
 
 use Closure;
+use PHPdot\Container\Attribute\Binds;
+use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Scheduler\Contract\TaskRunnerInterface;
 use Symfony\Component\Process\Process;
 use Throwable;
 
+#[Singleton]
+#[Binds(TaskRunnerInterface::class)]
 final class ProcessRunner implements TaskRunnerInterface
 {
     private const int POLL_MICROSECONDS = 50000;
