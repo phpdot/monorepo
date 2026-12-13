@@ -20,8 +20,10 @@ use function PHPdot\Container\singleton;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\Definitions;
 use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use Psr\Container\ContainerInterface;
+use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command as SymfonyCommand;
 
@@ -42,7 +44,11 @@ final class ConsoleDefinitions implements DefinitionsProviderInterface
         return [
             Application::class => singleton(static function (ContainerInterface $c) use ($console, $packaged, $manifest): Application {
                 $application = new Application($console, $c)->register($packaged);
-                $kept = $manifest->cached(ProjectCommands::NAME);
+                try {
+                    $kept = KeptDiscovery::found($manifest, ProjectCommands::NAME, $console->paths);
+                } catch (RuntimeException $stale) {
+                    throw new ConsoleException($stale->getMessage() . ' php dot needs the console: use vendor/bin/package optimize:clear.', 0, $stale);
+                }
 
                 if ($kept === null) {
                     return $console->paths === [] ? $application : $application->discover($console->paths);

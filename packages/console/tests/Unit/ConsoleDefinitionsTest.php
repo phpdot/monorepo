@@ -19,6 +19,7 @@ use PHPdot\Console\Tests\Fixtures\GreetCommand;
 use PHPdot\Console\Tests\Fixtures\MathAddCommand;
 use PHPdot\Console\Tests\Fixtures\PlainClass;
 use PHPdot\Container\ContainerBuilder;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\Attributes\Test;
@@ -63,15 +64,15 @@ final class ConsoleDefinitionsTest extends TestCase
 
         $kept = new ProjectCommands()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest());
 
-        self::assertSame(new CommandDiscovery()->discover([dirname(__DIR__) . '/Fixtures']), $kept);
-        self::assertSame(MathAddCommand::class, $kept['math:add'] ?? null);
+        self::assertSame(KeptDiscovery::of([dirname(__DIR__) . '/Fixtures'], new CommandDiscovery()->discover([dirname(__DIR__) . '/Fixtures'])), $kept);
+        self::assertSame(MathAddCommand::class, $kept['found']['math:add'] ?? null);
     }
 
     #[Test]
     public function keptCommandsAreRegisteredWithoutScanning(): void
     {
         $manager = new PackageManager($this->dir);
-        $manager->cache(ProjectCommands::NAME, ['math:add' => MathAddCommand::class]);
+        $manager->cache(ProjectCommands::NAME, KeptDiscovery::of([$this->dir . '/no-such-folder'], ['math:add' => MathAddCommand::class]));
 
         $symfony = $this->console(['paths' => [$this->dir . '/no-such-folder']], $manager)->getSymfonyApplication();
 
@@ -82,12 +83,24 @@ final class ConsoleDefinitionsTest extends TestCase
     public function aStaleKeptCommandNamesTheWayOutThatNeedsNoConsole(): void
     {
         $manager = new PackageManager($this->dir);
-        $manager->cache(ProjectCommands::NAME, ['gone' => 'Acme\\Gone']);
+        $manager->cache(ProjectCommands::NAME, KeptDiscovery::of([], ['gone' => 'Acme\\Gone']));
 
         $this->expectException(ConsoleException::class);
         $this->expectExceptionMessage('vendor/bin/package optimize:clear');
 
         $this->console([], $manager);
+    }
+
+    #[Test]
+    public function commandsKeptForOtherFoldersStopTheConsoleNamingTheWayOut(): void
+    {
+        $manager = new PackageManager($this->dir);
+        $manager->cache(ProjectCommands::NAME, KeptDiscovery::of(['/app/Site', '/app/Demo'], ['math:add' => MathAddCommand::class]));
+
+        $this->expectException(ConsoleException::class);
+        $this->expectExceptionMessage('use vendor/bin/package optimize:clear');
+
+        $this->console(['paths' => ['/app/Site']], $manager);
     }
 
     /**

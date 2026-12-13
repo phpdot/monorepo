@@ -15,8 +15,8 @@ namespace PHPdot\Console\Discovery;
 use PHPdot\Console\ConsoleConfig;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\DiscoveryInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
-use Symfony\Component\Console\Command\Command as SymfonyCommand;
 
 final readonly class ProjectCommands implements DiscoveryInterface
 {
@@ -28,10 +28,12 @@ final readonly class ProjectCommands implements DiscoveryInterface
     }
 
     /**
-     * @return array<string, class-string<SymfonyCommand>>
+     * @return array{paths: list<string>, found: array<mixed>}
      */
     public function discover(ConfigurationInterface $config, ManifestInterface $manifest): array
     {
-        return new CommandDiscovery()->discover($config->dto('console', ConsoleConfig::class)->paths);
+        $paths = $config->dto('console', ConsoleConfig::class)->paths;
+
+        return KeptDiscovery::of($paths, new CommandDiscovery()->discover($paths));
     }
 }
