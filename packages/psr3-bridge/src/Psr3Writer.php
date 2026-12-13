@@ -32,6 +32,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Psr3Bridge;
 
+use PHPdot\Container\Attribute\Inject;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Logs\EncryptorInterface;
 use PHPdot\Contracts\Logs\WriterInterface;
@@ -42,6 +43,11 @@ use Throwable;
 #[Singleton]
 final class Psr3Writer implements WriterInterface
 {
+    /**
+     * The container id of the PSR-3 logger the writer forwards to: never LoggerInterface, which is the tracer's own.
+     */
+    public const string TARGET = 'psr3.target';
+
     /** The PSR-3 levels, lowest to highest, used to validate the engine's level token. */
     private const array LEVELS = [
         LogLevel::DEBUG,
@@ -61,6 +67,7 @@ final class Psr3Writer implements WriterInterface
      * @param EncryptorInterface|null $encryptor Optional encryptor for records flagged secure().
      */
     public function __construct(
+        #[Inject(self::TARGET)]
         private readonly LoggerInterface $logger,
         private readonly null|EncryptorInterface $encryptor = null,
     ) {}

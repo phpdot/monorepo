@@ -119,17 +119,13 @@ new Psr3Writer($anyPsr3Logger);
 
 ### TracerLogger: the inbound bridge
 
-`TracerLogger` implements `Psr\Log\LoggerInterface` over the tracer, so the ecosystem's PSR-3 consumers — phpdot's event, database, rabbitmq, and error-handler packages, or any third-party library — log through the engine with trace and span correlation. Applications bind it **explicitly** (it deliberately carries no `#[Binds]`, so installing this package never silently redefines an application's logger):
+`TracerLogger` implements `Psr\Log\LoggerInterface` over the tracer, so any third-party library's PSR-3 lines go through the engine with trace and span correlation. In a phpdot application it **is** the `LoggerInterface` (`#[Binds]`): the one logger is the tracer. By hand:
 
 ```php
-use Psr\Log\LoggerInterface;
-use PHPdot\Contracts\Logs\TracerInterface;
-use PHPdot\Psr3Bridge\TracerLogger;
-
-$builder->add(LoggerInterface::class, static fn ($c) => new TracerLogger(
-    $c->get(TracerInterface::class),
-))->singleton();
+$logger = new TracerLogger($tracer);
 ```
+
+`Psr3Writer` never asks the container for `LoggerInterface`: it takes its target under its own id, `Psr3Writer::TARGET` (`psr3.target`), which the application that chooses this writer binds to its hand-built Monolog stack. That keeps the two directions apart.
 
 Behavior at the boundary:
 

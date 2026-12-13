@@ -12,16 +12,10 @@ declare(strict_types=1);
  * tracer callers. {@see Psr3Writer} is the outbound peer — engine records onto
  * a PSR-3 handler stack.
  *
- * Applications bind it explicitly:
- *
- *   $builder->add(LoggerInterface::class, fn ($c) => new TracerLogger(
- *       $c->get(TracerInterface::class),
- *   ))->singleton();
- *
- * It carries no `#[Binds]` on purpose: binding `LoggerInterface` by mere
- * installation would silently redefine logging for every application and arm a
- * container cycle (`Psr3Writer` resolved from the container would pull this
- * logger, which pulls the tracer, which pulls that writer).
+ * It is the application's `LoggerInterface`: the one logger is the tracer, so
+ * every library's PSR-3 lines land in it with the trace. No cycle is armed:
+ * `Psr3Writer` never asks for `LoggerInterface`, only for its own target
+ * (`psr3.target`), which the application that chooses that writer binds.
  *
  * The no-loop rule this guard enforces: never hand this logger to a `Psr3Writer`
  * that the tracer exports to. A re-entrant call — a PSR-3 consumer logging from
@@ -39,6 +33,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Psr3Bridge;
 
+use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Logs\TracerInterface;
 use Psr\Log\LoggerInterface;
@@ -47,6 +42,7 @@ use Stringable;
 use Throwable;
 
 #[Singleton]
+#[Binds(LoggerInterface::class)]
 final class TracerLogger implements LoggerInterface
 {
     /**
