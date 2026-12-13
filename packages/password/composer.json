@@ -30,8 +30,12 @@
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
         "nyholm/psr7": "^1.8",
+        "phpdot/config": "^0.7",
         "phpdot/container": "^0.7",
         "phpdot/error": "^0.7",
+        "phpdot/http": "^0.7",
+        "phpdot/http-client": "^0.7",
+        "phpdot/package": "^0.7",
         "phpdot/validator": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
@@ -40,6 +44,7 @@
     "suggest": {
         "phpdot/container": "Autowires the hasher as the password-hasher contract and reads config/password.php (the attributes stay inert until reflected).",
         "phpdot/error": "The application's error codes that PasswordRules attaches to each problem (with phpdot/validator).",
+        "phpdot/http-client": "The client the breach lookup asks through, with a two-second limit, when config/password.php names a breachUrl; without it the boot stops.",
         "phpdot/validator": "PasswordRules turns the policy into validator rules, one per problem."
     },
     "autoload": {

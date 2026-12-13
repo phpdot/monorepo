@@ -112,9 +112,10 @@ service is down.
 password's SHA-1 are given to a `Contract\RangeSourceInterface`, and the match is made locally against
 the rows that come back. A row with a count of zero is padding and matches nothing.
 
-`Breach\NoRangeSource` is bound by default: every range is empty, nothing leaves the server, and
-no password is found breached. To switch the rule on, bind `Contract\RangeSourceInterface` to
-`Breach\HttpRangeSource` and name the service in the configuration:
+In a phpdot application the package's provider (`PasswordDefinitions`) chooses the source by `breachUrl`. Empty
+(the default), it is `Breach\NoRangeSource`: every range is empty, nothing leaves the server, and no password is
+found breached. Set, it is `Breach\HttpRangeSource` on that URL, asking through a phpdot/http-client of its own
+whose every call ends within two seconds (without phpdot/http-client the boot stops):
 
 ```php
 // config/password.php
