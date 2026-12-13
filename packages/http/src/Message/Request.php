@@ -1134,11 +1134,7 @@ final class Request implements ServerRequestInterface
      */
     public function wantsJson(): bool
     {
-        $acceptHeader = $this->request->getHeaderLine('Accept');
-
-        if ($acceptHeader === '') {
-            return false;
-        }
+        $acceptHeader = strtolower($this->request->getHeaderLine('Accept'));
 
         return str_contains($acceptHeader, '/json') || str_contains($acceptHeader, '+json');
     }
