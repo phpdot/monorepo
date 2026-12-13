@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The package's di.php: the session contract is the request's session.
+ * The package's provider: the session contract is the request's session.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -24,6 +24,7 @@ use PHPdot\Contracts\Session\SessionHandlerInterface;
 use PHPdot\Contracts\Session\SessionInterface;
 use PHPdot\Package\PackageManager;
 use PHPdot\Pool\PoolRegistry;
+use PHPdot\Redis\Exception\RedisException;
 use PHPdot\Redis\RedisConnection;
 use PHPdot\Redis\RedisDefinitions;
 use PHPdot\Session\Exception\SessionConfigException;
@@ -127,6 +128,15 @@ final class SessionDefinitionsTest extends TestCase
         $this->expectExceptionMessage('handler must be one of redis, file, array, got "database"');
 
         $this->container(['handler' => 'database']);
+    }
+
+    #[Test]
+    public function aConnectionRedisDoesNotDefineStopsTheBoot(): void
+    {
+        $this->expectException(RedisException::class);
+        $this->expectExceptionMessage("config/session.php names the Redis connection 'mistyped'");
+
+        $this->container(['handler' => 'redis', 'connection' => 'mistyped'], ['connections' => ['default' => []]]);
     }
 
     /**

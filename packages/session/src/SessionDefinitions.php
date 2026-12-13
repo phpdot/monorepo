@@ -59,7 +59,7 @@ final class SessionDefinitions implements DefinitionsProviderInterface
                         ? $handler
                         : throw new SessionException('The container entry ' . ArrayHandler::class . ' is not the array handler.');
                 }),
-                default => self::redis($session),
+                default => self::redis($session, $config),
             },
         ];
     }
@@ -69,13 +69,13 @@ final class SessionDefinitions implements DefinitionsProviderInterface
      *
      * @throws SessionConfigException When phpdot/redis is not installed
      */
-    private static function redis(SessionConfig $session): ScopedDefinition
+    private static function redis(SessionConfig $session, ConfigurationInterface $config): ScopedDefinition
     {
         if (!class_exists(RedisConnection::class)) {
             throw new SessionConfigException("config/session.php chooses the redis handler, which needs phpdot/redis; install it or choose 'file'.");
         }
 
-        $id = RedisConnectionsConfig::id($session->connection);
+        $id = $config->dto('redis', RedisConnectionsConfig::class)->idOf($session->connection, 'config/session.php');
         $prefix = $session->prefix;
 
         return scoped(static function (ContainerInterface $c) use ($id, $prefix): SessionHandlerInterface {
