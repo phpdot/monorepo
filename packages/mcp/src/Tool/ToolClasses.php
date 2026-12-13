@@ -15,6 +15,7 @@ namespace PHPdot\Mcp\Tool;
 use PHPdot\Attribute\Scanner;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\DiscoveryInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Mcp\Server\McpConfig;
 use ReflectionMethod;
@@ -29,14 +30,15 @@ final readonly class ToolClasses implements DiscoveryInterface
     }
 
     /**
-     * @return list<class-string>
+     * @return array{paths: list<string>, found: array<mixed>}
      */
     public function discover(ConfigurationInterface $config, ManifestInterface $manifest): array
     {
-        $directories = self::existing($config->dto('mcp', McpConfig::class)->discoveryDirs);
+        $configured = $config->dto('mcp', McpConfig::class)->discoveryDirs;
+        $directories = self::existing($configured);
 
         if ($directories === []) {
-            return [];
+            return KeptDiscovery::of($configured, []);
         }
 
         $classes = [];
@@ -45,7 +47,7 @@ final readonly class ToolClasses implements DiscoveryInterface
             $classes[] = $result->class;
         }
 
-        return array_values(array_unique($classes));
+        return KeptDiscovery::of($configured, array_values(array_unique($classes)));
     }
 
     /**

@@ -41,7 +41,7 @@ final readonly class McpConfig
     /**
      * @param string $name The server name clients see in initialize
      * @param string $version The server version clients see in initialize
-     * @param array<string> $discoveryDirs Absolute directories scanned for tools
+     * @param list<string> $discoveryDirs Absolute directories scanned for tools
      * @param string $sessionPath Writable directory of the file session store
      * @param int $sessionTtl Seconds a session survives without use
      * @param string $sessions Where sessions are kept, in a store of their own: file (one node) or redis (a cluster)

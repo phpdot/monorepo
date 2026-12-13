@@ -163,7 +163,8 @@ config/mcp.php names — never the host's shared cache, whose
 per-worker store loses the session the moment Swoole dispatches to a sibling. Discovery is
 lazy and post-fork; its memo is per-worker instance state, never a static. The folder scan is a
 discovery (`ToolClasses`, kept as `mcp.tools`): after `php dot optimize` the registry reads the
-tools from the kept classes, checked the same way, without scanning; `optimize:clear` scans again.
+tools from the kept classes, checked the same way, without scanning; `optimize:clear` scans again. The kept list
+holds the folders it came from: when config names others (optimize ran under another environment), the boot stops.
 
 ```mermaid
 graph TD

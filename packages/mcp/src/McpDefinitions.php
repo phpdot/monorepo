@@ -23,6 +23,7 @@ use function PHPdot\Container\singleton;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\Definitions;
 use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Iam\Authorization\Contract\AuthorizerInterface;
 use PHPdot\Mcp\Bridge\IamActorResolver;
@@ -55,7 +56,7 @@ final class McpDefinitions implements DefinitionsProviderInterface
         return [
             McpSessionStoreInterface::class => singleton($mcp->sessions === 'redis' ? self::redis($mcp) : static fn(): McpSessionStoreInterface => new McpSessions(new Store(new FileDriver($mcp->sessionPath)))),
             ToolRegistry::class => singleton(static function (ContainerInterface $c) use ($mcp, $manifest): ToolRegistry {
-                $kept = $manifest->cached(ToolClasses::NAME);
+                $kept = KeptDiscovery::found($manifest, ToolClasses::NAME, $mcp->discoveryDirs);
                 $classes = null;
 
                 if ($kept !== null) {

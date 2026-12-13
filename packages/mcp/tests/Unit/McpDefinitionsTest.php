@@ -11,6 +11,7 @@ namespace PHPdot\Mcp\Tests\Unit;
 
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Iam\Authorization\Contract\AuthorizerInterface;
 use PHPdot\Mcp\Bridge\IamActorResolver;
 use PHPdot\Mcp\Contract\ActorResolverInterface;
@@ -26,6 +27,7 @@ use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use RuntimeException;
 use stdClass;
 
 final class McpDefinitionsTest extends TestCase
@@ -105,13 +107,13 @@ final class McpDefinitionsTest extends TestCase
     {
         file_put_contents($this->dir . '/mcp.php', '<?php return ' . var_export(['name' => 'dot', 'version' => '1.0.0', 'sessionPath' => $this->dir . '/sessions', 'discoveryDirs' => [self::CLEAN]], true) . ';');
 
-        self::assertSame([CatalogTools::class], new ToolClasses()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest()));
+        self::assertSame(KeptDiscovery::of([self::CLEAN], [CatalogTools::class]), new ToolClasses()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest()));
     }
 
     #[Test]
     public function keptToolsAreTheOnesAScanFinds(): void
     {
-        new PackageManager($this->dir)->cache(ToolClasses::NAME, [CatalogTools::class]);
+        new PackageManager($this->dir)->cache(ToolClasses::NAME, KeptDiscovery::of([$this->dir . '/no-such-folder'], [CatalogTools::class]));
         $container = $this->container(['discoveryDirs' => [$this->dir . '/no-such-folder']], [AuthorizerInterface::class => new FakeAuthorizer([], true)]);
         $kept = $container->get(ToolRegistry::class);
         self::assertInstanceOf(ToolRegistry::class, $kept);
@@ -120,6 +122,18 @@ final class McpDefinitionsTest extends TestCase
 
         self::assertEquals($scanned->all(), $kept->all());
         self::assertNotSame([], $kept->all());
+    }
+
+    #[Test]
+    public function toolsKeptForOtherFoldersAreNeverServed(): void
+    {
+        new PackageManager($this->dir)->cache(ToolClasses::NAME, KeptDiscovery::of([self::CLEAN, '/app/Demo'], [CatalogTools::class]));
+        $container = $this->container(['discoveryDirs' => [self::CLEAN]], [AuthorizerInterface::class => new FakeAuthorizer([], true)]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('than config names now (' . self::CLEAN . ')');
+
+        $container->get(ToolRegistry::class);
     }
 
     /**
