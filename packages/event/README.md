@@ -69,7 +69,7 @@ the listeners are:
 ```
 
 The package's provider (`EventDefinitions`) binds `ListenerDiscoveryInterface` to `AttributeListenerDiscovery` over those
-directories, and the `ListenerProvider` the container builds already holds what it found; the
+directories and the `#[Listener]` classes the installed packages ship (from the manifest: mail's queued mail needs no path), and the `ListenerProvider` the container builds already holds what it found; the
 PSR-14 interfaces resolve to it and to `EventDispatcher`. They are loaded when the provider is first asked for; get
 `ListenerProvider` from the container as a worker starts to see a wrong listener then and not at the first dispatch.
 An `EventSerializerInterface` you bind yourself must be a singleton, as the provider is. Bind either id yourself to find or load

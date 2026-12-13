@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace PHPdot\Event\Tests\Integration;
 
 use PHPdot\Event\Discovery\AttributeListenerDiscovery;
+use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\Exception\EventException;
 use PHPdot\Event\Exception\ListenerException;
+use PHPdot\Event\Tests\Fixtures\Discovery\Package\ArchiveOrder;
+use PHPdot\Event\Tests\Fixtures\Discovery\Valid\FulfillOrder;
 use PHPdot\Event\Tests\Fixtures\Discovery\Valid\OrderPlaced;
 use PHPdot\Event\Tests\Fixtures\Discovery\Valid\UserRegistered;
 use PHPUnit\Framework\Attributes\Test;
@@ -42,6 +45,16 @@ final class AttributeListenerDiscoveryTest extends TestCase
         self::assertTrue($audit->async);
         self::assertSame(20, $audit->order);
         self::assertSame(5, $audit->priority);
+    }
+
+    #[Test]
+    public function aPackagesListenerNamedByTheManifestIsFoundBesideTheDirectories(): void
+    {
+        $entries = (new AttributeListenerDiscovery([self::VALID], [ArchiveOrder::class]))->discover();
+        $handlers = array_map(static fn(ListenerEntry $entry): string => $entry->handlerClass, array_values(array_filter($entries, static fn(ListenerEntry $entry): bool => $entry->eventClass === OrderPlaced::class)));
+        sort($handlers);
+
+        self::assertSame([ArchiveOrder::class, FulfillOrder::class], $handlers);
     }
 
     #[Test]

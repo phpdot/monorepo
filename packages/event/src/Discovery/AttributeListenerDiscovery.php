@@ -31,9 +31,11 @@ final class AttributeListenerDiscovery implements ListenerDiscoveryInterface
 {
     /**
      * @param list<string> $directories Application directories to scan
+     * @param list<class-string> $classes The installed packages' classes marked #[Listener], from the manifest
      */
     public function __construct(
         private readonly array $directories,
+        private readonly array $classes = [],
     ) {}
 
     /**
@@ -54,7 +56,13 @@ final class AttributeListenerDiscovery implements ListenerDiscoveryInterface
 
         $entries = [];
 
-        foreach ($this->registry()->findClassAttributes(Listener::class) as $result) {
+        $found = $this->registry()->findClassAttributes(Listener::class);
+
+        if ($this->classes !== []) {
+            $found = [...$found, ...(new Scanner())->scanClasses($this->classes)->findClassAttributes(Listener::class)];
+        }
+
+        foreach ($found as $result) {
             $listener = $result->instance;
 
             if (!$listener instanceof Listener) {
