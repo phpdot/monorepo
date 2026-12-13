@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Default PSR-18 client + PSR-17 request factory for registry access and binary download.
+ * bun's own PSR-18 client + PSR-17 request factory for registry access and binary download.
  *
- * Wraps symfony/http-client (redirect-following, TLS, streaming) behind the PSR interfaces and
- * declares itself as the default binding via #[Binds] so the manifest scanner auto-wires
- * {@see \PHPdot\Bun\Registry\NpmRegistryClient} and {@see \PHPdot\Bun\Runtime\BinaryDownloader}
- * with zero application config. An app may override either binding with its own client.
+ * Wraps symfony/http-client (redirect-following, TLS, streaming) behind the PSR interfaces. It is
+ * bun's alone: {@see \PHPdot\Bun\Registry\NpmRegistryClient} and {@see \PHPdot\Bun\Runtime\BinaryDownloader}
+ * ask for it by #[Inject], with limits sized for a large download; the application's own client
+ * (phpdot/http-client) is never replaced by a build tool's.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -17,7 +17,6 @@ declare(strict_types=1);
 namespace PHPdot\Bun\Http;
 
 use Nyholm\Psr7\Factory\Psr17Factory;
-use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -28,14 +27,22 @@ use Symfony\Component\HttpClient\HttpClient as SymfonyHttpClient;
 use Symfony\Component\HttpClient\Psr18Client;
 
 #[Singleton]
-#[Binds(ClientInterface::class)]
-#[Binds(RequestFactoryInterface::class)]
 final class HttpClient implements ClientInterface, RequestFactoryInterface
 {
+    /**
+     * Seconds to open a connection to the registry, TLS included.
+     */
+    private const float CONNECT_TIMEOUT = 10.0;
+
     /**
      * Idle (inactivity) timeout in seconds — a stalled transfer fails instead of hanging forever.
      */
     private const float IDLE_TIMEOUT = 30.0;
+
+    /**
+     * Seconds a whole transfer may take: the runtime binary is tens of megabytes on a slow line.
+     */
+    private const float MAX_DURATION = 900.0;
 
     private readonly Psr18Client $client;
 
@@ -46,7 +53,7 @@ final class HttpClient implements ClientInterface, RequestFactoryInterface
     {
         $factory = new Psr17Factory();
         $this->client = new Psr18Client(
-            SymfonyHttpClient::create(['max_duration' => 0, 'timeout' => self::IDLE_TIMEOUT]),
+            SymfonyHttpClient::create(['max_connect_duration' => self::CONNECT_TIMEOUT, 'timeout' => self::IDLE_TIMEOUT, 'max_duration' => self::MAX_DURATION]),
             $factory,
             $factory,
         );

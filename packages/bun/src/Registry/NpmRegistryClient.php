@@ -17,6 +17,8 @@ namespace PHPdot\Bun\Registry;
 
 use PHPdot\Bun\Config\BunConfig;
 use PHPdot\Bun\Exception\RegistryException;
+use PHPdot\Bun\Http\HttpClient;
+use PHPdot\Container\Attribute\Inject;
 use PHPdot\Container\Attribute\Singleton;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
@@ -33,7 +35,9 @@ final class NpmRegistryClient
      * @param BunConfig $config
      */
     public function __construct(
+        #[Inject(HttpClient::class)]
         private readonly ClientInterface $http,
+        #[Inject(HttpClient::class)]
         private readonly RequestFactoryInterface $requestFactory,
         private readonly BunConfig $config,
     ) {}

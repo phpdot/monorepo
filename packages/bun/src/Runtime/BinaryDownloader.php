@@ -16,7 +16,9 @@ declare(strict_types=1);
 namespace PHPdot\Bun\Runtime;
 
 use PHPdot\Bun\Exception\BinaryDownloadException;
+use PHPdot\Bun\Http\HttpClient;
 use PHPdot\Bun\Registry\NpmRegistryClient;
+use PHPdot\Container\Attribute\Inject;
 use PHPdot\Container\Attribute\Singleton;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
@@ -36,7 +38,9 @@ final class BinaryDownloader
      * @param NpmRegistryClient $registry
      */
     public function __construct(
+        #[Inject(HttpClient::class)]
         private readonly ClientInterface $http,
+        #[Inject(HttpClient::class)]
         private readonly RequestFactoryInterface $requestFactory,
         private readonly NpmRegistryClient $registry,
     ) {}
