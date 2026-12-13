@@ -22,10 +22,12 @@ final readonly class ConsoleConfig
      * @param string $name Application name
      * @param string $version Application version
      * @param string $cachePath Path to command cache file (empty = no cache)
+     * @param list<string> $paths The project's folders scanned for commands; the packages' commands come from the manifest
      */
     public function __construct(
         public string $name = 'PHPdot',
         public string $version = '1.0.0',
         public string $cachePath = '',
+        public array $paths = [],
     ) {}
 }

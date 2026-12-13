@@ -101,10 +101,17 @@ return [
     'name'      => 'MyApp',
     'version'   => '1.0.0',
     'cachePath' => __DIR__ . '/../var/cache/commands.php',
+    'paths'     => [__DIR__ . '/../src/Command'],   // the project's own commands
 ];
 ```
 
-A future console provider will resolve the DTO from `Configuration::dto()` and inject it into `Application` automatically. Until then, construct the DTO yourself.
+In a phpdot application the provider (`ConsoleDefinitions`) builds `Application` from it: every command an installed
+package ships is found through the manifest (`ManifestInterface::attributed(AsCommand::class)`), and the project's
+own are discovered in `paths`. The console entry point only runs it:
+
+```php
+exit($container->get(Application::class)->run());
+```
 
 ### Modifying discovered commands
 
