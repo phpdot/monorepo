@@ -80,9 +80,9 @@ open, so it is not sent if that transaction rolls back, it waits if the mail ser
 and a failed delivery is tried again.
 
 It needs what `send()` does not: `phpdot/event` with a publication store
-([`phpdot/event-outbox`](https://github.com/phpdot/event-outbox)), the mailer built with the container, and
-`src/Queue` among the directories listener discovery scans. Without an event dispatcher
-`queue()` throws `MailException`.
+([`phpdot/event-outbox`](https://github.com/phpdot/event-outbox)) and the mailer built with the container.
+`Queue\SendQueuedMail` is found from the manifest: the project lists no folder. Without an event dispatcher or
+an envelope factory `queue()` throws `MailException`.
 
 - Render the bodies first: the worker sends exactly what was queued.
 - The HTML and text bodies and the attachments are encrypted while the message waits, so a
@@ -90,8 +90,8 @@ It needs what `send()` does not: `phpdot/event` with a publication store
 - An attachment given by path is stored as its path — the file must still be there when the
   worker runs. An attachment given as data is stored whole.
 - A message with no recipient is refused when queued.
-- The event's envelope comes from the bound `EnvelopeFactoryInterface` (phpdot/contracts), so it
-  names who queued the message and the trace it was queued in. With none bound it names nobody.
+- The event's envelope comes from the bound `EnvelopeFactoryInterface` (phpdot/event's, in any project): it
+  names when, who queued the message (iam's identity, or `system`) and the trace it was queued in.
 
 ### Composing without sending
 

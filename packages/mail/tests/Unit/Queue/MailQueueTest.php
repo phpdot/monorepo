@@ -20,6 +20,7 @@ use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\EnvelopeFactoryInterface;
 use PHPdot\Event\Attribute\Listener;
 use PHPdot\Event\Discovery\AttributeListenerDiscovery;
+use PHPdot\Event\Envelope\EnvelopeFactory;
 use PHPdot\EventOutbox\EventSerializer;
 use PHPdot\EventOutbox\Exception\UnstorableEventException;
 use PHPdot\Mail\Contract\MailerInterface;
@@ -58,6 +59,17 @@ final class MailQueueTest extends TestCase
     }
 
     #[Test]
+    public function withoutAnEnvelopeFactoryAMessageIsNeverQueuedAnonymous(): void
+    {
+        $dispatched = [];
+
+        $this->expectException(MailException::class);
+        $this->expectExceptionMessage('needs an envelope factory');
+
+        $this->mailer($dispatched, null)->queue($this->message());
+    }
+
+    #[Test]
     public function aQueuedMessageCarriesTheEnvelopeOfTheRunThatQueuedIt(): void
     {
         $dispatched = [];
@@ -78,14 +90,14 @@ final class MailQueueTest extends TestCase
     }
 
     #[Test]
-    public function withNobodyToSealItAQueuedMessageNamesNoActorAndNoTrace(): void
+    public function withNobodyToAnswerAQueuedMessageNamesTheSystemAndNoTrace(): void
     {
         $dispatched = [];
 
         $this->mailer($dispatched)->queue($this->message());
 
         self::assertInstanceOf(MailQueued::class, $dispatched[0]);
-        self::assertNull($dispatched[0]->envelope->actor_id);
+        self::assertSame('system', $dispatched[0]->envelope->actor_id);
         self::assertSame('', $dispatched[0]->envelope->traceparent);
     }
 
@@ -192,6 +204,7 @@ final class MailQueueTest extends TestCase
             ->addDefinitions([
                 MailConfig::class => new MailConfig(dsn: 'null://null'),
                 EventDispatcherInterface::class => $events,
+                EnvelopeFactoryInterface::class => new EnvelopeFactory(),
             ])
             ->build();
 
@@ -276,7 +289,7 @@ final class MailQueueTest extends TestCase
     /**
      * @param list<object> $dispatched
      */
-    private function mailer(array &$dispatched, EnvelopeFactoryInterface|null $envelopes = null): Mailer
+    private function mailer(array &$dispatched, EnvelopeFactoryInterface|null $envelopes = new EnvelopeFactory()): Mailer
     {
         $events = $this->dispatcher($dispatched);
 
