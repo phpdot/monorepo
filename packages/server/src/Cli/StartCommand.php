@@ -20,6 +20,7 @@ declare(strict_types=1);
 namespace PHPdot\Server\Cli;
 
 use PHPdot\Console\Command;
+use PHPdot\Server\BootId;
 use PHPdot\Server\Config\HttpServerConfig;
 use PHPdot\Server\Config\ServerConfig;
 use PHPdot\Server\Config\TcpServerConfig;
@@ -51,6 +52,8 @@ final class StartCommand extends Command
      * @param HttpServerConfig $http HTTP transport configuration (banner)
      * @param TcpServerConfig $tcp TCP transport configuration (banner)
      * @param WatchConfig $watch Development file-watching configuration
+     * @param BootId $boot This boot's identity, minted here in the master before the workers fork, so every worker
+     *                     of the boot shares it and the next boot has another
      */
     public function __construct(
         private readonly ServerFactory $factory,
@@ -60,6 +63,7 @@ final class StartCommand extends Command
         private readonly HttpServerConfig $http,
         private readonly TcpServerConfig $tcp,
         private readonly WatchConfig $watch,
+        private readonly BootId $boot,
     ) {
         parent::__construct();
     }
@@ -432,11 +436,11 @@ final class StartCommand extends Command
     private function announce(OutputInterface $output, bool $watching): void
     {
         if ($this->http->enabled) {
-            $this->info($output, sprintf('Listening on http://%s:%d', $this->http->host, $this->http->port));
+            $this->info($output, sprintf('Listening on http://%s:%d (boot %s)', $this->http->host, $this->http->port, $this->boot->value));
         }
 
         if ($this->tcp->enabled) {
-            $this->info($output, sprintf('Listening on tcp://%s:%d', $this->tcp->host, $this->tcp->port));
+            $this->info($output, sprintf('Listening on tcp://%s:%d (boot %s)', $this->tcp->host, $this->tcp->port, $this->boot->value));
         }
 
         if ($watching) {

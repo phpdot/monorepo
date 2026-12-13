@@ -12,16 +12,24 @@ declare(strict_types=1);
 
 namespace PHPdot\Server;
 
+use PHPdot\Container\Attribute\Singleton;
 use Stringable;
 
+#[Singleton]
 final readonly class BootId implements Stringable
 {
     /**
-     * @param string $value The identity
+     * @var string The identity
      */
-    public function __construct(
-        public string $value,
-    ) {}
+    public string $value;
+
+    /**
+     * @param null|string $value The identity; a new one is minted when none is given
+     */
+    public function __construct(null|string $value = null)
+    {
+        $this->value = $value ?? bin2hex(random_bytes(4));
+    }
 
     /**
      * A new identity: eight random hexadecimal characters.
@@ -30,7 +38,7 @@ final readonly class BootId implements Stringable
      */
     public static function mint(): self
     {
-        return new self(bin2hex(random_bytes(4)));
+        return new self();
     }
 
     /**

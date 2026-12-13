@@ -71,6 +71,12 @@ final class Heartbeat
     private null|int $tickId = null;
 
     /**
+     * The watchdog of the beat in flight: cleared when the beat ends or the worker exits, so no timer is left to hold
+     * the exiting worker until it is killed.
+     */
+    private null|int $watchdogId = null;
+
+    /**
      * Create the heartbeat over the container and server identity.
      *
      * @param ContainerInterface $container Resolves the redis connection when installed
@@ -174,6 +180,7 @@ final class Heartbeat
             } finally {
                 $this->beating = false;
                 $this->beatCid = null;
+                $this->clearWatchdog();
             }
         };
 
@@ -184,18 +191,22 @@ final class Heartbeat
          * the process's life — and the drain waits on it. The watchdog bounds
          * every beat; halt() bounds the last one.
          */
-        $arm = static function () use ($beat): void {
+        $arm = function () use ($beat): void {
             $cid = \Swoole\Coroutine::create($beat);
 
-            if ($cid === false) {
+            if ($cid === false || !\Swoole\Coroutine::exists($cid)) {
                 return;
             }
 
-            \Swoole\Timer::after(self::BEAT_LIMIT_MS, static function () use ($cid): void {
+            $watchdog = \Swoole\Timer::after(self::BEAT_LIMIT_MS, function () use ($cid): void {
+                $this->watchdogId = null;
+
                 if (\Swoole\Coroutine::exists($cid)) {
                     \Swoole\Coroutine::cancel($cid);
                 }
             });
+
+            $this->watchdogId = $watchdog === false ? null : $watchdog;
         };
 
         /*
@@ -233,8 +244,22 @@ final class Heartbeat
             $this->tickId = null;
         }
 
+        $this->clearWatchdog();
+
         if ($this->beatCid !== null && \Swoole\Coroutine::exists($this->beatCid)) {
             \Swoole\Coroutine::cancel($this->beatCid);
+        }
+    }
+
+    /**
+     * @return void
+     */
+    private function clearWatchdog(): void
+    {
+        if ($this->watchdogId !== null) {
+            \Swoole\Timer::clear($this->watchdogId);
+
+            $this->watchdogId = null;
         }
     }
 

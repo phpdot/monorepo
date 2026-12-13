@@ -35,4 +35,13 @@ final class BootIdTest extends TestCase
         self::assertMatchesRegularExpression('/^[0-9a-f]{8}$/D', $first->value);
         self::assertNotSame($first->value, $second->value);
     }
+
+    #[Test]
+    public function builtWithNoValueItMintsOneAsTheContainerDoes(): void
+    {
+        $boot = new BootId();
+
+        self::assertMatchesRegularExpression('/^[0-9a-f]{8}$/D', $boot->value);
+        self::assertNotSame($boot->value, new BootId()->value);
+    }
 }

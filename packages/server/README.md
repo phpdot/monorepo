@@ -396,9 +396,9 @@ segments that need a full restart because they load pre-fork), `depth`, `interva
   (`no-store`, `nosniff`), never with its message, and written to `error_log` as one JSON line
   (`server.unhandled`). An error-handling middleware should still answer errors; this is what is
   left when it cannot.
-- **Boot identity** — `BootId::mint()` gives a short random id. Create it in the master before
-  the workers fork and bind the instance, and every worker of that boot shares it (a node id
-  suffix, for example).
+- **Boot identity** — `BootId` is a `#[Singleton]` that mints a short random id. `server:start`
+  takes it, so it is minted in the master before the workers fork and every worker of that boot
+  shares it (a node id suffix, for example); the start line prints it.
 - **Drain diagnostics** — a worker still pinned one second into shutdown logs exactly which
   coroutines and timers hold it, instead of a bare ERRNO 9101 force-kill.
 - **SSE cancellation** — in-flight event streams are cancelled on worker exit so recycles never
