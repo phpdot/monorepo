@@ -12,6 +12,7 @@ use PHPdot\Mcp\Server\McpEndpoint;
 use PHPdot\Mcp\Server\McpGateway;
 use PHPdot\Mcp\Tests\Support\Actor;
 use PHPdot\Mcp\Tests\Support\Container;
+use PHPdot\Mcp\Tests\Support\MemorySessionStore;
 use PHPdot\Mcp\Tests\Support\Scan\Clean\Catalog;
 use PHPdot\Mcp\Tests\Support\Scan\Clean\CatalogTools;
 use PHPdot\Mcp\Tests\Support\StubResolver;
@@ -24,7 +25,7 @@ final class McpEndpointTest extends TestCase
     #[Test]
     public function aRequestWithoutAnActorIsRefused(): void
     {
-        $endpoint = new McpEndpoint(new StubResolver(null), $this->gateway());
+        $endpoint = new McpEndpoint(new StubResolver(null), $this->gateway(), new MemorySessionStore());
 
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('no actor behind it');
@@ -40,7 +41,7 @@ final class McpEndpointTest extends TestCase
     #[Test]
     public function itAnswersInitializeAsTheResolvedActor(): void
     {
-        $endpoint = new McpEndpoint(new StubResolver(new Actor(['catalog.view'])), $this->gateway());
+        $endpoint = new McpEndpoint(new StubResolver(new Actor(['catalog.view'])), $this->gateway(), new MemorySessionStore());
 
         $response = $endpoint->handle($this->request([
             'jsonrpc' => '2.0',

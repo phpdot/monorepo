@@ -15,6 +15,8 @@ declare(strict_types=1);
  * Launched as a separate process by McpOverHttpTest; the port is argv[1].
  */
 
+use PHPdot\Cache\Driver\FileDriver;
+use PHPdot\Cache\Store;
 use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Http\Factory\ResponseFactory;
@@ -26,6 +28,7 @@ use PHPdot\Mcp\Contract\ToolActorInterface;
 use PHPdot\Mcp\Server\McpConfig;
 use PHPdot\Mcp\Server\McpEndpoint;
 use PHPdot\Mcp\Server\McpGateway;
+use PHPdot\Mcp\Server\McpSessions;
 use PHPdot\Mcp\Tests\Support\Actor;
 use PHPdot\Mcp\Tests\Support\Container;
 use PHPdot\Mcp\Tests\Support\Scan\Clean\Catalog;
@@ -84,6 +87,7 @@ $endpoint = new McpEndpoint(
         ),
         $config,
     ),
+    new McpSessions(new Store(new FileDriver($config->sessionPath))),
 );
 
 $notFound = $factory->createResponse(404);

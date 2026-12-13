@@ -8,10 +8,12 @@ use PHPdot\Container\ContainerBuilder;
 use PHPdot\Container\Testing\TestContextProvider;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Mcp\Contract\ActorResolverInterface;
+use PHPdot\Mcp\Contract\McpSessionStoreInterface;
 use PHPdot\Mcp\Server\McpConfig;
 use PHPdot\Mcp\Server\McpEndpoint;
 use PHPdot\Mcp\Server\McpGateway;
 use PHPdot\Mcp\Tests\Support\Actor;
+use PHPdot\Mcp\Tests\Support\MemorySessionStore;
 use PHPdot\Mcp\Tests\Support\StubResolver;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -35,6 +37,7 @@ final class ContainerTest extends TestCase
             ->addDefinitions([
                 McpConfig::class       => new McpConfig(name: 'container-test', version: '1.0.0', sessionPath: '/tmp/phpdot-mcp-ct'),
                 ActorResolverInterface::class => new StubResolver(new Actor(['catalog.view'])),
+                McpSessionStoreInterface::class => new MemorySessionStore(),
                 ResponseFactory::class => new ResponseFactory(),
             ])
             ->build();
@@ -59,6 +62,7 @@ final class ContainerTest extends TestCase
             ->scanAttributesIn(\dirname(__DIR__) . '/src')
             ->addDefinitions([
                 McpConfig::class       => new McpConfig(name: 'container-test', version: '1.0.0', sessionPath: '/tmp/phpdot-mcp-ct'),
+                McpSessionStoreInterface::class => new MemorySessionStore(),
                 ResponseFactory::class => new ResponseFactory(),
             ])
             ->build();

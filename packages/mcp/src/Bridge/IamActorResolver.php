@@ -18,14 +18,12 @@ declare(strict_types=1);
 
 namespace PHPdot\Mcp\Bridge;
 
-use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Iam\Authorization\Contract\AuthorizerInterface;
 use PHPdot\Iam\Identities\Types\GuestIdentity;
 use PHPdot\Mcp\Contract\ActorResolverInterface;
 use PHPdot\Mcp\Contract\ToolActorInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
-#[Scoped]
 final readonly class IamActorResolver implements ActorResolverInterface
 {
     public function __construct(private AuthorizerInterface $authorizer) {}

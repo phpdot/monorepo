@@ -28,11 +28,14 @@ final class McpGatewayTest extends TestCase
 {
     private ResponseFactory $factory;
 
+    private MemorySessionStore $sessions;
+
     private McpGateway $gateway;
 
     protected function setUp(): void
     {
         $this->factory = new ResponseFactory();
+        $this->sessions = new MemorySessionStore();
 
         $config = new McpConfig(
             name: 'package-test-server',
@@ -169,36 +172,13 @@ final class McpGatewayTest extends TestCase
     }
 
     #[Test]
-    public function aBoundSessionStoreReplacesTheFiles(): void
+    public function theSessionLandsInTheStoreGivenWithTheCall(): void
     {
-        $config = new McpConfig(name: 'package-test-server', version: '9.9.9', sessionPath: '');
+        $response = $this->post($this->initializeMessage());
+        $session = $response->getHeaderLine('Mcp-Session-Id');
 
-        $gateway = new McpGateway(
-            $this->factory,
-            new \PHPdot\Mcp\Tool\ToolRegistry(new Container([]), $config),
-            $config,
-            new MemorySessionStore(),
-        );
-
-        $response = $this->initializeThrough($gateway);
-
-        self::assertSame(200, $response->getStatusCode());
-        self::assertNotSame('', $response->getHeaderLine('Mcp-Session-Id'));
-    }
-
-    #[Test]
-    public function neitherAStoreNorAPathIsABootFailure(): void
-    {
-        $config = new McpConfig(name: 'package-test-server', version: '9.9.9', sessionPath: '');
-
-        $this->expectException(\PHPdot\Mcp\Exception\ConfigurationException::class);
-        $this->expectExceptionMessage('or a bound McpSessionStoreInterface');
-
-        new McpGateway(
-            $this->factory,
-            new \PHPdot\Mcp\Tool\ToolRegistry(new Container([]), $config),
-            $config,
-        );
+        self::assertNotSame('', $session);
+        self::assertTrue($this->sessions->has('mcp-' . $session), 'the gateway keeps no store of its own');
     }
 
     #[Test]
@@ -217,7 +197,7 @@ final class McpGatewayTest extends TestCase
          */
         $request->getBody()->getContents();
 
-        $response = $this->gateway->handle($request, new Actor(['catalog.view']));
+        $response = $this->gateway->handle($request, new Actor(['catalog.view']), $this->sessions);
 
         $decoded = $this->decode($response);
 
@@ -226,24 +206,6 @@ final class McpGatewayTest extends TestCase
         self::assertSame('package-test-server', $decoded['result']['serverInfo']['name']);
     }
 
-    /**
-     * One initialize against an arbitrary gateway, as an empty-handed actor.
-     *
-     * @param McpGateway $gateway Who answers
-     *
-     * @return ResponseInterface
-     */
-    private function initializeThrough(McpGateway $gateway): ResponseInterface
-    {
-        $request = new ServerRequest('POST', '/mcp')
-            ->withHeader('Content-Type', 'application/json')
-            ->withHeader('Accept', 'application/json, text/event-stream')
-            ->withBody($this->factory->createStream(
-                json_encode($this->initializeMessage(), JSON_THROW_ON_ERROR),
-            ));
-
-        return $gateway->handle($request, new Actor([]));
-    }
 
     /**
      * Run the initialize + initialized handshake, returning the session id.
@@ -288,7 +250,7 @@ final class McpGatewayTest extends TestCase
             $request = $request->withHeader('Mcp-Session-Id', $session);
         }
 
-        return $this->gateway->handle($request, $actor ?? new Actor([]));
+        return $this->gateway->handle($request, $actor ?? new Actor([]), $this->sessions);
     }
 
     /**

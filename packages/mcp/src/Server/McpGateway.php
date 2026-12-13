@@ -26,11 +26,10 @@ declare(strict_types=1);
  *
  * Sessions live in a PSR-16 store that MUST be shared across workers — a
  * per-worker store loses the session the moment Swoole dispatches the next
- * request to a sibling. The host may bind a dedicated
- * {@see McpSessionStoreInterface} (a cluster store over its pooled connection);
- * unbound, the gateway builds the FileDriver default over the configured
- * session path. Either way the store is the endpoint's own and never the
- * host's shared cache binding: a host that clears its cache would take every
+ * request to a sibling. The {@see McpSessionStoreInterface} config/mcp.php
+ * names (file for one node, redis for a cluster) is given on each call, never
+ * held, so a singleton gateway never keeps a request's store. It is the
+ * endpoint's own and never the host's shared cache binding: a host that clears its cache would take every
  * live MCP session with it, which is exactly why the seam is a distinct type
  * and not plain CacheInterface.
  *
@@ -44,13 +43,10 @@ use Mcp\Schema\ToolAnnotations;
 use Mcp\Server\Server;
 use Mcp\Server\Session\Psr16SessionStore;
 use Mcp\Server\Transport\StreamableHttpTransport;
-use PHPdot\Cache\Driver\FileDriver;
-use PHPdot\Cache\Store;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Mcp\Contract\McpSessionStoreInterface;
 use PHPdot\Mcp\Contract\ToolActorInterface;
-use PHPdot\Mcp\Exception\ConfigurationException;
 use PHPdot\Mcp\Exception\GatewayException;
 use PHPdot\Mcp\Tool\ToolRegistry;
 use Psr\Http\Message\ResponseInterface;
@@ -64,14 +60,7 @@ final readonly class McpGateway
         private ResponseFactory $factory,
         private ToolRegistry $registry,
         private McpConfig $config,
-        private null|McpSessionStoreInterface $store = null,
     ) {
-        if ($this->store === null && trim($this->config->sessionPath) === '') {
-            throw ConfigurationException::missing(
-                'the session store path (mcp.sessionPath) — or a bound McpSessionStoreInterface',
-            );
-        }
-
         Psr17DiscoveryStrategy::register();
     }
 
@@ -80,12 +69,13 @@ final readonly class McpGateway
      *
      * @param ServerRequestInterface $request The current request
      * @param ToolActorInterface $actor Who is asking
+     * @param McpSessionStoreInterface $sessions Where the session is kept
      *
      * @throws GatewayException If the SDK fails outside its own protocol error handling
      *
      * @return ResponseInterface
      */
-    public function handle(ServerRequestInterface $request, ToolActorInterface $actor): ResponseInterface
+    public function handle(ServerRequestInterface $request, ToolActorInterface $actor, McpSessionStoreInterface $sessions): ResponseInterface
     {
         /*
          * REWIND FIRST. The SDK's transport reads the body from its CURRENT position to
@@ -109,7 +99,7 @@ final readonly class McpGateway
         );
 
         try {
-            return $this->server($actor)->run($transport);
+            return $this->server($actor, $sessions)->run($transport);
         } catch (Throwable $failure) {
             throw GatewayException::from($failure);
         }
@@ -119,18 +109,16 @@ final readonly class McpGateway
      * The SDK server, carrying this actor's tools and nobody else's.
      *
      * @param ToolActorInterface $actor Who is asking
+     * @param McpSessionStoreInterface $sessions Where the session is kept
      *
      * @return Server
      */
-    private function server(ToolActorInterface $actor): Server
+    private function server(ToolActorInterface $actor, McpSessionStoreInterface $sessions): Server
     {
         $builder = Server::builder()
             ->setServerInfo($this->config->name, $this->config->version)
             ->setReferenceHandler(new ToolReferenceHandler($this->registry, $actor))
-            ->setSession(new Psr16SessionStore(
-                $this->store ?? new Store(new FileDriver($this->config->sessionPath)),
-                ttl: $this->config->sessionTtl,
-            ));
+            ->setSession(new Psr16SessionStore($sessions, ttl: $this->config->sessionTtl));
 
         foreach ($this->registry->forActor($actor) as $tool) {
             $builder->addTool(

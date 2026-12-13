@@ -27,6 +27,7 @@ namespace PHPdot\Mcp\Server;
 
 use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Mcp\Contract\ActorResolverInterface;
+use PHPdot\Mcp\Contract\McpSessionStoreInterface;
 use PHPdot\Mcp\Exception\ConfigurationException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -38,6 +39,7 @@ final readonly class McpEndpoint implements RequestHandlerInterface
     public function __construct(
         private ActorResolverInterface $resolver,
         private McpGateway $gateway,
+        private McpSessionStoreInterface $sessions,
     ) {}
 
     /**
@@ -57,6 +59,6 @@ final readonly class McpEndpoint implements RequestHandlerInterface
             throw ConfigurationException::noActor();
         }
 
-        return $this->gateway->handle($request, $actor);
+        return $this->gateway->handle($request, $actor, $this->sessions);
     }
 }

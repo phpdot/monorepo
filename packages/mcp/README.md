@@ -100,15 +100,18 @@ new McpConfig(
     name: 'dot',                                    // what clients see in initialize
     version: '0.3.0',                               // travels with the host's releases
     discoveryDirs: [$appsPath],                     // where #[AsTool] methods live
-    sessionPath: $runtime . '/cache/mcp-sessions',  // default store's location, shared across workers
+    sessionPath: $runtime . '/cache/mcp-sessions',  // the file store's folder, shared across workers
     sessionTtl: 3600,
+    sessions: 'file',                               // 'redis' for a cluster
+    sessionConnection: null,                        // the redis store's connection; null is the default
+    sessionPrefix: 'mcp:sessions:',                 // the redis store's keys, which its clear() never passes
 );
 ```
 
-Sessions live in a store shared across workers, and the store is a seam: a cluster binds a
-dedicated `McpSessionStoreInterface` (PSR-16, deliberately its own type so the host's shared
-cache can never be bound by accident) and needs no path; a single node binds nothing and gets
-the FileDriver default over `sessionPath`. The package stores session state only — protocol
+Sessions live in a store shared across workers, of their own (`McpSessionStoreInterface`, deliberately its own
+type so the host's shared cache is never bound by accident). The provider (`McpDefinitions`) builds it by name:
+`file` (the default) over `sessionPath`, which a file store refuses to boot without; `redis` over the named
+phpdot/redis connection, for a cluster. The gateway is given the store on each call and never holds it. The package stores session state only — protocol
 lifecycle and the resumable message backlog. Conversations, tool-call history, and audit are
 the host's storage and never touch this package.
 
@@ -125,12 +128,8 @@ $router->delete('/mcp', [McpEndpoint::class, 'handle'])->middleware(Access::auth
 
 The core knows exactly one thing about identity: an actor can hold a permission key or not.
 `ActorResolverInterface` turns a request into that actor — or into nobody, and nobody is
-refused. A host binds its own resolver; an iam host binds the bridge:
-
-```php
-// DI, one line:
-ActorResolverInterface::class => IamActorResolver::class
-```
+refused. In a phpdot application the provider binds iam's bridge, `IamActorResolver`, and the boot stops
+without phpdot/iam, naming it.
 
 The bridge adapts iam's scoped `AuthorizerInterface` (`can` → `has`) and answers null for an
 anonymous authorizer. A resolver that cannot see an actor must answer null, never a
@@ -158,8 +157,8 @@ carrying only that actor's tools: a worker-level server would have to advertise 
 to everyone, leaking the vocabulary to models that will try what they can name. Tool calls
 never run the registered handlers — the reference handler intercepts them, strips the SDK's
 own injectables, and routes into `Tool\ToolRegistry::call()`, which re-checks the permission
-because the registry never trusts its caller. Sessions live in the bound
-`McpSessionStoreInterface` or the FileDriver default — never the host's shared cache, whose
+because the registry never trusts its caller. Sessions live in the `McpSessionStoreInterface`
+config/mcp.php names — never the host's shared cache, whose
 `clear()` would take live sessions with it — and the store must be shared across workers: a
 per-worker store loses the session the moment Swoole dispatches to a sibling. Discovery is
 lazy and post-fork; its memo is per-worker instance state, never a static, never a
@@ -172,8 +171,8 @@ graph TD
     RH["Server ToolReferenceHandler<br/><br/>SDK fence: strip injectables,<br/>route into the registry"]
     REG["Tool ToolRegistry<br/><br/>lazy discovery, filter-before-show,<br/>call() re-checks permission"]
     SCAN["phpdot/attribute Scanner<br/><br/>AsTool methods, post-fork"]
-    SESS["Contract McpSessionStoreInterface<br/><br/>bound store or FileDriver default,<br/>shared across workers"]
-    RES["Contract ActorResolverInterface<br/><br/>host binding; iam bridge"]
+    SESS["Contract McpSessionStoreInterface<br/><br/>file or redis, by name,<br/>shared across workers"]
+    RES["Contract ActorResolverInterface<br/><br/>the iam bridge"]
 
     RES --> END
     END --> GW

@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
+namespace PHPdot\Mcp\Tests\Unit;
+
+use PHPdot\Config\Configuration;
+use PHPdot\Container\ContainerBuilder;
+use PHPdot\Iam\Authorization\Contract\AuthorizerInterface;
+use PHPdot\Mcp\Bridge\IamActorResolver;
+use PHPdot\Mcp\Contract\ActorResolverInterface;
+use PHPdot\Mcp\Contract\McpSessionStoreInterface;
+use PHPdot\Mcp\Exception\ConfigurationException;
+use PHPdot\Mcp\McpDefinitions;
+use PHPdot\Mcp\Server\McpConfig;
+use PHPdot\Mcp\Tests\Support\FakeAuthorizer;
+use PHPdot\Package\PackageManager;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+use stdClass;
+
+final class McpDefinitionsTest extends TestCase
+{
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir() . '/phpdot_mcp_definitions_' . uniqid();
+        mkdir($this->dir . '/sessions', 0o755, true);
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->dir));
+    }
+
+    #[Test]
+    public function sessionsAreKeptInFilesOfTheirOwnByDefault(): void
+    {
+        $sessions = $this->container([])->get(McpSessionStoreInterface::class);
+
+        self::assertInstanceOf(McpSessionStoreInterface::class, $sessions);
+
+        $sessions->set('a-session', ['initialized' => true]);
+
+        self::assertSame(['initialized' => true], $sessions->get('a-session'));
+        $written = scandir($this->dir . '/sessions');
+
+        self::assertIsArray($written);
+        self::assertGreaterThan(2, count($written), 'the store writes under mcp.sessionPath');
+    }
+
+    #[Test]
+    public function aStoreTheConfigDoesNotKnowStopsTheBoot(): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage("a session store of file or redis (mcp.sessions), not 'memcached'");
+
+        $this->container(['sessions' => 'memcached']);
+    }
+
+    #[Test]
+    public function aFileStoreWithoutAFolderStopsTheBoot(): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('the directory of the file session store (mcp.sessionPath)');
+
+        new McpConfig(name: 'dot', version: '1.0.0');
+    }
+
+    #[Test]
+    public function aRedisStoreRunsOnTheNamedConnection(): void
+    {
+        $sessions = $this->container(['sessions' => 'redis', 'sessionConnection' => 'mcp'], ['redis.mcp' => new stdClass()])->get(McpSessionStoreInterface::class);
+
+        self::assertInstanceOf(McpSessionStoreInterface::class, $sessions);
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage("a Redis connection under the container entry 'redis.mcp'");
+
+        $sessions->get('a-session');
+    }
+
+    #[Test]
+    public function iamAnswersWhoIsActing(): void
+    {
+        $resolver = $this->container([], [AuthorizerInterface::class => new FakeAuthorizer([], true)])->get(ActorResolverInterface::class);
+
+        self::assertInstanceOf(IamActorResolver::class, $resolver);
+    }
+
+    /**
+     * @param array<string, mixed> $mcp
+     * @param array<string, mixed> $bound
+     */
+    private function container(array $mcp, array $bound = []): ContainerInterface
+    {
+        $mcp = ['name' => 'dot', 'version' => '1.0.0', 'sessionPath' => $this->dir . '/sessions', ...$mcp];
+        file_put_contents($this->dir . '/mcp.php', '<?php return ' . var_export($mcp, true) . ';');
+
+        return new ContainerBuilder()
+            ->addDefinitions([...McpDefinitions::definitions(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest()), ...$bound])
+            ->build();
+    }
+}
