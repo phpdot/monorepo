@@ -17,6 +17,7 @@ use function PHPdot\Container\singleton;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\Definitions;
 use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Routing\Config\RoutingConfig;
 use PHPdot\Routing\Exception\RoutingException;
@@ -66,7 +67,7 @@ final class RoutingDefinitions implements DefinitionsProviderInterface
         }
 
         $router->setBasePath($routing->basePath);
-        $kept = $manifest->cached(RouteProviders::NAME);
+        $kept = KeptDiscovery::found($manifest, RouteProviders::NAME, $routing->paths);
 
         if ($kept === null) {
             $discovery->mount($router, $routing->paths);

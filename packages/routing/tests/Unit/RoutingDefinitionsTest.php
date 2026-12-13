@@ -11,6 +11,7 @@ namespace PHPdot\Routing\Tests\Unit;
 
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Package\PackageManager;
 use PHPdot\Routing\Exception\RoutingException;
@@ -23,6 +24,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
+use RuntimeException;
 
 final class RoutingDefinitionsTest extends TestCase
 {
@@ -86,17 +88,28 @@ final class RoutingDefinitionsTest extends TestCase
     {
         file_put_contents($this->dir . '/routing.php', '<?php return ' . var_export(['paths' => [self::MORE]], true) . ';');
 
-        self::assertSame([BetaRoutes::class], new RouteProviders()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest()));
+        self::assertSame(['paths' => [self::MORE], 'found' => [BetaRoutes::class]], new RouteProviders()->discover(new Configuration($this->dir), new PackageManager($this->dir)->loadedManifest()));
     }
 
     #[Test]
     public function aKeptListMountsTheRouterWithoutScanning(): void
     {
-        new PackageManager($this->dir)->cache(RouteProviders::NAME, [BetaRoutes::class]);
+        new PackageManager($this->dir)->cache(RouteProviders::NAME, KeptDiscovery::of([$this->dir . '/no-such-folder'], [BetaRoutes::class]));
 
         $router = $this->router($this->container(['paths' => [$this->dir . '/no-such-folder']]));
 
         self::assertSame(['/beta'], array_column($router->list(), 'pattern'));
+    }
+
+    #[Test]
+    public function routesKeptForOtherFoldersAreNeverServed(): void
+    {
+        new PackageManager($this->dir)->cache(RouteProviders::NAME, KeptDiscovery::of([self::MORE, $this->dir . '/Demo'], [BetaRoutes::class]));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('than config names now (' . self::MORE . ')');
+
+        $this->router($this->container(['paths' => [self::MORE]]));
     }
 
     /**

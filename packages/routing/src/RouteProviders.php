@@ -16,6 +16,7 @@ use PHPdot\Attribute\Registry;
 use PHPdot\Attribute\Scanner;
 use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\DiscoveryInterface;
+use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Routing\Attribute\Routes;
 use PHPdot\Routing\Config\RoutingConfig;
@@ -36,11 +37,13 @@ final readonly class RouteProviders implements DiscoveryInterface
     }
 
     /**
-     * @return list<class-string>
+     * @return array{paths: list<string>, found: array<mixed>}
      */
     public function discover(ConfigurationInterface $config, ManifestInterface $manifest): array
     {
-        return $this->in($config->dto('routing', RoutingConfig::class)->paths);
+        $paths = $config->dto('routing', RoutingConfig::class)->paths;
+
+        return KeptDiscovery::of($paths, $this->in($paths));
     }
 
     /**

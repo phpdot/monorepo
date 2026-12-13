@@ -50,7 +50,8 @@ In a phpdot application the package's provider (`RoutingDefinitions`) builds the
 
 It binds the one `RouteDiscovery` that mounted the router, so `routing:list` names each route's provider. The scan
 is a discovery (`RouteProviders`, kept as `routing.providers`): after `php dot optimize` the router is mounted from
-the kept list of providers, in the same order, without scanning; `optimize:clear` scans again. By hand:
+the kept list of providers, in the same order, without scanning; `optimize:clear` scans again. The kept list holds
+the folders it came from: when config names others (optimize ran under another environment), the boot stops. By hand:
 
 ```php
 use PHPdot\Routing\Router;
