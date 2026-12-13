@@ -95,14 +95,15 @@ final class DiFileTest extends TestCase
     }
 
     #[Test]
-    public function whenTwoPackagesBindTheSameIdTheLaterNameWins(): void
+    public function twoPackagesDefiningOneIdStopTheLoadNamingBoth(): void
     {
         $this->package('acme/zulu', "return ['shared' => singleton(static fn(): ArrayObject => new ArrayObject(['zulu']))];");
         $this->package('acme/alpha', "return ['shared' => singleton(static fn(): ArrayObject => new ArrayObject(['alpha']))];");
 
-        $container = $this->rebuilt()->load(new ContainerBuilder(), $this->config())->build();
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage("Packages 'acme/alpha' and 'acme/zulu' both define 'shared'.");
 
-        self::assertSame(['zulu'], $this->resolved($container->get('shared')));
+        $this->rebuilt()->load(new ContainerBuilder(), $this->config());
     }
 
     #[Test]

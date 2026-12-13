@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Package\Tests\DefinitionsPackage\Src;
 
-use PHPdot\Package\Attribute\Definitions;
+use PHPdot\Contracts\Package\Definitions;
 
 #[Definitions]
 final class MarkedButNoProvider {}

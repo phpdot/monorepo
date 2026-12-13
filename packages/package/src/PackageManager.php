@@ -15,7 +15,9 @@ use Composer\Autoload\ClassLoader;
 use Composer\InstalledVersions;
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
-use PHPdot\Package\Contract\DefinitionsProvider;
+use PHPdot\Contracts\Config\ConfigurationInterface;
+use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Package\Contract\InstallHandler;
 use PHPdot\Package\Generator\ConfigFileGenerator;
 use PHPdot\Package\Generator\DefinitionGenerator;
@@ -32,6 +34,7 @@ final class PackageManager
     private const string PHPDOT_DIR = 'phpdot';
     private const string DEFINITIONS_FILE = 'definitions.php';
     private const string MANIFEST_FILE = 'manifest.php';
+    private const string CACHE_DIR = 'cache';
 
     private readonly string $basePath;
     private readonly string $vendorPath;
@@ -180,22 +183,24 @@ final class PackageManager
     }
 
     /**
-     * Load cached package definitions into the builder: the configuration itself, the
-     * definitions generated from attributes, each package's di.php, then each package's
-     * #[Definitions] providers called with the configuration, the last two in package-name
-     * order. A later definition wins, so what the application adds after this call overrides
-     * them all.
+     * Load the package definitions into the builder: the configuration itself, the definitions generated from
+     * attributes, then each package's di.php and #[Definitions] provider, a package after every package it requires.
+     * What the application adds after this call overrides them all.
+     *
+     * One id has one owner: a di.php or provider that defines an id another package defines stops the load, unless
+     * its provider declares the id in `replaces` and the other package is one it requires.
      *
      * @param ContainerBuilder $builder The container builder
-     * @param Configuration $config The application's configuration, bound as itself
+     * @param Configuration $config The application's configuration, bound as itself and as its contract
      *
-     * @throws RuntimeException When a di.php or provider named by the manifest is gone or returns no array
+     * @throws RuntimeException When a di.php or provider named by the manifest is gone or returns no array, or when
+     *                          two packages define one id
      *
      * @return ContainerBuilder The same builder with definitions added
      */
     public function load(ContainerBuilder $builder, Configuration $config): ContainerBuilder
     {
-        $builder->addDefinitions([Configuration::class => $config]);
+        $builder->addDefinitions([Configuration::class => $config, ConfigurationInterface::class => $config]);
 
         $path = $this->definitionsPath();
 
@@ -209,23 +214,116 @@ final class PackageManager
         $definitions = require $path;
         $builder->addDefinitions($definitions);
 
-        foreach ($this->manifestDiFiles() as $package => $relative) {
-            $file = $this->vendorPath . '/' . $relative;
+        $packages = $this->manifestPackages();
+        $owners = self::generatedOwners($packages);
+        $manifest = new LoadedManifest($this);
 
-            if (!is_file($file)) {
-                throw new RuntimeException("Package '{$package}' shipped a di.php at '{$file}' when the manifest was built and it is gone. Rebuild the manifest.");
+        foreach (self::inRequireOrder($packages) as $package) {
+            $info = $packages[$package];
+            $relative = self::diPathOf($info);
+
+            if ($relative !== null) {
+                $file = $this->vendorPath . '/' . $relative;
+
+                if (!is_file($file)) {
+                    throw new RuntimeException("Package '{$package}' shipped a di.php at '{$file}' when the manifest was built and it is gone. Rebuild the manifest.");
+                }
+
+                $added = self::definitionsOf($package, $file);
+                self::claim($owners, $package, $added, [], []);
+                $builder->addDefinitions($added);
             }
 
-            $builder->addDefinitions(self::definitionsOf($package, $file));
-        }
-
-        foreach ($this->manifestProviders() as $package => $providers) {
-            foreach ($providers as $provider) {
-                $builder->addDefinitions(self::providedBy($package, $provider, $config));
+            foreach (self::providersOf($info) as $provider => $replaces) {
+                $added = self::providedBy($package, $provider, $config, $manifest);
+                self::claim($owners, $package, $added, $replaces, self::requiresOf($info));
+                $builder->addDefinitions($added);
             }
         }
 
         return $builder;
+    }
+
+    /**
+     * What `optimize` wrote for one discovery, or null when nothing is cached.
+     *
+     * @param string $name The discovery's name
+     *
+     * @throws RuntimeException When the cached file holds no array
+     *
+     * @return array<mixed>|null
+     */
+    public function cached(string $name): array|null
+    {
+        $file = $this->cachePath() . '/' . $name . '.php';
+
+        if (!is_file($file)) {
+            return null;
+        }
+
+        $value = (static fn(): mixed => require $file)();
+
+        return is_array($value) ? $value : throw new RuntimeException("The cached discovery '{$file}' holds no array. Run optimize again or optimize:clear.");
+    }
+
+    /**
+     * Write one discovery's result where `cached()` reads it.
+     *
+     * @param string $name The discovery's name
+     * @param array<mixed> $value What the discovery found, as plain values
+     *
+     * @return void
+     */
+    public function cache(string $name, array $value): void
+    {
+        $dir = $this->cachePath();
+
+        if (!is_dir($dir)) {
+            mkdir($dir, 0o755, true);
+        }
+
+        $path = $dir . '/' . $name . '.php';
+        $tmp = $path . '.tmp.' . getmypid();
+        file_put_contents($tmp, "<?php\n\nreturn " . var_export($value, true) . ";\n");
+        rename($tmp, $path);
+
+        if (function_exists('opcache_invalidate')) {
+            opcache_invalidate($path, true);
+        }
+    }
+
+    /**
+     * Remove everything `optimize` wrote, so every discovery scans again.
+     *
+     * @return void
+     */
+    public function clearCache(): void
+    {
+        $files = glob($this->cachePath() . '/*.php');
+
+        foreach ($files === false ? [] : $files as $file) {
+            unlink($file);
+        }
+    }
+
+    /**
+     * The folder `optimize` writes into, beside the manifest.
+     *
+     * @return string
+     */
+    public function cachePath(): string
+    {
+        return $this->phpdotDir() . '/' . self::CACHE_DIR;
+    }
+
+    /**
+     * The manifest as a definitions provider reads it.
+     *
+     * @return ManifestInterface
+     */
+    public function loadedManifest(): ManifestInterface
+    {
+        return new LoadedManifest($this);
     }
 
     /**
@@ -262,6 +360,7 @@ final class PackageManager
     public function rebuild(): RebuildResult
     {
         $previouslyOwnedConfigs = $this->readPreviouslyOwnedConfigs();
+        $this->clearCache();
 
         $scanner = new PackageScanner();
         $scanResult = $scanner->scan($this->vendorPath, $this->exclude);
@@ -615,27 +714,176 @@ final class PackageManager
      *
      * @param string $package The package that ships the provider, for the error
      * @param string $provider The provider class the manifest names
-     * @param Configuration $config The application's configuration
+     * @param ConfigurationInterface $config The application's configuration
+     * @param ManifestInterface $manifest What the manifest knows
      *
      * @throws RuntimeException When the class is gone or is no provider
      *
      * @return array<string, mixed>
      */
-    private static function providedBy(string $package, string $provider, Configuration $config): array
+    private static function providedBy(string $package, string $provider, ConfigurationInterface $config, ManifestInterface $manifest): array
     {
-        if (!class_exists($provider) || !is_subclass_of($provider, DefinitionsProvider::class)) {
-            throw new RuntimeException("Package '{$package}' named the definitions provider '{$provider}' when the manifest was built and it is gone or no longer implements " . DefinitionsProvider::class . '. Rebuild the manifest.');
+        if (!class_exists($provider) || !is_subclass_of($provider, DefinitionsProviderInterface::class)) {
+            throw new RuntimeException("Package '{$package}' named the definitions provider '{$provider}' when the manifest was built and it is gone or no longer implements " . DefinitionsProviderInterface::class . '. Rebuild the manifest.');
         }
 
-        return $provider::definitions($config);
+        return $provider::definitions($config, $manifest);
     }
 
     /**
-     * The #[Definitions] providers the manifest names, by package, in package-name order.
+     * Record the package as the owner of every id it adds; an id another package already owns stops the load
+     * unless it is declared in `replaces` and that package is one this one requires.
+     *
+     * @param array<string, string> $owners Id => the package that defines it, updated in place
+     * @param string $package The package adding the definitions
+     * @param array<string, mixed> $added The definitions it adds
+     * @param list<string> $replaces The ids its provider declares it replaces
+     * @param list<string> $requires The phpdot packages it requires
+     *
+     * @throws RuntimeException When two packages define one id, or a declared replace replaces nothing
+     *
+     * @return void
+     */
+    private static function claim(array &$owners, string $package, array $added, array $replaces, array $requires): void
+    {
+        foreach ($replaces as $id) {
+            $owner = $owners[$id] ?? null;
+
+            if ($owner === null || $owner === $package || !in_array($owner, $requires, true)) {
+                throw new RuntimeException("Package '{$package}' declares it replaces '{$id}', which no package it requires defines.");
+            }
+        }
+
+        foreach (array_keys($added) as $id) {
+            $owner = $owners[$id] ?? null;
+
+            if ($owner !== null && $owner !== $package && !in_array($id, $replaces, true)) {
+                throw new RuntimeException("Packages '{$owner}' and '{$package}' both define '{$id}'. One id has one owner: remove one, or let '{$package}' declare it in #[Definitions(replaces: [...])] over a package it requires.");
+            }
+
+            $owners[$id] = $package;
+        }
+    }
+
+    /**
+     * The package that owns each id the generated definitions hold: its services, bindings and configs.
+     *
+     * @param array<string, array<mixed>> $packages The manifest's packages
+     *
+     * @return array<string, string>
+     */
+    private static function generatedOwners(array $packages): array
+    {
+        $owners = [];
+
+        foreach ($packages as $name => $info) {
+            foreach (['services', 'bindings', 'configs'] as $key) {
+                $entries = is_array($info[$key] ?? null) ? $info[$key] : [];
+
+                foreach (array_keys($entries) as $id) {
+                    if (is_string($id)) {
+                        $owners[$id] = $name;
+                    }
+                }
+            }
+        }
+
+        return $owners;
+    }
+
+    /**
+     * The packages in name order, each moved after every package it requires.
+     *
+     * @param array<string, array<mixed>> $packages
+     *
+     * @return list<string>
+     */
+    private static function inRequireOrder(array $packages): array
+    {
+        $names = array_keys($packages);
+        sort($names);
+        $ordered = [];
+        $visiting = [];
+
+        $visit = static function (string $name) use (&$visit, &$ordered, &$visiting, $packages): void {
+            if (in_array($name, $ordered, true) || isset($visiting[$name])) {
+                return;
+            }
+
+            $visiting[$name] = true;
+
+            foreach (self::requiresOf($packages[$name]) as $required) {
+                if (isset($packages[$required])) {
+                    $visit($required);
+                }
+            }
+
+            $ordered[] = $name;
+        };
+
+        foreach ($names as $name) {
+            $visit($name);
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * The phpdot packages a manifest entry says it requires.
+     *
+     * @param array<mixed> $info
+     *
+     * @return list<string>
+     */
+    private static function requiresOf(array $info): array
+    {
+        $requires = is_array($info['requires'] ?? null) ? $info['requires'] : [];
+
+        return array_values(array_filter($requires, is_string(...)));
+    }
+
+    /**
+     * A manifest entry's providers, each with the ids it declares it replaces.
+     *
+     * @param array<mixed> $info
      *
      * @return array<string, list<string>>
      */
-    private function manifestProviders(): array
+    private static function providersOf(array $info): array
+    {
+        $providers = [];
+        $entries = is_array($info['definitions'] ?? null) ? $info['definitions'] : [];
+
+        foreach ($entries as $class => $replaces) {
+            if (is_string($class)) {
+                $providers[$class] = is_array($replaces) ? array_values(array_filter($replaces, is_string(...))) : [];
+            }
+        }
+
+        return $providers;
+    }
+
+    /**
+     * A manifest entry's di.php, relative to the vendor directory, when it ships one.
+     *
+     * @param array<mixed> $info
+     *
+     * @return string|null
+     */
+    private static function diPathOf(array $info): string|null
+    {
+        $entry = $info['di'] ?? null;
+        $relative = is_array($entry) ? ($entry['path'] ?? null) : null;
+
+        return is_string($relative) ? $relative : null;
+    }
+
+    /**
+     * The manifest's packages, by name.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function manifestPackages(): array
     {
         $path = $this->manifestPath();
 
@@ -645,31 +893,15 @@ final class PackageManager
 
         $data = require $path;
         $packages = is_array($data) && is_array($data['packages'] ?? null) ? $data['packages'] : [];
-        $providers = [];
+        $byName = [];
 
         foreach ($packages as $name => $info) {
-            $classes = is_array($info) && is_array($info['definitions'] ?? null) ? $info['definitions'] : [];
-            $named = array_values(array_filter($classes, is_string(...)));
-
-            if (is_string($name) && $named !== []) {
-                $providers[$name] = $named;
+            if (is_string($name) && is_array($info)) {
+                $byName[$name] = $info;
             }
         }
 
-        ksort($providers);
-
-        return $providers;
-    }
-
-    /**
-     * The di.php files the manifest names, by package, in package-name order, each relative to
-     * the vendor directory.
-     *
-     * @return array<string, string>
-     */
-    private function manifestDiFiles(): array
-    {
-        return $this->manifestEntries('di');
+        return $byName;
     }
 
     /**

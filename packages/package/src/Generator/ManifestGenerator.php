@@ -192,10 +192,12 @@ final class ManifestGenerator
 
         $lines .= "            'translations' => " . var_export($translations, true) . ",\n";
 
+        $lines .= "            'requires' => " . $this->exportList($meta !== null ? $meta->requires : []) . ",\n";
+
         $lines .= "            'definitions' => [\n";
         foreach ($group as $scanned) {
             if ($scanned->definitions) {
-                $lines .= '                ' . var_export($scanned->class, true) . ",\n";
+                $lines .= '                ' . var_export($scanned->class, true) . ' => ' . $this->exportList($scanned->replaces) . ",\n";
             }
         }
         $lines .= "            ],\n";
@@ -203,6 +205,18 @@ final class ManifestGenerator
         $lines .= "        ],\n";
 
         return $lines;
+    }
+
+    /**
+     * A list of strings as a short array literal.
+     *
+     * @param list<string> $list
+     *
+     * @return string
+     */
+    private function exportList(array $list): string
+    {
+        return '[' . implode(', ', array_map(static fn(string $item): string => var_export($item, true), $list)) . ']';
     }
 
     /**

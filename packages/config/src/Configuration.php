@@ -19,11 +19,12 @@ use PHPdot\Config\Loader\ConfigLoader;
 use PHPdot\Config\Merger\ConfigMerger;
 use PHPdot\Config\Resolver\ConfigResolver;
 use PHPdot\Config\Util\Arr;
+use PHPdot\Contracts\Config\ConfigurationInterface;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionType;
 
-final class Configuration
+final class Configuration implements ConfigurationInterface
 {
     /**
      * @var array<string, int|float|string|bool|null> Flattened dot-notation map
@@ -405,6 +406,16 @@ final class Configuration
      * @return string The environment name
      */
     public function getEnvironment(): string
+    {
+        return $this->environment;
+    }
+
+    /**
+     * The environment the application runs in.
+     *
+     * @return string The environment name
+     */
+    public function environment(): string
     {
         return $this->environment;
     }

@@ -18,9 +18,9 @@ use PHPdot\Container\Attribute\Scoped;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Container\Attribute\Transient;
 use PHPdot\Container\Scope;
-use PHPdot\Package\Attribute\Definitions;
+use PHPdot\Contracts\Package\Definitions;
+use PHPdot\Contracts\Package\DefinitionsProviderInterface;
 use PHPdot\Package\Attribute\InstallHook;
-use PHPdot\Package\Contract\DefinitionsProvider;
 use PHPdot\Package\Contract\InstallHandler;
 use ReflectionClass;
 use ReflectionIntersectionType;
@@ -222,8 +222,9 @@ final class PackageScanner
         $installHook = $ref->getAttributes(InstallHook::class) !== []
             && $ref->implementsInterface(InstallHandler::class);
 
-        $definitions = $ref->getAttributes(Definitions::class) !== []
-            && $ref->implementsInterface(DefinitionsProvider::class);
+        $marks = $ref->getAttributes(Definitions::class);
+        $definitions = $marks !== [] && $ref->implementsInterface(DefinitionsProviderInterface::class);
+        $replaces = $definitions ? $marks[0]->newInstance()->replaces : [];
 
         $binds = [];
         foreach ($ref->getAttributes(Binds::class) as $attr) {
@@ -264,6 +265,7 @@ final class PackageScanner
             paramDescriptions: $paramDescriptions,
             inherit: $scope === Scope::SCOPED && $this->inherits($ref),
             definitions: $definitions,
+            replaces: $replaces,
             optionalParams: $configName === null ? $this->resolveOptionalParams($ref) : [],
             listensTo: $listensTo,
         );
@@ -553,12 +555,17 @@ final class PackageScanner
             $author = $authorEmail !== '' ? "{$authorName} <{$authorEmail}>" : $authorName;
         }
 
+        $requires = is_array($meta['require'] ?? null)
+            ? array_values(array_filter(array_keys($meta['require']), static fn(int|string $required): bool => is_string($required) && str_contains($required, '/')))
+            : [];
+
         return new PackageMeta(
             name: $name,
             description: $description,
             url: $url,
             author: $author,
             path: $path,
+            requires: $requires,
         );
     }
 

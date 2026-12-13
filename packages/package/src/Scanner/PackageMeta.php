@@ -21,6 +21,7 @@ final readonly class PackageMeta
      * @param string $url Package source URL
      * @param string $author Author formatted as "Name <email>"
      * @param string $path Absolute path of the package root; empty when it could not be resolved
+     * @param list<string> $requires The packages it requires
      */
     public function __construct(
         public string $name,
@@ -28,5 +29,6 @@ final readonly class PackageMeta
         public string $url = '',
         public string $author = '',
         public string $path = '',
+        public array $requires = [],
     ) {}
 }

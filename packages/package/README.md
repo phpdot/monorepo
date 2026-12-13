@@ -95,10 +95,10 @@ At boot time:
 ```php
 $manager = new PackageManager(__DIR__);
 $manager->load($builder, $config);
-// → binds Configuration::class to $config
+// → binds Configuration::class and ConfigurationInterface::class to $config
 // → requires vendor/phpdot/definitions.php
 // → $builder->addDefinitions($definitions)
-// → each package's di.php, then each #[Definitions] provider with $config
+// → each package's di.php and #[Definitions] provider, a package after the packages it requires
 ```
 
 Zero reflection at runtime. One `require`. OPcached.
@@ -335,9 +335,9 @@ manifest is rebuilt, never searched for at boot, and `PackageManager::load()` ad
 in this order — **a later one wins**:
 
 1. the definitions generated from attributes, for every package;
-2. each package's `di.php`, in package-name order;
-3. each package's `#[Definitions]` providers, in package-name order (below);
-4. whatever the application adds to the builder after `load()`.
+2. each package's `di.php`, then its `#[Definitions]` provider (below), a package after every package it
+   requires, otherwise in package-name order;
+3. whatever the application adds to the builder after `load()`.
 
 So a package's `di.php` may rebind one of its own attributed classes, and an application
 overrides any package by binding the same id, whatever the two lifetimes.
@@ -347,7 +347,7 @@ overrides any package by binding the same id, whatever the two lifetimes.
 | no `di.php` | the package contributes its attribute definitions only |
 | it does not return an array keyed by id | `RuntimeException` at rebuild, naming the package and the path |
 | it throws when required | `RuntimeException` at rebuild, naming the package, with the cause as `previous` |
-| two packages bind the same id | the later package name wins |
+| two packages bind the same id | `RuntimeException` at `load()`, naming both (one id has one owner) |
 | the application binds the same id | the application wins |
 | the package does not list `phpdot/container` in `require` or `require-dev` | never loaded |
 | a definition names a class that does not exist | fails when that id is first resolved |
@@ -362,33 +362,45 @@ The manifest records each file relative to the vendor directory, with the ids it
 ### Definitions from Configuration
 
 A `di.php` is a fixed array. When the ids themselves come from the application's configuration
-— one entry per connection named in `config/database.php` — a package ships a provider instead:
-a class marked `#[Definitions]` that implements `DefinitionsProvider`, one static method given the
-configuration `load()` received.
+— one entry per connection named in `config/database.php` — a package ships ONE provider instead:
+a class marked `#[Definitions]` that implements `DefinitionsProviderInterface`, both from
+phpdot/contracts, so the package needs phpdot/package in neither `require` nor `suggest`. Its one
+static method is given the configuration and the manifest:
 
 ```php
-use PHPdot\Config\Configuration;
-use PHPdot\Package\Attribute\Definitions;
-use PHPdot\Package\Contract\DefinitionsProvider;
+use PHPdot\Contracts\Config\ConfigurationInterface;
+use PHPdot\Contracts\Package\Definitions;
+use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\ManifestInterface;
 
 #[Definitions]
-final class DatabaseDefinitions implements DefinitionsProvider
+final class DatabaseDefinitions implements DefinitionsProviderInterface
 {
-    public static function definitions(Configuration $config): array
+    public static function definitions(ConfigurationInterface $config, ManifestInterface $manifest): array
     {
         // one definition per name in $config->section('database')['connections']
     }
 }
 ```
 
+The manifest gives a provider what only the build knows: `translationPaths()`, the services that
+`implementing()` a type, and what `optimize` `cached()` for a discovery (null: scan).
+
 The scan lists the provider in the manifest; `load()` calls it on every boot, so a name added to
-the configuration is bound without a rebuild. Its definitions come after the attributes and every
-`di.php`, and the application's own still win.
+the configuration is bound without a rebuild. The application's own definitions still win.
+
+**One id has one owner.** A provider (or `di.php`) that defines an id another package defines —
+an attribute binding, a service, a config, another provider's entry — stops `load()` naming both.
+The one exception is declared: `#[Definitions(replaces: [Router::class])]` lets a provider replace
+ids of a package it requires; that package's provider runs first. A declared id that no required
+package defines stops the load too.
 
 | Condition | What happens |
 |---|---|
-| marked `#[Definitions]` without implementing `DefinitionsProvider` | not listed, never called |
+| marked `#[Definitions]` without implementing `DefinitionsProviderInterface` | not listed, never called |
 | the class is gone since the rebuild | `RuntimeException` at `load()`, naming the package: rebuild the manifest |
+| two packages define one id, undeclared | `RuntimeException` at `load()`, naming both |
+| `replaces` names an id no required package defines | `RuntimeException` at `load()` |
 | the application binds an id the provider returns | the application wins |
 
 ### Package Translations
@@ -629,7 +641,7 @@ For `#[Config]` classes, the scanner parses `@param` PHPDoc descriptions from th
 | `#[Config('name')]` | class | Singleton, hydrated from `config/{name}.php` via `Configuration::dto()` |
 | `#[Binds(Interface::class)]` | class | Registers as default for interface (repeatable). Bakes into `definitions.php` — no separate scaffold file. Needs a scope attribute; one id has one `#[Binds]` across all packages. |
 | `#[InstallHook]` | class | Discovered and run once at install (after configs are generated). The class must implement `InstallHandler`. Not a container service. |
-| `#[Definitions]` | class | Called by `load()` with the configuration; returns definitions by id. The class must implement `DefinitionsProvider`. Not a container service. |
+| `#[Definitions]` (phpdot/contracts) | class | Called by `load()` with the configuration and the manifest; returns definitions by id. The class must implement `DefinitionsProviderInterface`. `replaces` lists ids of a required package it replaces. Not a container service. |
 
 ---
 

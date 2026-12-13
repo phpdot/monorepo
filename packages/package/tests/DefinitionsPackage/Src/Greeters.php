@@ -12,18 +12,18 @@ declare(strict_types=1);
 
 namespace PHPdot\Package\Tests\DefinitionsPackage\Src;
 
-use PHPdot\Config\Configuration;
-
 use function PHPdot\Container\singleton;
 
-use PHPdot\Package\Attribute\Definitions;
-use PHPdot\Package\Contract\DefinitionsProvider;
+use PHPdot\Contracts\Config\ConfigurationInterface;
+use PHPdot\Contracts\Package\Definitions;
+use PHPdot\Contracts\Package\DefinitionsProviderInterface;
+use PHPdot\Contracts\Package\ManifestInterface;
 use PHPdot\Package\Tests\DiPackage\Src\Greeter;
 
 #[Definitions]
-final class Greeters implements DefinitionsProvider
+final class Greeters implements DefinitionsProviderInterface
 {
-    public static function definitions(Configuration $config): array
+    public static function definitions(ConfigurationInterface $config, ManifestInterface $manifest): array
     {
         $definitions = [];
         $first = true;
