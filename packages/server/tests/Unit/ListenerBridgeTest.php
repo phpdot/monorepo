@@ -7,6 +7,8 @@ namespace PHPdot\Server\Tests\Unit;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Server\Attribute\ServerListener;
 use PHPdot\Server\Config\ServerConfig;
+use PHPdot\Server\Event\LifecycleEventRegistry;
+use PHPdot\Server\Event\ServerStarting;
 use PHPdot\Server\Event\WorkerExiting;
 use PHPdot\Server\Event\WorkerStarted;
 use PHPdot\Server\Exception\ServerException;
@@ -102,6 +104,30 @@ final class ListenerBridgeTest extends TestCase
         self::assertCount(1, $this->tracer->logs, 'the isolated failure must be logged exactly once');
         self::assertSame(['http', 'error', 'server.listener_failed'], [$this->tracer->logs[0]['channel'], $this->tracer->logs[0]['level'], $this->tracer->logs[0]['message']]);
         self::assertSame([ThrowingProbe::class, WorkerStarted::class, 'listener exploded'], array_values($this->tracer->logs[0]['context']));
+    }
+
+    #[Test]
+    public function serverStartingReachesItsListenerBeforeTheFork(): void
+    {
+        $bridge = new ListenerBridge($this->container(), routes: [ServerStarting::class => [StartingProbe::class]]);
+        $server = new Server(Services::traced(), new ServerConfig(workerNum: 1));
+        $events = new LifecycleEventRegistry();
+        $events->subscribe($bridge);
+
+        $events->beforeStart($server);
+
+        self::assertSame(['starting'], self::$calls);
+    }
+
+    #[Test]
+    public function aThrowingServerStartingListenerStopsTheStart(): void
+    {
+        $bridge = new ListenerBridge($this->container(), routes: [ServerStarting::class => [ThrowingStartingProbe::class]]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('the table could not be made');
+
+        $bridge->onBeforeStart(new Server(Services::traced(), new ServerConfig(workerNum: 1)));
     }
 
     #[Test]
@@ -207,5 +233,23 @@ final class BrokenProbe
     public function handle(WorkerStarted $event): void
     {
         ListenerBridgeTest::$calls[] = 'broken';
+    }
+}
+
+#[ServerListener]
+final class StartingProbe
+{
+    public function __invoke(ServerStarting $event): void
+    {
+        ListenerBridgeTest::$calls[] = 'starting';
+    }
+}
+
+#[ServerListener]
+final class ThrowingStartingProbe
+{
+    public function __invoke(ServerStarting $event): void
+    {
+        throw new RuntimeException('the table could not be made');
     }
 }

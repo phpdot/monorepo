@@ -22,6 +22,7 @@ namespace PHPdot\Server\Event;
 use PHPdot\Server\Contract\OnAfterReloadInterface;
 use PHPdot\Server\Contract\OnBeforeReloadInterface;
 use PHPdot\Server\Contract\OnBeforeShutdownInterface;
+use PHPdot\Server\Contract\OnBeforeStartInterface;
 use PHPdot\Server\Contract\OnManagerStartInterface;
 use PHPdot\Server\Contract\OnManagerStopInterface;
 use PHPdot\Server\Contract\OnShutdownInterface;
@@ -80,6 +81,22 @@ final class LifecycleEventRegistry
      *
      * @return void
      */
+    /**
+     * Tell every listener the server is about to fork its workers; called by Server::start() just before Swoole starts.
+     *
+     * @param Server $server
+     *
+     * @return void
+     */
+    public function beforeStart(Server $server): void
+    {
+        foreach ($this->listeners as $listener) {
+            if ($listener instanceof OnBeforeStartInterface) {
+                $listener->onBeforeStart($server);
+            }
+        }
+    }
+
     public function register(SwooleServer $master, Server $server): void
     {
         $listeners = $this->listeners;

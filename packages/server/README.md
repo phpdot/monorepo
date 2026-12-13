@@ -226,6 +226,10 @@ form instead: mark a class `#[ServerListener]`, declare ONE `__invoke` whose par
 the lifecycle event it wants, and drop it anywhere under a discovered path — no registration,
 no subscription call:
 
+`ServerStarting` is the one moment before the fork, in the master: what a listener builds there (a
+`Swoole\Table`) is shared by every worker. Its listener and what it loads are frozen into every worker
+generation, so only package code listens to it, and a throwing listener stops the start.
+
 ```php
 use PHPdot\Server\Attribute\ServerListener;
 use PHPdot\Server\Event\WorkerStarted;
@@ -315,8 +319,8 @@ Health endpoints are the APPLICATION's responsibility (a route like any other �
 balancers speak HTTP, so the framework answers them; dot ships a `HealthController` on
 `/healthz`). Reaching app code at all proves process, workers, routing, and kernel.
 
-With `phpdot/redis` installed (a soft, optional coupling — the redis package knows nothing of
-the server), the `Cluster` heartbeat publishes this node into a Redis registry every 5s with a
+With `'cluster' => true` in `config/server/master.php` (it needs `phpdot/redis`, and the boot stops
+without it; the redis package knows nothing of the server), the `Cluster` heartbeat publishes this node into a Redis registry every 5s with a
 15s TTL: `node_id` (configured, or derived `hostname:port`), the master pid, uptime, and the
 stats snapshot. `server:cluster:status` renders every node — `●` fresh, `○` stale with "last
 seen Ns ago" — and dead nodes simply expire off the table. Registry writes are best-effort:
@@ -358,6 +362,8 @@ them directly.
 | `maxWaitTime` | `3` | drain seconds on reload/shutdown |
 | `stopTimeout` | `15` | seconds `server:stop` waits before escalating to SIGKILL |
 | `nodeId` | `''` | cluster identity; empty derives `hostname:httpPort` |
+| `cluster` | `false` | publish this node into the Redis cluster registry (needs phpdot/redis) |
+| `clusterConnection` | `null` | the named Redis connection the registry lives on; null for Redis's default |
 | `orphanWatchdog` | `true` | reap the tree if the master dies ungracefully |
 | `hookFlags` | `SWOOLE_HOOK_ALL` | coroutine runtime hooks |
 | `daemonize`, `pidFile`, `logFile`, `logLevel` | — | daemon / logging |
@@ -371,6 +377,14 @@ workers), `http2`, `httpCompression` (+ level and min length), the
 `staticHandler` (+ `documentRoot`, `staticHandlerLocations`), and the `ssl*` fields
 (cert/key/CA, peer verification, protocols, ciphers). The server serves no operational
 endpoints — health routes are the application's (see below).
+
+Static files: `staticHandler => true` with `documentRoot` set to the project's `public/` and NO
+`staticHandlerLocations` serves every file under it, and hands every other path (`/`, a folder, a missing
+file) to the application; a path climbing out of the root is never read from disk (`StaticFilesTest`). Leave
+the list empty: adding a file to `public/` then needs nothing else. Keep no PHP or secret file in the root.
+
+The start command serves the container id `server.handler`: by default the project's
+`RequestHandlerInterface`, which a package wrapping it (routing-rt's WebSocket adapter) replaces in its provider.
 
 **`TcpServerConfig`** (`#[Config('server.tcp')]`) — `enabled` (off by default), `host`, `port`,
 `sockType`, `framing`, and the framing parameters (`packageEof`, `packageLengthType`,

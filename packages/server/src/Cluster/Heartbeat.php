@@ -108,15 +108,11 @@ final class Heartbeat
      */
     public function __invoke(WorkerStarted $event): void
     {
-        if ($event->workerId !== 0 || !class_exists(\PHPdot\Redis\RedisConnection::class)) {
+        if ($event->workerId !== 0 || !$this->master->cluster) {
             return;
         }
 
-        $config = $this->container->get(\PHPdot\Redis\Config\RedisConfig::class);
-
-        if (!$config instanceof \PHPdot\Redis\Config\RedisConfig) {
-            return;
-        }
+        $config = self::settings($this->container, $this->master);
 
         /*
          * A BOUNDED copy: the host's read timeout is its business, but this
@@ -306,5 +302,26 @@ final class Heartbeat
         }
 
         return (string) gethostname() . ':' . $http->port;
+    }
+
+    /**
+     * The settings of the Redis connection the registry lives on: `clusterConnection`, or Redis's default.
+     *
+     * @param ContainerInterface $container
+     * @param ServerConfig $master
+     *
+     * @throws \RuntimeException When the container does not give the Redis connections config
+     *
+     * @return \PHPdot\Redis\Config\RedisConfig
+     */
+    public static function settings(ContainerInterface $container, ServerConfig $master): \PHPdot\Redis\Config\RedisConfig
+    {
+        $redis = $container->get(\PHPdot\Redis\Config\RedisConnectionsConfig::class);
+
+        if (!$redis instanceof \PHPdot\Redis\Config\RedisConnectionsConfig) {
+            throw new \RuntimeException('The container did not give the Redis connections config.');
+        }
+
+        return $redis->settings($master->clusterConnection ?? $redis->default);
     }
 }

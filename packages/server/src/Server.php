@@ -192,6 +192,8 @@ final class Server implements ServerInterface
             \Swoole\Runtime::enableCoroutine($this->config->hookFlags);
         }
 
+        $this->events->beforeStart($this);
+
         $swoole->start();
     }
 

@@ -43,7 +43,7 @@ if ($port <= 0) {
 
 $factory = new ResponseFactory();
 
-$master = new ServerConfig(workerNum: 2, hookFlags: SWOOLE_HOOK_ALL);
+$master = new ServerConfig(workerNum: 2, hookFlags: SWOOLE_HOOK_ALL, cluster: true);
 $http = new HttpServerConfig(host: '127.0.0.1', port: $port);
 
 $handler = new class ($factory) implements RequestHandlerInterface, SseHandlerInterface, WebSocketHandlerInterface {
@@ -120,13 +120,13 @@ $container = new class ($redisPort) implements Psr\Container\ContainerInterface 
 
     public function get(string $id): object
     {
-        if ($id === \PHPdot\Redis\Config\RedisConfig::class) {
-            return new \PHPdot\Redis\Config\RedisConfig(
-                host: '127.0.0.1',
-                port: $this->redisPort,
-                timeout: 1.0,
-                readTimeout: 1.0,
-            );
+        if ($id === \PHPdot\Redis\Config\RedisConnectionsConfig::class) {
+            return new \PHPdot\Redis\Config\RedisConnectionsConfig(connections: ['default' => [
+                'host' => '127.0.0.1',
+                'port' => $this->redisPort,
+                'timeout' => 1.0,
+                'readTimeout' => 1.0,
+            ]]);
         }
 
         throw new RuntimeException("Service '{$id}' not found.");
@@ -134,7 +134,7 @@ $container = new class ($redisPort) implements Psr\Container\ContainerInterface 
 
     public function has(string $id): bool
     {
-        return $id === \PHPdot\Redis\Config\RedisConfig::class;
+        return $id === \PHPdot\Redis\Config\RedisConnectionsConfig::class;
     }
 };
 

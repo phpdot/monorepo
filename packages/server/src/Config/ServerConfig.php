@@ -68,6 +68,9 @@ final class ServerConfig
      *                             Both modes; one lightweight user process.
      * @param int $hookFlags Swoole\Runtime::enableCoroutine() flags (SWOOLE_HOOK_ALL by default).
      * @param array<string,mixed> $rawSettings Extra Swoole settings merged underneath the typed ones.
+     * @param bool $cluster Register this node in the cluster registry (a Redis heartbeat) so `cluster:status` sees it.
+     *                      Off by default: a single server needs nothing outside.
+     * @param string|null $clusterConnection The Redis connection the registry lives on; null for Redis's default.
      */
     public function __construct(
         public readonly int|null $workerNum = null,
@@ -91,6 +94,8 @@ final class ServerConfig
         public readonly bool $orphanWatchdog = true,
         public readonly int $hookFlags = SWOOLE_HOOK_ALL,
         public readonly array $rawSettings = [],
+        public readonly bool $cluster = false,
+        public readonly string|null $clusterConnection = null,
     ) {
         if ($this->workerNum !== null && $this->workerNum < 1) {
             throw new ServerException('workerNum must be >= 1 (or null for swoole_cpu_num()).');

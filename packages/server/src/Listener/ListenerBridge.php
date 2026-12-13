@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * ListenerBridge — delivers server lifecycle moments to #[ServerListener]
  * classes. Subscribed to the LifecycleEventRegistry through the typed On*
- * SPI like any transport; routes each typed event (ServerStarted,
+ * SPI like any transport; routes each typed event (ServerStarting, ServerStarted,
  * WorkerStarted, WorkerExiting, ServerShutdown) to the listeners routed to
  * it. Routes arrive as pure strings from the boot-time subprocess scan
  * (ListenerScan) — this class must never reflect a listener, because it
@@ -22,12 +22,14 @@ declare(strict_types=1);
 
 namespace PHPdot\Server\Listener;
 
+use PHPdot\Server\Contract\OnBeforeStartInterface;
 use PHPdot\Server\Contract\OnShutdownInterface;
 use PHPdot\Server\Contract\OnStartInterface;
 use PHPdot\Server\Contract\OnWorkerExitInterface;
 use PHPdot\Server\Contract\OnWorkerStartInterface;
 use PHPdot\Server\Event\ServerShutdown;
 use PHPdot\Server\Event\ServerStarted;
+use PHPdot\Server\Event\ServerStarting;
 use PHPdot\Server\Event\WorkerExiting;
 use PHPdot\Server\Event\WorkerStarted;
 use PHPdot\Server\Server;
@@ -36,6 +38,7 @@ use Psr\Container\ContainerInterface;
 use Throwable;
 
 final class ListenerBridge implements
+    OnBeforeStartInterface,
     OnStartInterface,
     OnWorkerStartInterface,
     OnWorkerExitInterface,
@@ -65,6 +68,16 @@ final class ListenerBridge implements
     /**
      * @inheritDoc
      */
+    /**
+     * Unlike every other moment, a failure here stops the start: what the listener builds must exist before the fork.
+     *
+     * @throws Throwable What the listener threw
+     */
+    public function onBeforeStart(Server $server): void
+    {
+        $this->dispatch(new ServerStarting($server), fatal: true);
+    }
+
     public function onStart(Server $server): void
     {
         $this->dispatch(new ServerStarted($server));
@@ -101,7 +114,7 @@ final class ListenerBridge implements
      *
      * @return void
      */
-    private function dispatch(object $event): void
+    private function dispatch(object $event, bool $fatal = false): void
     {
         foreach ($this->routes[$event::class] ?? [] as $class) {
             try {
@@ -119,6 +132,10 @@ final class ListenerBridge implements
 
                 $listener($event);
             } catch (Throwable $e) {
+                if ($fatal) {
+                    throw $e;
+                }
+
                 BoundTracer::of($this->container)->channel('http')->error('server.listener_failed', ['listener' => $class, 'event' => $event::class, 'error' => $e->getMessage()]);
             }
         }

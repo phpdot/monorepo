@@ -18,6 +18,7 @@ namespace PHPdot\Server\Cli;
 
 use PHPdot\Console\Command;
 use PHPdot\Server\Cluster\Heartbeat;
+use PHPdot\Server\Config\ServerConfig;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Helper\Table;
@@ -35,9 +36,11 @@ final class ClusterStatusCommand extends Command
      * lazily so listing commands never requires redis to be installed.
      *
      * @param ContainerInterface $container Resolves the registry connection on execute
+     * @param ServerConfig $master Says whether the registry is on, and on which Redis connection
      */
     public function __construct(
         private readonly ContainerInterface $container,
+        private readonly ServerConfig $master,
     ) {
         parent::__construct();
     }
@@ -47,14 +50,14 @@ final class ClusterStatusCommand extends Command
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        if (!class_exists(\PHPdot\Redis\RedisConnection::class)) {
-            $this->error($output, 'Cluster visibility needs the registry: composer require phpdot/redis.');
+        if (!$this->master->cluster) {
+            $this->error($output, "The cluster registry is off: set 'cluster' => true in config/server/master.php (it needs phpdot/redis).");
 
             return self::FAILURE;
         }
 
         try {
-            $redis = $this->container->get(\PHPdot\Redis\RedisConnection::class);
+            $redis = $this->container->get(\PHPdot\Redis\Config\RedisConnectionsConfig::id($this->master->clusterConnection));
 
             if (!$redis instanceof \PHPdot\Redis\RedisConnection) {
                 throw new \RuntimeException('container did not return a RedisConnection');

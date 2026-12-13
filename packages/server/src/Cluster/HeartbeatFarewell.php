@@ -49,18 +49,12 @@ final class HeartbeatFarewell
      */
     public function __invoke(ServerShutdown $event): void
     {
-        if (!class_exists(\PHPdot\Redis\RedisConnection::class)) {
+        if (!$this->master->cluster) {
             return;
         }
 
         try {
-            $config = $this->container->get(\PHPdot\Redis\Config\RedisConfig::class);
-
-            if (!$config instanceof \PHPdot\Redis\Config\RedisConfig) {
-                return;
-            }
-
-            $redis = new \PHPdot\Redis\RedisConnection($config);
+            $redis = new \PHPdot\Redis\RedisConnection(Heartbeat::settings($this->container, $this->master));
 
             if (!$redis->isConnected()) {
                 $redis->connect();

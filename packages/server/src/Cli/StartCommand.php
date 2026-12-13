@@ -20,6 +20,7 @@ declare(strict_types=1);
 namespace PHPdot\Server\Cli;
 
 use PHPdot\Console\Command;
+use PHPdot\Container\Attribute\Inject;
 use PHPdot\Server\BootId;
 use PHPdot\Server\Config\HttpServerConfig;
 use PHPdot\Server\Config\ServerConfig;
@@ -27,6 +28,7 @@ use PHPdot\Server\Config\TcpServerConfig;
 use PHPdot\Server\Config\WatchConfig;
 use PHPdot\Server\Exception\ServerException;
 use PHPdot\Server\Process\ProcessController;
+use PHPdot\Server\ServerDefinitions;
 use PHPdot\Server\ServerFactory;
 use PHPdot\Server\Watch\FileWatcher;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -46,7 +48,7 @@ final class StartCommand extends Command
      * Create the command over the factory, handler, and process controller.
      *
      * @param ServerFactory $factory Assembles the configured server
-     * @param RequestHandlerInterface $handler The application's request handler
+     * @param RequestHandlerInterface $handler The root handler: `server.handler`, the application's pipeline unless a package wraps it
      * @param ProcessController $process Pid-file management
      * @param ServerConfig $master The master configuration
      * @param HttpServerConfig $http HTTP transport configuration (banner)
@@ -57,6 +59,7 @@ final class StartCommand extends Command
      */
     public function __construct(
         private readonly ServerFactory $factory,
+        #[Inject(ServerDefinitions::HANDLER)]
         private readonly RequestHandlerInterface $handler,
         private readonly ProcessController $process,
         private readonly ServerConfig $master,
