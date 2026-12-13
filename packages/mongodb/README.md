@@ -2,8 +2,8 @@
 
 A resilient MongoDB client built on the official [`mongodb/mongodb`](https://www.mongodb.com/docs/php-library/current/)
 library and `ext-mongodb`. It adds fluent CRUD builders, a `Document` object over raw BSON, a typed
-exception hierarchy translated from driver errors, optional query logging, and a connector so
-[phpdot/pool](https://github.com/phpdot/pool) can hold and recycle connections.
+exception hierarchy translated from driver errors and optional query logging. Under Swoole it blocks the worker:
+one client per worker, never pooled (see "Under Swoole: blocking").
 
 ## Table of Contents
 
@@ -109,28 +109,29 @@ typed hierarchy — `AuthenticationException`, `ConnectionException`, `TimeoutEx
 `DuplicateKeyException`, `BulkWriteException`, `ValidationException`, and more — all extending the
 package's `MongoException`.
 
-### Pooling
+### Under Swoole: blocking
 
-`MongoConnector` adapts a `MongoConnection` to `phpdot/pool`'s `ConnectorInterface`, so a pool can build,
-health-check, and recycle connections — one connection per coroutine.
+`MongoConnection` is one per worker (`#[Singleton]`), never pooled. ext-mongodb's libmongoc opens its own sockets,
+which Swoole's coroutine hooks do not reach, so every MongoDB call stops the whole worker until it answers (proven
+by `tests/Integration/SwooleBlockingTest.php`); a pool of clients would buy no concurrency, and libmongoc already
+pools connections inside the client. Use MongoDB in commands, queue workers and scheduled jobs, not on hot HTTP
+paths.
 
 ## Architecture
 
 `MongoConnection` owns a `MongoDB\Client` and drives its lifecycle (backoff connect, ping, exception
 translation). `Database` and `Collection` expose the fluent API; the query builders compile to the
-options the underlying library accepts. `MongoConnector` bridges to `phpdot/pool`.
+options the underlying library accepts.
 
 ```mermaid
 graph TD
-    APP["Application / phpdot/pool"]
-    CONNECTOR["MongoConnector<br/><br/>Contracts Pool ConnectorInterface"]
+    APP["Application"]
     CONN["MongoConnection<br/><br/>lifecycle, backoff reconnect,<br/>exception translation, query log"]
     DB["Database → Collection<br/><br/>Find / Update / Delete builders,<br/>Document over BSON"]
     CONFIG["MongoConfig<br/><br/>hosts, topology, timeouts<br/>(#[Config('mongodb')])"]
     LIB["mongodb/mongodb + ext-mongodb<br/><br/>MongoDB\\Client, MongoDB\\Driver\\*"]
 
-    APP --> CONNECTOR
-    CONNECTOR --> CONN
+    APP --> CONN
     CONFIG --> CONN
     CONN --> DB
     DB --> LIB

@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Resilient MongoDB connection with auto-reconnect and exponential backoff.
+ * Resilient MongoDB connection with auto-reconnect and exponential backoff. One per worker: libmongoc opens its own
+ * sockets, which Swoole's hooks do not reach, so every call blocks the worker and a pool would buy nothing; libmongoc
+ * keeps its own connection pool inside the client.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -13,10 +15,12 @@ namespace PHPdot\MongoDB;
 
 use MongoDB\Client;
 use MongoDB\Database;
+use PHPdot\Container\Attribute\Singleton;
 use PHPdot\MongoDB\Config\MongoConfig;
 use PHPdot\MongoDB\Exception\AuthenticationException;
 use PHPdot\MongoDB\Exception\ConnectionException;
 
+#[Singleton]
 final class MongoConnection
 {
     private null|Client $client = null;
