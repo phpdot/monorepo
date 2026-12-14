@@ -226,9 +226,10 @@ abstract class SessionRegistryContract extends TestCase
             new SocketIdentity('guest'),
             new SocketIdentity('odd', ['session' => 7]),
         ]);
-        sort($revoked);
+        $ids = array_map(static fn(SocketIdentity $identity): string => $identity->id, $revoked);
+        sort($ids);
 
-        self::assertSame(['bob', 'cy'], $revoked, 'an identity that names no session is not judged');
+        self::assertSame(['bob', 'cy'], $ids, 'an identity that names no session is not judged');
     }
 
     protected static function laptop(): Device

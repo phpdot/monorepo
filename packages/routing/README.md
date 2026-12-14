@@ -185,6 +185,10 @@ onto the configured host — the request's own `Host` never reaches it.
 
 ## Architecture
 
+Route providers are mounted through `Router::provide($provider)`, which calls the provider's `routes()`. A router
+that knows more kinds of route overrides it to ask the provider for those too (phpdot/routing-rt asks a
+`SocketRouteProviderInterface` for its socket routes).
+
 Registered routes are compiled by `RouteCompiler` into segment sequences and inserted into a trie. On
 each request `TrieMatcher` walks the trie by path segment, producing a `RouteMatch` (or a
 `MethodNotAllowed` when the path exists under a different method). `Router` then runs the route's PSR-15

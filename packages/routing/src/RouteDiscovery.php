@@ -90,7 +90,7 @@ final class RouteDiscovery
             }
 
             $before = $this->surface($router);
-            $provider->routes($router);
+            $router->provide($provider);
 
             foreach (array_diff($this->surface($router), $before) as $route) {
                 $this->provenance[$route] = $class;

@@ -38,18 +38,18 @@ final readonly class SessionStanding implements SocketStandingInterface
             $session = $identity->attribute(self::ATTRIBUTE);
 
             if (is_string($session) && $session !== '') {
-                $bySession[$session][] = $identity->id;
+                $bySession[$session][] = $identity;
             }
         }
 
         $revoked = [];
 
         foreach ($this->registry->ended(array_map(strval(...), array_keys($bySession))) as $session) {
-            foreach ($bySession[$session] ?? [] as $id) {
-                $revoked[$id] = true;
+            foreach ($bySession[$session] ?? [] as $identity) {
+                $revoked[] = $identity;
             }
         }
 
-        return array_map(strval(...), array_keys($revoked));
+        return $revoked;
     }
 }

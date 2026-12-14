@@ -20,6 +20,7 @@ use PHPdot\Routing\Compiler\PatternRegistry;
 use PHPdot\Routing\Compiler\RouteCompiler;
 use PHPdot\Routing\Contract\ControllerInterface;
 use PHPdot\Routing\Contract\MatcherInterface;
+use PHPdot\Routing\Contract\RouteProviderInterface;
 use PHPdot\Routing\Exception\RoutingException;
 use PHPdot\Routing\Generator\UrlGenerator;
 use PHPdot\Routing\Matcher\MethodNotAllowed;
@@ -578,6 +579,15 @@ class Router implements RequestHandlerInterface
         }
 
         return $map;
+    }
+
+    /**
+     * Adds what one provider registers. A router that knows more kinds of route than this one asks the provider
+     * for those too, so every provider is mounted through here.
+     */
+    public function provide(RouteProviderInterface $provider): void
+    {
+        $provider->routes($this);
     }
 
     /**

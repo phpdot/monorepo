@@ -17,6 +17,7 @@ use PHPdot\Routing\Contract\RouteProviderInterface;
 use PHPdot\Routing\Exception\RoutingException;
 use PHPdot\Routing\RouteDiscovery;
 use PHPdot\Routing\Router;
+use PHPdot\Routing\Tests\Stubs\ProvidingRouter;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -36,6 +37,18 @@ final class RouteDiscoveryTest extends TestCase
 
         self::assertContains('/alpha', $patterns);
         self::assertContains('/zulu', $patterns);
+    }
+
+    #[Test]
+    public function everyProviderIsMountedThroughTheRoutersProvideSoARouterThatKnowsMoreCanAskForMore(): void
+    {
+        $container = $this->container(['DuplicateNameRoutes']);
+        $router = new ProvidingRouter($container, new ResponseFactory());
+
+        new RouteDiscovery(container: $container)->mount($router, [self::PROVIDERS]);
+
+        self::assertSame(['/zulu', '/alpha'], array_column($router->list(), 'pattern'));
+        self::assertCount(3, $router->provided);
     }
 
     #[Test]
