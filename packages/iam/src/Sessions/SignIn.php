@@ -169,25 +169,33 @@ final readonly class SignIn implements RememberedSignInInterface
     /**
      * Signs this browser out: its registered session, and for the identity its other sessions and
      * remember tokens on this device. The device stays known; forgetting it is SignedInDevices::signOut().
+     * Answers the ids of the sessions it ended, for closing what hangs on them (their sockets).
+     *
+     * @return list<string>
      */
-    public function leave(string $reason = 'signed_out'): void
+    public function leave(string $reason = 'signed_out'): array
     {
         $identity = $this->authenticator->current();
         $registered = $this->current();
         $device = $this->scope->current()?->id;
 
+        $ended = [];
+
         if ($registered !== null) {
             $this->registry->end($registered, $reason);
+            $ended[] = $registered;
         }
 
         if ($identity !== null && $device !== null) {
-            $this->devices->leave((string) $identity->id(), $identity->type(), $device, $reason);
+            $ended = [...$ended, ...$this->devices->leave((string) $identity->id(), $identity->type(), $device, $reason)];
         }
 
         $this->session->remove(self::SESSION_KEY);
         $this->authenticator->deauthenticate();
         $this->scope->acting(null, null);
         $this->tracer()?->channel('security')->info('signout.done', ['identity_id' => $identity === null ? null : (string) $identity->id()]);
+
+        return array_values(array_unique($ended));
     }
 
     private function tracer(): TracerInterface|null

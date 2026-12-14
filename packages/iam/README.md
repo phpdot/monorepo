@@ -283,7 +283,8 @@ $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed')
 - `Sessions\SessionStanding` answers the realtime `SocketStandingInterface` from the registry; a socket names its
   session in the identity attribute `session`.
 - **Signing out keeps the device known.** `Sessions\SignIn::leave()` ends this browser's session and, on this device,
-  the identity's other sessions and remember tokens; the next sign-in here asks for no code. Forgetting a device at
+  the identity's other sessions and remember tokens; the next sign-in here asks for no code. It answers the ids of
+  the sessions it ended, so what hangs on them (their sockets) can be closed at once. Forgetting a device at
   once is `signOut()` (from the list of devices) and `signOutAll()`.
 - **A known device is one used lately.** Every full sign-in and every remembered return stamps the device used;
   `KnownDevices::knows()` is true only for a device not forgotten and used within `knownDeviceDays` (90). It is

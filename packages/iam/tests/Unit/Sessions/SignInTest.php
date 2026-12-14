@@ -332,8 +332,14 @@ final class SignInTest extends TestCase
         $device = (string) $this->scope->current()?->id;
         $cookie = (string) $this->remember->issue('ada', 'user', $device, $registered);
         $elsewhere = $this->registry->open('ada', 'user', new Device('11111111-1111-4111-8111-111111111111'), 'token-2', 'password', 7200);
+        $sameDevice = $this->registry->open('ada', 'user', new Device($device), 'token-3', 'password', 7200);
 
-        $this->signIn->leave();
+        $ended = $this->signIn->leave();
+        sort($ended);
+        $expected = [$registered, $sameDevice];
+        sort($expected);
+
+        self::assertSame($expected, $ended, 'it answers the sessions it ended, so their sockets can close; never another device\'s');
 
         self::assertSame('signed_out', $this->registry->find($registered)?->revokedReason);
         self::assertNull($this->remember->proved($cookie));
@@ -342,8 +348,7 @@ final class SignInTest extends TestCase
         self::assertSame([null, null, null], [$this->authenticator->current(), $this->signIn->current(), $this->scope->session()]);
         self::assertSame('signout.done', $this->tracer->logs[1]['message']);
 
-        $this->signIn->leave();
-
+        self::assertSame([], $this->signIn->leave());
         self::assertNull($this->signIn->current(), 'signing out twice is harmless');
     }
 
