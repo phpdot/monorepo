@@ -51,6 +51,7 @@ $id    = To::uuid($args['id'] ?? null);               // null unless a lowercase
 | `uuids($value)` | The UUIDs named by `a`, `a,b` or `[a, b]`, lowercased, each once |
 | `id($value)` | An integer as it is, anything else as text |
 | `integers($value)` | The positive integers named by `3`, `3,7` or `[3, 7]`, each once |
+| `instant($value)` | An instant (a `DateTimeInterface`, or ISO-8601 / database text with any offset; no offset is UTC) written ISO-8601 in UTC with microseconds, always 27 characters (`2026-12-15T09:00:00.000000Z`); `null` when it is not one, a date that does not exist included |
 
 An array or an object that is not `Stringable` is never read as a string: `To::string(['x'])` is the
 default, so `email[]=x` cannot pass as an email address.

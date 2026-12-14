@@ -12,11 +12,26 @@ declare(strict_types=1);
 
 namespace PHPdot\Cast;
 
+use DateTimeImmutable;
+use DateTimeInterface;
+use DateTimeZone;
+use Exception;
 use Stringable;
 
 final class To
 {
     private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';
+
+    /**
+     * An instant as written by ISO-8601 or a database: a date, a time to the minute or finer, an optional offset.
+     */
+    private const string WRITTEN_INSTANT = '/^\d{4}-\d{2}-\d{2}[T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-](0\d|1[0-4])(:?[0-5]\d)?)?$/Di';
+
+    /**
+     * How an instant is given back: ISO-8601 in UTC with microseconds, always the same width, so two of them also
+     * sort as text.
+     */
+    public const string INSTANT = 'Y-m-d\\TH:i:s.u\\Z';
 
     /**
      * The value as a string, trimmed, or the default when it holds nothing readable as one.
@@ -170,6 +185,40 @@ final class To
     }
 
     /**
+     * The value as an instant, written ISO-8601 in UTC with microseconds (2026-12-15T09:00:00.000000Z), or null when
+     * it is not one. It reads a DateTimeInterface, or text as ISO-8601 or a database writes it, with any offset; text
+     * without an offset is UTC. A date or time that does not exist (the 30th of February, 24:00, a 60th second, an
+     * offset past 14 hours) is not an instant. A date object outside the years 0000 to 9999 is written as PHP writes
+     * it, wider than the rest.
+     */
+    public static function instant(mixed $value): string|null
+    {
+        if ($value instanceof DateTimeInterface) {
+            return DateTimeImmutable::createFromInterface($value)->setTimezone(new DateTimeZone('UTC'))->format(self::INSTANT);
+        }
+
+        $text = self::nullIfBlank($value);
+
+        if ($text === null || preg_match(self::WRITTEN_INSTANT, $text) !== 1) {
+            return null;
+        }
+
+        try {
+            $read = new DateTimeImmutable(self::microseconds($text), new DateTimeZone('UTC'));
+        } catch (Exception) {
+            return null;
+        }
+
+        $errors = DateTimeImmutable::getLastErrors();
+
+        if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
+            return null;
+        }
+
+        return $read->setTimezone(new DateTimeZone('UTC'))->format(self::INSTANT);
+    }
+
+    /**
      * An identifier as storage holds it: an integer stays an integer, everything else is text.
      */
     public static function id(mixed $value): int|string
@@ -198,5 +247,13 @@ final class To
         }
 
         return array_values($ids);
+    }
+
+    /**
+     * Fractions finer than a microsecond cut to one, which is as fine as PHP keeps.
+     */
+    private static function microseconds(string $text): string
+    {
+        return (string) preg_replace('/(\.\d{6})\d+/', '$1', $text);
     }
 }

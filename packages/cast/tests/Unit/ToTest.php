@@ -11,6 +11,9 @@ declare(strict_types=1);
 
 namespace PHPdot\Cast\Tests\Unit;
 
+use DateTime;
+use DateTimeImmutable;
+use DateTimeZone;
 use PHPdot\Cast\To;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -214,5 +217,50 @@ final class ToTest extends TestCase
         self::assertSame([3], To::integers(3));
         self::assertSame([3, 7], To::integers('3, 7,3,x,7.5'));
         self::assertSame([], To::integers(null));
+    }
+
+    /**
+     * @return array<string, array{mixed, string|null}>
+     */
+    public static function instants(): array
+    {
+        return [
+            'ISO with an offset' => ['2026-12-15T11:00:00+02:00', '2026-12-15T09:00:00.000000Z'],
+            'ISO in UTC, to the minute' => ['2026-12-15T09:00Z', '2026-12-15T09:00:00.000000Z'],
+            'a database timestamptz' => ['2026-12-15 11:00:00.123456+02', '2026-12-15T09:00:00.123456Z'],
+            'a database timestamp, read as UTC' => ['2026-12-15 09:00:00', '2026-12-15T09:00:00.000000Z'],
+            'milliseconds, as a page writes them' => ['2026-12-15T09:00:00.120Z', '2026-12-15T09:00:00.120000Z'],
+            'nanoseconds, cut to microseconds' => ['2026-12-15T09:00:00.123456789-05:30', '2026-12-15T14:30:00.123456Z'],
+            'lower-case t and z' => ['2026-12-15t09:00:00z', '2026-12-15T09:00:00.000000Z'],
+            'a date only' => ['2026-12-15', null],
+            'a day that does not exist' => ['2026-02-30T00:00:00Z', null],
+            'a month that does not exist' => ['2026-13-01T00:00:00Z', null],
+            'an offset without its colon' => ['2026-12-15T14:30:00+0530', '2026-12-15T09:00:00.000000Z'],
+            'an hour that does not exist' => ['2026-12-15T24:00:00Z', null],
+            'a minute that does not exist' => ['2026-12-15T09:60:00Z', null],
+            'a second that does not exist' => ['2026-12-15T09:00:60Z', null],
+            'an offset past fourteen hours' => ['2026-12-15T09:00:00+15:00', null],
+            'words' => ['tomorrow', null],
+            'blank' => ['  ', null],
+            'null' => [null, null],
+            'a number' => [1797286058, null],
+            'an array' => [['2026-12-15T09:00:00Z'], null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('instants')]
+    public function instantWritesAnyInstantAsUtcWithMicrosecondsOrNull(mixed $value, string|null $expected): void
+    {
+        self::assertSame($expected, To::instant($value));
+    }
+
+    #[Test]
+    public function instantReadsADateTimeInAnyZoneAndAlwaysWritesTheSameWidth(): void
+    {
+        self::assertSame('2026-12-15T08:00:00.000000Z', To::instant(new DateTimeImmutable('2026-12-15 11:00', new DateTimeZone('Asia/Amman'))));
+        self::assertSame('1999-01-01T00:00:00.500000Z', To::instant(new DateTime('1999-01-01 00:00:00.5', new DateTimeZone('UTC'))));
+        self::assertSame(27, strlen((string) To::instant('2026-12-15T09:00Z')));
+        self::assertLessThan(0, strcmp((string) To::instant('2026-12-15T10:59:59.999999+02:00'), (string) To::instant('2026-12-15T09:00:00Z')), 'the same width sorts as text');
     }
 }
