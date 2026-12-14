@@ -9,7 +9,7 @@ declare(strict_types=1);
  * @license MIT
  */
 
-namespace PHPdot\EventOutbox\Tests\Support;
+namespace PHPdot\Event\Tests\Support;
 
 use DateTimeImmutable;
 use PHPdot\Contracts\Event\AsyncEventInterface;

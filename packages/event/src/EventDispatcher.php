@@ -8,10 +8,11 @@ declare(strict_types=1);
  *
  * Dispatch runs in two phases: every sync listener first — in order, with
  * stoppable-event semantics — then one publication per async listener is
- * handed to the PublicationStoreInterface, all together. An async listener is
- * never run here: the store keeps its publication with the caller's
- * transaction, and a worker runs it after the commit. A stopped event still
- * records what the ordering already selected.
+ * handed to the bound PublicationRecorderInterface, all together. An async
+ * listener is never run here: an outbox store keeps its publication with the
+ * caller's transaction, a publisher sends it once that transaction commits,
+ * and a worker runs it afterwards. A stopped event still records what the
+ * ordering already selected.
  *
  * A sync listener that throws aborts the dispatch and surfaces as
  * ListenerException, with nothing recorded; a record that fails surfaces as
@@ -29,7 +30,7 @@ use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\Publication;
-use PHPdot\Contracts\Event\PublicationStoreInterface;
+use PHPdot\Contracts\Event\PublicationRecorderInterface;
 use PHPdot\Contracts\Logs\SpanInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Event\DTO\ListenerEntry;
@@ -47,8 +48,8 @@ final class EventDispatcher implements EventDispatcherInterface
     /**
      * @param ListenerProvider $provider Supplies the ordered listeners for an event
      * @param ContainerInterface $container Resolves handler classes to instances, and — at dispatch time, so the
-     *                                      store is the one bound to the caller's database connection — the
-     *                                      publication store and the event serializer
+     *                                      recorder is the one bound to the caller's database connection — the
+     *                                      publication recorder and the event serializer
      * @param TracerInterface $tracer Observes dispatches and listener executions
      */
     public function __construct(
@@ -140,14 +141,14 @@ final class EventDispatcher implements EventDispatcherInterface
     }
 
     /**
-     * Hand one publication per async listener to the store, in one call.
+     * Hand one publication per async listener to the recorder, in one call.
      *
      * @param object $event The dispatched event
      * @param non-empty-list<ListenerEntry> $entries Its async listeners, in order
      * @param SpanInterface $span The dispatch span
      *
-     * @throws AsyncDispatchException When the event is not a background event, no store or serializer is bound,
-     *                                or the store cannot record
+     * @throws AsyncDispatchException When the event is not a background event, no recorder or serializer is bound,
+     *                                or the recorder cannot take it
      *
      * @return void
      */
@@ -169,11 +170,11 @@ final class EventDispatcher implements EventDispatcherInterface
                 throw AsyncDispatchException::notAsyncEvent($first, $event::class);
             }
 
-            $store = $this->container->has(PublicationStoreInterface::class) ? $this->container->get(PublicationStoreInterface::class) : null;
+            $recorder = $this->container->has(PublicationRecorderInterface::class) ? $this->container->get(PublicationRecorderInterface::class) : null;
             $serializer = $this->container->has(EventSerializerInterface::class) ? $this->container->get(EventSerializerInterface::class) : null;
 
-            if (!$store instanceof PublicationStoreInterface) {
-                throw AsyncDispatchException::notBound($first, $event::class, PublicationStoreInterface::class);
+            if (!$recorder instanceof PublicationRecorderInterface) {
+                throw AsyncDispatchException::notBound($first, $event::class, PublicationRecorderInterface::class);
             }
 
             if (!$serializer instanceof EventSerializerInterface) {
@@ -183,7 +184,7 @@ final class EventDispatcher implements EventDispatcherInterface
             $payload = $serializer->serialize($event);
             $eventId = $event->envelope->event_id;
 
-            $store->record(array_map(
+            $recorder->record(array_map(
                 static fn(ListenerEntry $entry): Publication => Publication::pending($eventId, $event::class, $entry->handlerClass, $payload, $entry->priority, $entry->delay),
                 $entries,
             ));

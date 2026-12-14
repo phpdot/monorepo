@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * A fixture for the serializer and worker tests.
+ *
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
+namespace PHPdot\Event\Tests\Support;
+
+use PHPdot\Contracts\Event\AsyncEventInterface;
+use PHPdot\Contracts\Event\Envelope;
+
+final readonly class CarriesAUnion implements AsyncEventInterface
+{
+    public function __construct(
+        public Envelope $envelope,
+        public int|string $id,
+    ) {}
+}

@@ -17,7 +17,7 @@ use PHPdot\Container\ContainerBuilder;
 use PHPdot\Container\ScopedContainer;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\EventSerializerInterface;
-use PHPdot\Contracts\Event\PublicationStoreInterface;
+use PHPdot\Contracts\Event\PublicationRecorderInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Contracts\Package\KeptDiscovery;
 use PHPdot\Event\Cli\ListCommand;
@@ -124,7 +124,7 @@ final class DefinitionsTest extends TestCase
                 ->addDefinitions(EventDefinitions::definitions(new Configuration($dir), $manager->loadedManifest()))
                 ->addDefinitions([
                     TracerInterface::class => new RecordingTracer(),
-                    PublicationStoreInterface::class => new RecordingStore(),
+                    PublicationRecorderInterface::class => new RecordingStore(),
                     EventSerializerInterface::class => new CountingSerializer(),
                 ])
                 ->build()
@@ -198,7 +198,7 @@ final class DefinitionsTest extends TestCase
             ->addDefinitions([EventConfig::class => new EventConfig($paths)])
             ->addDefinitions($bound ? [
                 TracerInterface::class => new RecordingTracer(),
-                PublicationStoreInterface::class => $store,
+                PublicationRecorderInterface::class => $store,
                 EventSerializerInterface::class => new CountingSerializer(),
             ] : [])
             ->addDefinitions($definitions)

@@ -12,11 +12,10 @@ declare(strict_types=1);
 namespace PHPdot\Event\Tests\Support;
 
 use PHPdot\Contracts\Event\Publication;
-use PHPdot\Contracts\Event\PublicationStoreInterface;
-use RuntimeException;
+use PHPdot\Contracts\Event\PublicationRecorderInterface;
 use Throwable;
 
-final class RecordingStore implements PublicationStoreInterface
+final class RecordingStore implements PublicationRecorderInterface
 {
     /**
      * @var list<list<Publication>>
@@ -42,47 +41,5 @@ final class RecordingStore implements PublicationStoreInterface
         }
 
         $this->batches[] = $publications;
-    }
-
-    public function claim(int $limit): array
-    {
-        return [];
-    }
-
-    public function start(string $id): Publication|null
-    {
-        return null;
-    }
-
-    public function complete(string $id): void {}
-
-    public function fail(string $id, Throwable $reason, bool $permanent = false): void
-    {
-        throw new RuntimeException('Not used by these tests.');
-    }
-
-    public function failed(int $limit = 100): array
-    {
-        return [];
-    }
-
-    public function retry(string $id): bool
-    {
-        return false;
-    }
-
-    public function prune(int $olderThanSeconds): int
-    {
-        return 0;
-    }
-
-    public function stuck(int $limit = 100): array
-    {
-        return [];
-    }
-
-    public function counts(): array
-    {
-        return [];
     }
 }

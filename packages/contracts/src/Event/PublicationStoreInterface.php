@@ -12,9 +12,10 @@ declare(strict_types=1);
 
 namespace PHPdot\Contracts\Event;
 
+use Override;
 use Throwable;
 
-interface PublicationStoreInterface
+interface PublicationStoreInterface extends PublicationRecorderInterface
 {
     /**
      * Record new publications as pending, inside the caller's transaction when one is open: they
@@ -25,6 +26,7 @@ interface PublicationStoreInterface
      *
      * @return void
      */
+    #[Override]
     public function record(array $publications): void;
 
     /**

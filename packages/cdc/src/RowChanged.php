@@ -12,8 +12,6 @@ declare(strict_types=1);
 
 namespace PHPdot\Cdc;
 
-use DateTimeImmutable;
-
 final readonly class RowChanged
 {
     /**
@@ -21,13 +19,13 @@ final readonly class RowChanged
      * @param 'insert'|'update'|'delete' $action
      * @param array<string, mixed> $record
      * @param array<string, mixed>|null $changes Old values of the changed columns on an update, otherwise null
-     * @param DateTimeImmutable $committed_at
+     * @param string $committed_at When the change was committed: ISO-8601 in UTC (To::instant), as every instant a DTO carries
      */
     public function __construct(
         public string $table,
         public string $action,
         public array $record,
         public array|null $changes,
-        public DateTimeImmutable $committed_at,
+        public string $committed_at,
     ) {}
 }

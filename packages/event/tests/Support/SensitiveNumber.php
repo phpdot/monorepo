@@ -9,16 +9,17 @@ declare(strict_types=1);
  * @license MIT
  */
 
-namespace PHPdot\EventOutbox\Tests\Support;
+namespace PHPdot\Event\Tests\Support;
 
 use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
-use stdClass;
+use PHPdot\Contracts\Event\Sensitive;
 
-final readonly class CarriesAnObject implements AsyncEventInterface
+final readonly class SensitiveNumber implements AsyncEventInterface
 {
     public function __construct(
         public Envelope $envelope,
-        public stdClass $user,
+        #[Sensitive]
+        public int $pin,
     ) {}
 }

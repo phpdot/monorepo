@@ -115,7 +115,8 @@ listener that cannot succeed by trying again throws `PHPdot\Contracts\Event\Perm
 
 ### What an event may carry
 
-The event is stored as JSON and rebuilt **through its constructor**, by parameter name. Each
+The event is stored as JSON and rebuilt **through its constructor**, by parameter name (`phpdot/event`'s
+`EventSerializer`, the same one the broker path uses). Each
 constructor parameter must be a public property of the same name and one of: `string`, `int`,
 `float`, `bool`, `array` (of those, nested), a backed enum, `Envelope`, `DateTimeImmutable` —
 nullable or not. Carry ids, not objects.
@@ -155,7 +156,8 @@ nullable or not. Carry ids, not objects.
 | `store` | `database` | Where publications are kept: `database` (in the caller's transaction) or `memory` (tests) |
 | `connection` | `null` | The database connection the store writes on, by name; `null` is the database's default |
 
-The package's provider (`EventOutboxDefinitions`) binds the store by that name and the relay over the
+The package's provider (`EventOutboxDefinitions`) binds the store, which is also the dispatcher's
+`PublicationRecorderInterface` (so with this package installed, events go through the outbox), by that name and the relay over the
 `PublicationTransportInterface` another package gives (`phpdot/rabbitmq`'s). Without one, the relay stops naming
 what is missing.
 

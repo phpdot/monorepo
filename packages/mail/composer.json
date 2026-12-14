@@ -27,7 +27,6 @@
         "phpdot/container": "^0.7",
         "phpdot/contracts": "^0.7",
         "phpdot/event": "^0.7",
-        "phpdot/event-outbox": "^0.7",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0",

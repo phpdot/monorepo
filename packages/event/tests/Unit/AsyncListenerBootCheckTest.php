@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace PHPdot\Event\Tests\Unit;
 
 use PHPdot\Contracts\Event\EventSerializerInterface;
-use PHPdot\Contracts\Event\PublicationStoreInterface;
+use PHPdot\Contracts\Event\PublicationRecorderInterface;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\Exception\ListenerException;
 use PHPdot\Event\ListenerProvider;
@@ -32,7 +32,7 @@ final class AsyncListenerBootCheckTest extends TestCase
         $provider = new ListenerProvider(new Services([EventSerializerInterface::class => new CountingSerializer()]));
 
         $this->expectException(ListenerException::class);
-        $this->expectExceptionMessage('no ' . PublicationStoreInterface::class . ' is bound');
+        $this->expectExceptionMessage('no ' . PublicationRecorderInterface::class . ' is bound');
 
         $provider->load([new ListenerEntry(OrderShipped::class, 'SendMail', async: true)]);
     }
@@ -40,7 +40,7 @@ final class AsyncListenerBootCheckTest extends TestCase
     #[Test]
     public function anAsyncListenerWithoutASerializerStopsTheBoot(): void
     {
-        $provider = new ListenerProvider(new Services([PublicationStoreInterface::class => new RecordingStore()]));
+        $provider = new ListenerProvider(new Services([PublicationRecorderInterface::class => new RecordingStore()]));
 
         $this->expectException(ListenerException::class);
         $this->expectExceptionMessage('no ' . EventSerializerInterface::class . ' is bound');
@@ -52,7 +52,7 @@ final class AsyncListenerBootCheckTest extends TestCase
     public function anEventTheSerializerCannotStoreStopsTheBootAndSaysWhy(): void
     {
         $provider = new ListenerProvider(new Services([
-            PublicationStoreInterface::class => new RecordingStore(),
+            PublicationRecorderInterface::class => new RecordingStore(),
             EventSerializerInterface::class => new CountingSerializer([OrderShipped::class]),
         ]));
 
@@ -70,7 +70,7 @@ final class AsyncListenerBootCheckTest extends TestCase
     {
         $serializer = new CountingSerializer();
         $provider = new ListenerProvider(new Services([
-            PublicationStoreInterface::class => new RecordingStore(),
+            PublicationRecorderInterface::class => new RecordingStore(),
             EventSerializerInterface::class => $serializer,
         ]));
 

@@ -9,15 +9,15 @@ declare(strict_types=1);
  * @license MIT
  */
 
-namespace PHPdot\EventOutbox\Tests\Support;
+namespace PHPdot\Event\Tests\Support;
 
 use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 
-final readonly class CarriesAUnion implements AsyncEventInterface
+final readonly class AccountChanged implements AsyncEventInterface
 {
     public function __construct(
         public Envelope $envelope,
-        public int|string $id,
+        public string $user_id,
     ) {}
 }

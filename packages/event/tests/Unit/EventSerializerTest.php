@@ -9,25 +9,25 @@ declare(strict_types=1);
  * @license MIT
  */
 
-namespace PHPdot\EventOutbox\Tests\Unit;
+namespace PHPdot\Event\Tests\Unit;
 
 use DateTimeImmutable;
 use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Contracts\Event\Envelope;
-use PHPdot\EventOutbox\EventSerializer;
-use PHPdot\EventOutbox\Exception\UnstorableEventException;
-use PHPdot\EventOutbox\Tests\Support\AccountChanged;
-use PHPdot\EventOutbox\Tests\Support\CarriesAnObject;
-use PHPdot\EventOutbox\Tests\Support\CarriesAUnion;
-use PHPdot\EventOutbox\Tests\Support\Everything;
-use PHPdot\EventOutbox\Tests\Support\ExternalAccountConnected;
-use PHPdot\EventOutbox\Tests\Support\HidesItsData;
-use PHPdot\EventOutbox\Tests\Support\NotAnEvent;
-use PHPdot\EventOutbox\Tests\Support\PasswordResetRequested;
-use PHPdot\EventOutbox\Tests\Support\Provider;
-use PHPdot\EventOutbox\Tests\Support\SensitiveNumber;
-use PHPdot\EventOutbox\Tests\Support\Services;
-use PHPdot\EventOutbox\Tests\Support\XorCipher;
+use PHPdot\Event\EventSerializer;
+use PHPdot\Event\Exception\UnstorableEventException;
+use PHPdot\Event\Tests\Support\AccountChanged;
+use PHPdot\Event\Tests\Support\CarriesAnObject;
+use PHPdot\Event\Tests\Support\CarriesAUnion;
+use PHPdot\Event\Tests\Support\Everything;
+use PHPdot\Event\Tests\Support\ExternalAccountConnected;
+use PHPdot\Event\Tests\Support\HidesItsData;
+use PHPdot\Event\Tests\Support\NotAnEvent;
+use PHPdot\Event\Tests\Support\PasswordResetRequested;
+use PHPdot\Event\Tests\Support\Provider;
+use PHPdot\Event\Tests\Support\SensitiveNumber;
+use PHPdot\Event\Tests\Support\Services;
+use PHPdot\Event\Tests\Support\XorCipher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;

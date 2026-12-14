@@ -16,6 +16,7 @@ use PHPdot\Container\Context\ArrayContextProvider;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\PermanentFailure;
+use PHPdot\Contracts\Event\PublicationRecorderInterface;
 use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Contracts\Logs\WriterInterface;
 use PHPdot\Database\Connection\Sqlite\SqliteConfig;
@@ -24,6 +25,7 @@ use PHPdot\Database\Migration\Migration;
 use PHPdot\Database\Migration\MigrationFiles;
 use PHPdot\Database\Migration\MigrationWriter;
 use PHPdot\Event\EventDispatcher;
+use PHPdot\Event\EventSerializer;
 use PHPdot\Event\ListenerProvider;
 use PHPdot\EventOutbox\Cli\FailedCommand;
 use PHPdot\EventOutbox\Cli\MigrationCommand;
@@ -33,7 +35,6 @@ use PHPdot\EventOutbox\Cli\RelayCommand;
 use PHPdot\EventOutbox\Cli\RetryCommand;
 use PHPdot\EventOutbox\Cli\WorkCommand;
 use PHPdot\EventOutbox\Config\EventOutboxConfig;
-use PHPdot\EventOutbox\EventSerializer;
 use PHPdot\EventOutbox\Relay;
 use PHPdot\EventOutbox\Store\DatabasePublicationStore;
 use PHPdot\EventOutbox\Store\OutboxMigration;
@@ -84,6 +85,7 @@ final class CommandsTest extends TestCase
         $services = new Services([
             CountingListener::class => $this->listener,
             PublicationStoreInterface::class => $this->store,
+            PublicationRecorderInterface::class => $this->store,
             EventSerializerInterface::class => $serializer,
         ]);
 

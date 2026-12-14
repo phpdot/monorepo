@@ -129,17 +129,21 @@ final readonly class SendPasswordResetMail
 }
 ```
 
-A listener marked `async: true` is never run by the dispatcher. The event is serialized once and
-one `Publication` per async listener is handed to the bound `PublicationStoreInterface`, which
-records them on the caller's database connection — **inside the caller's transaction**. Commit,
-and the listener will run; roll back, and it never existed. A worker runs it afterwards, once,
-with retries. The store, the serializer, the relay and the worker are `phpdot/event-outbox`.
+A listener marked `async: true` is never run by the dispatcher. The event is serialized once (by
+`EventSerializer`, this package's `EventSerializerInterface`) and one `Publication` per async listener is
+handed to the bound `PublicationRecorderInterface`. Two packages give one, and a project installs the one it
+needs:
+
+| Recorder | Package | What it guarantees |
+|---|---|---|
+| an outbox store | `phpdot/event-outbox` | recorded **inside the caller's transaction**: commit and the listener will run, with retries; roll back and it never existed. One more row written per listener. |
+| a publisher after commit | `phpdot/rabbitmq` (when event-outbox is not installed) | sent to the broker **after the caller's transaction commits**, never when it rolls back; nothing written to the database. A failed listener goes to the dead-letter queue; a publish that fails after the commit is logged and lost. |
 
 | Option | Meaning |
 |---|---|
 | `priority: 0-10` | Higher is delivered first |
-| `delay: 3600` | Seconds to wait before the listener may run |
-| `attempts: 5` | Tries before the publication is failed (default 5) |
+| `delay: 3600` | Seconds to wait before the listener may run (the outbox only) |
+| `attempts: 5` | Tries before the publication is failed (default 5; the outbox only) |
 
 - The event must implement `AsyncEventInterface`: it carries an `Envelope`, whose `event_id` with the
   listener's class is what makes the listener run once.
@@ -149,14 +153,14 @@ with retries. The store, the serializer, the relay and the worker are `phpdot/ev
   nothing else.
 - The event's constructor parameters are its data, and are what is stored. Carry ids, not
   objects. A parameter marked `#[Sensitive]` is encrypted at rest.
-- The store and the serializer are resolved from the container at dispatch time, so a store
-  bound per request records on that request's connection.
+- The recorder and the serializer are resolved from the container at dispatch time, so a recorder
+  bound per request records on, or waits for, that request's connection.
 - A listener that cannot succeed by trying again throws `PermanentFailure`.
 - There is **no order** between async listeners. If two effects need an order, one listener
   does both.
 
 When the listeners are loaded into a `ListenerProvider` that has a container, an
-async listener with no `PublicationStoreInterface` or `EventSerializerInterface` bound, or whose
+async listener with no `PublicationRecorderInterface` or `EventSerializerInterface` bound, or whose
 event the serializer cannot store, is a `ListenerException`. At dispatch the same conditions are
 an `AsyncDispatchException`, as is a store that fails to record: the caller's transaction rolls
 back and nothing is half-published.
@@ -178,7 +182,7 @@ graph TD
     PROVIDER["ListenerProvider<br/><br/>ordered listeners for an event"]
     REPO["ListenerDiscoveryInterface<br/><br/>#[Listener] attributes under config paths"]
     SYNC["Synchronous invoke<br/><br/>container-resolved handler"]
-    ASYNC["PublicationStoreInterface<br/><br/>one publication per async listener, in the caller's transaction"]
+    ASYNC["PublicationRecorderInterface<br/><br/>one publication per async listener: an outbox store, or a publisher after commit"]
 
     EVENT --> DISPATCHER
     DISPATCHER --> PROVIDER

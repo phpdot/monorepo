@@ -18,7 +18,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Cdc;
 
-use DateTimeImmutable;
+use PHPdot\Cast\To;
 use PHPdot\Contracts\Logs\TraceKernelInterface;
 use PHPdot\Contracts\Logs\TracerInterface;
 use Psr\Container\ContainerInterface;
@@ -102,7 +102,7 @@ final class Drain
             return "{$line} → malformed: unknown action";
         }
 
-        $committedAt = self::moment($committed);
+        $committedAt = To::instant($committed);
 
         if ($committedAt === null) {
             return "{$line} → malformed: commit time {$committed}";
@@ -132,19 +132,6 @@ final class Drain
         }
 
         return "{$line} → dispatched";
-    }
-
-    private static function moment(string $committed): DateTimeImmutable|null
-    {
-        if (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/', $committed) !== 1) {
-            return null;
-        }
-
-        try {
-            return new DateTimeImmutable($committed);
-        } catch (Throwable) {
-            return null;
-        }
     }
 
     /**

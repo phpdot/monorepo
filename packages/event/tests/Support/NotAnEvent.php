@@ -9,10 +9,9 @@ declare(strict_types=1);
  * @license MIT
  */
 
-namespace PHPdot\EventOutbox\Tests\Support;
+namespace PHPdot\Event\Tests\Support;
 
-enum Provider: string
+final readonly class NotAnEvent
 {
-    case Google = 'google';
-    case Github = 'github';
+    public function __construct(public string $user_id) {}
 }

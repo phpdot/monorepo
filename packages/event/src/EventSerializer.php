@@ -14,7 +14,7 @@ declare(strict_types=1);
  * @license MIT
  */
 
-namespace PHPdot\EventOutbox;
+namespace PHPdot\Event;
 
 use BackedEnum;
 use DateTimeImmutable;
@@ -26,7 +26,7 @@ use PHPdot\Contracts\Event\AsyncEventInterface;
 use PHPdot\Contracts\Event\Envelope;
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\Sensitive;
-use PHPdot\EventOutbox\Exception\UnstorableEventException;
+use PHPdot\Event\Exception\UnstorableEventException;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionNamedType;

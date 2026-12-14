@@ -14,8 +14,8 @@ namespace PHPdot\Event\Tests\Integration;
 
 use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\Publication;
+use PHPdot\Contracts\Event\PublicationRecorderInterface;
 use PHPdot\Contracts\Event\PublicationStatus;
-use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Event\EventDispatcher;
 use PHPdot\Event\Exception\AsyncDispatchException;
 use PHPdot\Event\ListenerProvider;
@@ -165,7 +165,7 @@ final class PublicationTest extends TestCase
             $dispatcher->dispatch(OrderShipped::of('o1'));
             self::fail('An async listener without a store should be refused.');
         } catch (AsyncDispatchException $refused) {
-            self::assertStringContainsString(PublicationStoreInterface::class, $refused->getMessage());
+            self::assertStringContainsString(PublicationRecorderInterface::class, $refused->getMessage());
             self::assertSame('Mail', $refused->getHandlerClass());
             self::assertSame(OrderShipped::class, $refused->getEventClass());
         }
@@ -193,7 +193,7 @@ final class PublicationTest extends TestCase
     private function dispatcher(ListenerProvider $provider, array $handlers = []): EventDispatcher
     {
         return new EventDispatcher($provider, new Services($handlers + [
-            PublicationStoreInterface::class => $this->store,
+            PublicationRecorderInterface::class => $this->store,
             EventSerializerInterface::class => $this->serializer,
         ]), new RecordingTracer());
     }

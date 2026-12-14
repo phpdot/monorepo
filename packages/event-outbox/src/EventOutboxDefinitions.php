@@ -18,6 +18,7 @@ use function PHPdot\Container\scoped;
 use function PHPdot\Container\singleton;
 
 use PHPdot\Contracts\Config\ConfigurationInterface;
+use PHPdot\Contracts\Event\PublicationRecorderInterface;
 use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Contracts\Event\PublicationTransportInterface;
 use PHPdot\Contracts\Package\Definitions;
@@ -43,6 +44,11 @@ final class EventOutboxDefinitions implements DefinitionsProviderInterface
             PublicationStoreInterface::class => $outbox->store === 'memory'
                 ? singleton(static fn(): PublicationStoreInterface => new InMemoryPublicationStore($outbox))
                 : self::database($config, $outbox),
+            PublicationRecorderInterface::class => scoped(static function (ContainerInterface $c): PublicationRecorderInterface {
+                $store = $c->get(PublicationStoreInterface::class);
+
+                return $store instanceof PublicationStoreInterface ? $store : throw new EventOutboxException('The container did not yield the publication store.');
+            }),
             RelayInterface::class => scoped(static function (ContainerInterface $c) use ($outbox): RelayInterface {
                 if (!$c->has(PublicationTransportInterface::class)) {
                     throw new EventOutboxException('The relay needs a PublicationTransportInterface: install phpdot/rabbitmq, whose provider binds one.');

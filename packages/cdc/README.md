@@ -24,6 +24,7 @@ lost — an email, a payment, revoking access — belongs in
 |---|---|
 | PHP | `>= 8.5` |
 | `phpdot/attribute` | `^0.7` |
+| `phpdot/cast` | `^0.7` |
 | `phpdot/console` | `^0.7` |
 | `phpdot/contracts` | `^0.7` |
 | `psr/container` | `^2.0` |
@@ -86,7 +87,7 @@ One JSON object per changed row:
 | `action` | `insert`, `update`, `delete` — or `read` for a backfill row, which is skipped |
 | `record` | The row after the change; the key columns for a delete |
 | `changes` | On an update, the old values of the changed columns; otherwise `null` |
-| `committed_at` | When the change was committed, ISO 8601 |
+| `committed_at` | When the change was committed, ISO 8601. `RowChanged::$committed_at` carries it as the UTC instant `To::instant()` writes (`2026-12-07T19:28:01.123456Z`), never a date object |
 
 Whatever follows the database is configured to emit this shape. A message that is not this
 shape is reported and dropped.

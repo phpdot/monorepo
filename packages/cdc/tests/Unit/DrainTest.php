@@ -66,7 +66,7 @@ final class DrainTest extends TestCase
         self::assertSame('public.posts', $change->table);
         self::assertSame('update', $change->action);
         self::assertSame('01a23ebe-4718-7c62-9bf1-0a67ff06236b', $change->record['id']);
-        self::assertSame('2026-12-05T22:13:55.156749+00:00', $change->committed_at->format('Y-m-d\TH:i:s.uP'));
+        self::assertSame('2026-12-05T22:13:55.156749Z', $change->committed_at, 'an instant, as every DTO carries one');
         self::assertSame([], $change->changes);
     }
 
@@ -156,7 +156,7 @@ final class DrainTest extends TestCase
         [$listener, $change] = $this->heard->changes[0];
         self::assertSame(CountsFolders::class, $listener);
         self::assertSame(['flags' => 1], $change->changes);
-        self::assertSame('2020-01-01', $change->committed_at->format('Y-m-d'));
+        self::assertSame('2020-01-01T00:00:00.000000Z', $change->committed_at);
     }
 
     #[Test]

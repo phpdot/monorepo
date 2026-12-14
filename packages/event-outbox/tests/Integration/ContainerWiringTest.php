@@ -23,10 +23,13 @@ use function PHPdot\Container\scoped;
 
 use PHPdot\Container\ScopedContainer;
 use PHPdot\Contracts\Crypt\CipherInterface;
+use PHPdot\Contracts\Event\EventSerializerInterface;
 use PHPdot\Contracts\Event\PublicationStoreInterface;
 use PHPdot\Contracts\Event\PublicationTransportInterface;
 use PHPdot\Database\Connection\Sqlite\SqliteConfig;
 use PHPdot\Database\DatabaseConnection;
+use PHPdot\Event\EventSerializer;
+use PHPdot\Event\Exception\UnstorableEventException;
 use PHPdot\EventOutbox\Cli\FailedCommand;
 use PHPdot\EventOutbox\Cli\MonitorCommand;
 use PHPdot\EventOutbox\Cli\PruneCommand;
@@ -35,10 +38,8 @@ use PHPdot\EventOutbox\Cli\RetryCommand;
 use PHPdot\EventOutbox\Cli\WorkCommand;
 use PHPdot\EventOutbox\Contract\RelayInterface;
 use PHPdot\EventOutbox\EventOutboxDefinitions;
-use PHPdot\EventOutbox\EventSerializer;
 use PHPdot\EventOutbox\Exception\EventOutboxException;
 use PHPdot\EventOutbox\Exception\InvalidConfigurationException;
-use PHPdot\EventOutbox\Exception\UnstorableEventException;
 use PHPdot\EventOutbox\Relay;
 use PHPdot\EventOutbox\Store\DatabasePublicationStore;
 use PHPdot\EventOutbox\Store\InMemoryPublicationStore;
@@ -49,6 +50,7 @@ use PHPdot\Package\PackageManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use ReflectionClass;
 
 final class ContainerWiringTest extends TestCase
@@ -190,6 +192,7 @@ final class ContainerWiringTest extends TestCase
                 ...self::provided([]),
                 DatabaseConnection::class => scoped(static fn(): DatabaseConnection => new DatabaseConnection(new SqliteConfig(database: ':memory:'))),
                 PublicationTransportInterface::class => scoped(static fn(): ArrayTransport => new ArrayTransport()),
+                EventSerializerInterface::class => scoped(static fn(ContainerInterface $c): EventSerializer => new EventSerializer($c)),
             ])
             ->build();
     }

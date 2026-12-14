@@ -22,7 +22,7 @@ namespace PHPdot\Event;
 use PHPdot\Container\Attribute\Binds;
 use PHPdot\Container\Attribute\Singleton;
 use PHPdot\Contracts\Event\EventSerializerInterface;
-use PHPdot\Contracts\Event\PublicationStoreInterface;
+use PHPdot\Contracts\Event\PublicationRecorderInterface;
 use PHPdot\Event\DTO\ListenerEntry;
 use PHPdot\Event\Exception\ListenerException;
 use Psr\Container\ContainerInterface;
@@ -160,7 +160,7 @@ final class ListenerProvider implements ListenerProviderInterface
 
     /**
      * Refuse an async listener whose publications could not be recorded: no publication
-     * store or serializer bound, or an event the serializer cannot store. Checked only when the
+     * recorder or serializer bound, or an event the serializer cannot store. Checked only when the
      * provider was given a container to ask.
      *
      * @param list<ListenerEntry> $entries
@@ -182,7 +182,7 @@ final class ListenerProvider implements ListenerProviderInterface
                 continue;
             }
 
-            foreach ([PublicationStoreInterface::class, EventSerializerInterface::class] as $service) {
+            foreach ([PublicationRecorderInterface::class, EventSerializerInterface::class] as $service) {
                 if (!$this->container->has($service)) {
                     throw ListenerException::notBound($entry->eventClass, $entry->handlerClass, $service);
                 }
