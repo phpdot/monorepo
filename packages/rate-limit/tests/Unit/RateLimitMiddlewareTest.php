@@ -13,7 +13,9 @@ namespace PHPdot\RateLimit\Tests\Unit;
 
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
+use PHPdot\Contracts\Routing\CurrentRouteNameInterface;
 use PHPdot\RateLimit\Config\RateLimitConfig;
+use PHPdot\RateLimit\Exception\RateLimitException;
 use PHPdot\RateLimit\Exception\TooManyRequests;
 use PHPdot\RateLimit\Http\RateLimitMiddleware;
 use PHPdot\RateLimit\RateLimiter;
@@ -128,6 +130,57 @@ final class RateLimitMiddlewareTest extends TestCase
 
         self::assertSame(200, $this->ask('10.0.0.1', '/oauth/google'), 'the proxy itself was not counted');
         self::assertSame(429, $this->ask('203.0.113.7', '/oauth/google'));
+    }
+
+    #[Test]
+    public function aNamedRouteTakesItsOwnLimitBeforeAnyPath(): void
+    {
+        $config = new RateLimitConfig(
+            paths: ['/oauth/' => ['most' => 3, 'seconds' => 60]],
+            routes: ['account.username_check' => ['most' => 1, 'seconds' => 60]],
+        );
+        $named = new RateLimitMiddleware(new RateLimiter($this->store, $config), $config, self::route('account.username_check'));
+        $request = new ServerRequest('POST', '/oauth/check', [], null, '1.1', ['REMOTE_ADDR' => '198.51.100.9']);
+
+        self::assertSame(200, $named->process($request, $this->ok())->getStatusCode());
+        $this->expectException(TooManyRequests::class);
+        $named->process($request, $this->ok());
+    }
+
+    #[Test]
+    public function aRouteWithNoLimitOfItsOwnFallsBackToItsPath(): void
+    {
+        $config = new RateLimitConfig(
+            paths: ['/oauth/' => ['most' => 1, 'seconds' => 60]],
+            routes: ['account.username_check' => ['most' => 5, 'seconds' => 60]],
+        );
+        $other = new RateLimitMiddleware(new RateLimiter($this->store, $config), $config, self::route('auth.oauth.start'));
+        $request = new ServerRequest('GET', '/oauth/google', [], null, '1.1', ['REMOTE_ADDR' => '198.51.100.9']);
+
+        $other->process($request, $this->ok());
+
+        self::assertSame(1, $this->store->used('rate:path:/oauth/:' . hash('sha256', '198.51.100.9')));
+        $this->expectException(TooManyRequests::class);
+        $other->process($request, $this->ok());
+    }
+
+    #[Test]
+    public function aRouteLimitWithNoNameStopsTheBoot(): void
+    {
+        $this->expectException(RateLimitException::class);
+        new RateLimitConfig(routes: ['' => ['most' => 1, 'seconds' => 60]]);
+    }
+
+    private static function route(string|null $name): CurrentRouteNameInterface
+    {
+        return new readonly class ($name) implements CurrentRouteNameInterface {
+            public function __construct(private string|null $named) {}
+
+            public function name(): string|null
+            {
+                return $this->named;
+            }
+        };
     }
 
     private function ask(string $ip, string $path): int

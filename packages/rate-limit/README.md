@@ -63,16 +63,19 @@ one client for all of them.
 // config/rate-limit.php
 return [
     'prefix' => 'app:rate',
+    'routes' => [
+        'account.username_check' => ['most' => 60, 'seconds' => 60],
+    ],
     'paths'  => [
-        '/signin/passkey'    => ['most' => 30, 'seconds' => 60],
-        '/oauth/'            => ['most' => 20, 'seconds' => 60],
-        '/me/username-check' => ['most' => 60, 'seconds' => 60],
+        '/signin/passkey' => ['most' => 30, 'seconds' => 60],
+        '/oauth/'         => ['most' => 20, 'seconds' => 60],
     ],
 ];
 ```
 
-`Http\RateLimitMiddleware` holds each client to the limit of the longest configured prefix of
-the request's path. Over it, it throws `TooManyRequests`, which an error handler answers as
+`Http\RateLimitMiddleware` holds each client to the limit of the matched route's name when
+`routes` names it (read from `CurrentRouteNameInterface`, which a router binds), otherwise to
+the limit of the longest configured prefix of the request's path. Over it, it throws `TooManyRequests`, which an error handler answers as
 **429** with `Retry-After` — the middleware builds no response of its own. The client is the
 address the request resolved behind its trusted proxies when the request can say so (an `ip()`
 method), the connected peer otherwise; only a hash of its key is kept in the store.
@@ -82,6 +85,7 @@ Put it where the paths cost something and ask for nothing first.
 | Key | Default | Meaning |
 |---|---|---|
 | `prefix` | `rate` | Prefix of every counter. Two applications on one store must differ |
+| `routes` | `[]` | Route name → `most` requests per `seconds`, per client; chosen before any path |
 | `paths` | `[]` | Path prefix → `most` requests per `seconds`, per client |
 | `store` | `memory` | `memory` (one worker) or `redis` (every server); any other name stops the boot |
 | `connection` | `null` | The Redis connection the `redis` store counts on; null for Redis's default |
