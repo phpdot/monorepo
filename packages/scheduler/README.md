@@ -188,6 +188,20 @@ In a phpdot application the provider (`SchedulerDefinitions`) binds the store on
 `connection` names (`null`, the default, is the database's default connection), and `ProcessRunner` is the
 `TaskRunnerInterface`.
 
+### Two connections
+
+A stored schedule is a shell command: whoever can write one can run anything on the server. So the scheduler can work on
+two connections:
+
+| Setting | Used by | Needs |
+|---|---|---|
+| `connection` | `scheduler:work`, `scheduler:tick`, `scheduler:list`, `scheduler:monitor`, `scheduler:runs`, `scheduler:prune` (`SchedulerStoreInterface`) | read the schedules and the catalog, lock a schedule while it claims a fire, write the runs |
+| `adminConnection` | `scheduler:define`, `scheduler:pause`, `scheduler:resume`, `scheduler:remove`, `scheduler:trigger`, `scheduler:sync` (`SchedulerAdminStoreInterface`) | write the schedules and the catalog too |
+
+The worker then runs on a database user that cannot change what it runs, and a SQL bug in the application never becomes
+a command run on the server; the commands that change what runs are typed at a terminal, on a user that may. `null`,
+the default, is `connection`: one user does both.
+
 ## Status
 
 Released with the monorepo under its one version number. See the monorepo

@@ -16,7 +16,7 @@ namespace PHPdot\Scheduler\Cli;
 
 use PHPdot\Console\Command;
 use PHPdot\Scheduler\Attribute\Scheduled;
-use PHPdot\Scheduler\Contract\SchedulerStoreInterface;
+use PHPdot\Scheduler\Contract\SchedulerAdminStoreInterface;
 use PHPdot\Scheduler\Schedule\CatalogEntry;
 use ReflectionAttribute;
 use ReflectionClass;
@@ -36,10 +36,10 @@ final class SyncCommand extends Command
     protected bool $coroutine = false;
 
     /**
-     * @param SchedulerStoreInterface $store Where the catalog lives
+     * @param SchedulerAdminStoreInterface $store Where the catalog lives
      */
     public function __construct(
-        private readonly SchedulerStoreInterface $store,
+        private readonly SchedulerAdminStoreInterface $store,
     ) {
         parent::__construct();
     }

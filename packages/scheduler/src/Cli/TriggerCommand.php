@@ -13,8 +13,15 @@ declare(strict_types=1);
 namespace PHPdot\Scheduler\Cli;
 
 use PHPdot\Console\Command;
+use PHPdot\Contracts\Logs\TracerInterface;
+use PHPdot\Scheduler\Config\SchedulerConfig;
+use PHPdot\Scheduler\Contract\SchedulerAdminStoreInterface;
+use PHPdot\Scheduler\Contract\TaskRunnerInterface;
 use PHPdot\Scheduler\Engine\Scheduler;
 use PHPdot\Scheduler\Engine\TickResult;
+use PHPdot\Scheduler\Runner\ProcessRunner;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -30,12 +37,26 @@ final class TriggerCommand extends Command
 
     protected bool $coroutine = false;
 
+    private readonly Scheduler $engine;
+
     /**
-     * @param Scheduler $engine The engine that claims and executes
+     * The engine runs on the admin store: a fire typed at a terminal is the
+     * operator's, not the worker's.
+     *
+     * @param SchedulerAdminStoreInterface $store Where definitions and runs live
+     * @param TracerInterface $tracer Where the fire is logged
+     * @param TaskRunnerInterface $runner What runs the command
+     * @param SchedulerConfig $config The scheduler's settings
+     * @param ClockInterface $clock The time the fire is taken at
      */
     public function __construct(
-        private readonly Scheduler $engine,
+        SchedulerAdminStoreInterface $store,
+        TracerInterface $tracer,
+        TaskRunnerInterface $runner = new ProcessRunner(),
+        SchedulerConfig $config = new SchedulerConfig(),
+        ClockInterface $clock = new NativeClock(),
     ) {
+        $this->engine = new Scheduler($store, $tracer, $runner, $config, $clock);
         parent::__construct();
     }
 

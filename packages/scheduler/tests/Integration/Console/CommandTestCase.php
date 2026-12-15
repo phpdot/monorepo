@@ -64,7 +64,7 @@ abstract class CommandTestCase extends TestCase
             new TickCommand($engine),
             new RunsCommand($this->store),
             new MonitorCommand($this->store),
-            new TriggerCommand($engine),
+            new TriggerCommand($this->store, new RecordingTracer(), new ProcessRunner(), new SchedulerConfig(serverHost: 'test-host')),
             new PauseCommand($this->store),
             new ResumeCommand($this->store),
             new RemoveCommand($this->store),

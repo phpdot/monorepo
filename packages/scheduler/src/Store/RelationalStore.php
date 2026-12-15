@@ -18,7 +18,7 @@ use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Scheduler\Config\SchedulerConfig;
 use PHPdot\Scheduler\Contract\RecentFailuresInterface;
-use PHPdot\Scheduler\Contract\SchedulerStoreInterface;
+use PHPdot\Scheduler\Contract\SchedulerAdminStoreInterface;
 use PHPdot\Scheduler\Exception\InvalidConfigurationException;
 use PHPdot\Scheduler\Run\RunOutcome;
 use PHPdot\Scheduler\Run\RunRecord;
@@ -29,7 +29,7 @@ use PHPdot\Scheduler\Schedule\Pattern;
 use PHPdot\Scheduler\Schedule\ScheduleDefinition;
 use Throwable;
 
-final class RelationalStore implements RecentFailuresInterface, SchedulerStoreInterface
+final class RelationalStore implements RecentFailuresInterface, SchedulerAdminStoreInterface
 {
     public const int DEFAULT_MAX_ATTEMPTS = 3;
 

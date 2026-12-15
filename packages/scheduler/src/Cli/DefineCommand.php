@@ -15,7 +15,7 @@ namespace PHPdot\Scheduler\Cli;
 use DateTimeImmutable;
 use DateTimeZone;
 use PHPdot\Console\Command;
-use PHPdot\Scheduler\Contract\SchedulerStoreInterface;
+use PHPdot\Scheduler\Contract\SchedulerAdminStoreInterface;
 use PHPdot\Scheduler\Exception\InvalidDefinitionException;
 use PHPdot\Scheduler\Exception\SchedulerException;
 use PHPdot\Scheduler\Exception\UnknownPresetException;
@@ -42,10 +42,10 @@ final class DefineCommand extends Command
     protected bool $coroutine = false;
 
     /**
-     * @param SchedulerStoreInterface $store Where definitions live
+     * @param SchedulerAdminStoreInterface $store Where definitions live
      */
     public function __construct(
-        private readonly SchedulerStoreInterface $store,
+        private readonly SchedulerAdminStoreInterface $store,
     ) {
         parent::__construct();
     }

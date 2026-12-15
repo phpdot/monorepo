@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace PHPdot\Scheduler\Cli;
 
 use PHPdot\Console\Command;
-use PHPdot\Scheduler\Contract\SchedulerStoreInterface;
+use PHPdot\Scheduler\Contract\SchedulerAdminStoreInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -30,10 +30,10 @@ final class RemoveCommand extends Command
     protected bool $coroutine = false;
 
     /**
-     * @param SchedulerStoreInterface $store Where definitions live
+     * @param SchedulerAdminStoreInterface $store Where definitions live
      */
     public function __construct(
-        private readonly SchedulerStoreInterface $store,
+        private readonly SchedulerAdminStoreInterface $store,
     ) {
         parent::__construct();
     }
