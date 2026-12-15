@@ -16,6 +16,7 @@ use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Contracts\Routing\CurrentRouteNameInterface;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\HttpMiddleware\AccessLogMiddleware;
+use PHPdot\HttpMiddleware\Exception\InvalidCspSourceException;
 use PHPdot\HttpMiddleware\HttpMiddlewareDefinitions;
 use PHPdot\HttpMiddleware\Security\SecurityHeaders;
 use PHPdot\HttpMiddleware\Tests\Support\CallbackHandler;
@@ -90,6 +91,24 @@ final class HttpMiddlewareDefinitionsTest extends TestCase
     {
         self::assertStringNotContainsString("'nonce-", $this->secured([])->getHeaderLine('Content-Security-Policy'));
         self::assertStringContainsString("'nonce-", $this->secured(['cspNonce' => true])->getHeaderLine('Content-Security-Policy'));
+    }
+
+    #[Test]
+    public function formsMayPostToTheSourcesTheConfigNamesBesidesThisSite(): void
+    {
+        $policy = $this->secured(['cspForms' => ['https://accounts.example', 'https://login.example'], 'cspNonce' => true])->getHeaderLine('Content-Security-Policy');
+
+        self::assertStringContainsString("form-action 'self' https://accounts.example https://login.example;", $policy);
+        self::assertStringContainsString("'nonce-", $policy);
+        self::assertStringContainsString("form-action 'self';", $this->secured([])->getHeaderLine('Content-Security-Policy'));
+    }
+
+    #[Test]
+    public function aFormSourceThePolicyCannotCarryStopsTheBoot(): void
+    {
+        $this->expectException(InvalidCspSourceException::class);
+
+        $this->container(['cspForms' => ['https://accounts.example; script-src *']], new RecordingWriter(), []);
     }
 
     private function logged(ContainerInterface $container): void

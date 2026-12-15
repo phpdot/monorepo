@@ -168,6 +168,7 @@ In a phpdot application the package's provider builds it from `config/http-middl
 | `cspNonce` | `false` | The policy allows inline scripts by the request's nonce (`CspNonce`) |
 | `hsts` | `true` | Tell the browser to keep to https for a year; turn off where the site is not served over https |
 | `accessLogChannel` | `http` | The channel of the access line |
+| `cspForms` | `[]` | Where forms may post besides this site, added to `form-action`: an OAuth provider's sign-in host, since a browser holds the redirect a form's answer makes to the policy too. Each source is checked at boot, as `Csp::forms()` checks it |
 
 By hand, every header is on by default; each has a named method to change it, or switch it off with `false`:
 

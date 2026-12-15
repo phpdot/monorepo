@@ -34,6 +34,11 @@ final class HttpMiddlewareDefinitions implements DefinitionsProviderInterface
     {
         $middleware = $config->dto('http-middleware', HttpMiddlewareConfig::class);
 
+        /**
+         * A form source the policy cannot carry stops the boot, not every request.
+         */
+        new Csp()->forms(...$middleware->cspForms);
+
         return [
             AccessLogMiddleware::class => singleton(static function (ContainerInterface $c) use ($middleware): AccessLogMiddleware {
                 $tracer = $c->get(TracerInterface::class);
@@ -58,8 +63,8 @@ final class HttpMiddlewareDefinitions implements DefinitionsProviderInterface
             }),
             SecurityHeaders::class => singleton(static fn(ContainerInterface $c): SecurityHeaders => new SecurityHeaders(
                 static function (Headers $headers) use ($middleware): void {
-                    if ($middleware->cspNonce) {
-                        $headers->csp(static fn(Csp $csp): Csp => $csp->nonce());
+                    if ($middleware->cspNonce || $middleware->cspForms !== []) {
+                        $headers->csp(static fn(Csp $csp): Csp => $csp->nonce($middleware->cspNonce)->forms(...$middleware->cspForms));
                     }
 
                     if (!$middleware->hsts) {
