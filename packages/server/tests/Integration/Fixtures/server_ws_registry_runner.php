@@ -11,6 +11,8 @@ declare(strict_types=1);
  *   GET /broadcast       -> ConnectionRegistry::broadcast("BCAST-ALL\n")
  *   GET /broadcast-port  -> ConnectionRegistry::broadcast("BCAST-PORT\n", tcpPort)
  *   WS text "kick"       -> ConnectionRegistry::disconnect(fd) (server-initiated close)
+ *   WS text "large"      -> ConnectionRegistry::pushWs(fd, a large text frame)
+ *   WS text "binary"     -> ConnectionRegistry::pushWs(fd, a large payload, binary)
  *   WS text other        -> echoed back as "echo:<data>"
  *   TCP framed line      -> echoed back as "ECHO: <line>"
  *
@@ -97,6 +99,12 @@ $handler = new class ($factory, $registry, $tcpServer, $tcpPort) implements Requ
 
     public function handleWsMessage(int $fd, string $data, int $opcode): void
     {
+        if ($data === 'large' || $data === 'binary') {
+            $this->registry->pushWs($fd, str_repeat('<span data-live="name">A name</span>', 200), $data === 'binary');
+
+            return;
+        }
+
         if ($data === 'kick') {
             $this->registry->disconnect($fd, 4001, 'kicked');
 

@@ -19,7 +19,7 @@ trait WebSocketClientTrait
      *
      * @return resource
      */
-    private function openWebSocket(int $port, string $path = '/ws')
+    private function openWebSocket(int $port, string $path = '/ws', string $extensions = '')
     {
         // Accepting the TCP port (what setUp waits for) does not guarantee the
         // WebSocket upgrade path is ready: in a brief post-boot window the reactor
@@ -36,7 +36,8 @@ trait WebSocketClientTrait
             fwrite(
                 $socket,
                 "GET {$path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                . "Sec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\n\r\n",
+                . "Sec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\n"
+                . ($extensions === '' ? '' : "Sec-WebSocket-Extensions: {$extensions}\r\n") . "\r\n",
             );
 
             $handshake = $this->readHandshake($socket);

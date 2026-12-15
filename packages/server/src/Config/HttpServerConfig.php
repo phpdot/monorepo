@@ -34,6 +34,7 @@ final class HttpServerConfig
      * @param bool $http2 Enable HTTP/2.
      * @param bool $httpCompression Enable HTTP compression.
      * @param int $httpCompressionLevel 1-9.
+     * @param bool $websocketCompression Compress WebSocket frames (permessage-deflate) for every client that offers it.
      * @param bool $staticHandler Enable static file serving.
      * @param list<string> $staticHandlerLocations
      * @param int $sslProtocols Bitmask (0 = Swoole default).
@@ -62,6 +63,7 @@ final class HttpServerConfig
         public readonly bool $httpCompression = true,
         public readonly int $httpCompressionMinLength = 20,
         public readonly int $httpCompressionLevel = 1,
+        public readonly bool $websocketCompression = true,
         public readonly string $uploadTmpDir = '/tmp',
         public readonly bool $staticHandler = false,
         public readonly string $documentRoot = '',
@@ -89,6 +91,7 @@ final class HttpServerConfig
             'http_compression' => $this->httpCompression,
             'http_compression_min_length' => $this->httpCompressionMinLength,
             'http_compression_level' => $this->httpCompressionLevel,
+            'websocket_compression' => $this->websocketCompression,
             'upload_tmp_dir' => $this->uploadTmpDir,
             'enable_static_handler' => $this->staticHandler,
             'ssl_verify_peer' => $this->sslVerifyPeer,

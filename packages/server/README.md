@@ -184,6 +184,7 @@ concrete server:
 ```php
 $registry->send($fd, $data);              // raw write to one connection
 $registry->pushWs($fd, $frame);           // WebSocket push, established sockets only
+$registry->pushWs($fd, $bytes, true);     // the same as a binary frame
 $registry->pingWs($fd);                   // WebSocket PING control frame (heartbeats)
 $registry->broadcastWs($frame);           // push to every open WebSocket
 $registry->broadcast($data, $tcpPort);    // raw-TCP broadcast, never touches HTTP/WS sockets
@@ -372,7 +373,8 @@ them directly.
 
 **`HttpServerConfig`** (`#[Config('server.http')]`) — `enabled`, `host`, `port`, `sockType`,
 `serverSoftware`, `keepAlive` (disable in development so idle sockets never pin exiting BASE
-workers), `http2`, `httpCompression` (+ level and min length), the
+workers), `http2`, `httpCompression` (+ level and min length), `websocketCompression`
+(permessage-deflate for every client that offers it; on by default), the
 `httpParsePost` / `httpParseCookie` / `httpParseFiles` parsing toggles, `uploadTmpDir`,
 `staticHandler` (+ `documentRoot`, `staticHandlerLocations`), and the `ssl*` fields
 (cert/key/CA, peer verification, protocols, ciphers). The server serves no operational

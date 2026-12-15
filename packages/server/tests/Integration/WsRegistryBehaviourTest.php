@@ -31,6 +31,16 @@ final class WsRegistryBehaviourTest extends ServerTestCase
         return __DIR__ . '/Fixtures/server_ws_registry_runner.php';
     }
 
+    private function inflate(string $deflated): string
+    {
+        $context = inflate_init(ZLIB_ENCODING_RAW);
+        self::assertNotFalse($context);
+        $inflated = inflate_add($context, $deflated . "\x00\x00\xff\xff", ZLIB_SYNC_FLUSH);
+        self::assertIsString($inflated);
+
+        return $inflated;
+    }
+
     protected function setUp(): void
     {
         $this->port = $this->findFreePort();
@@ -53,6 +63,39 @@ final class WsRegistryBehaviourTest extends ServerTestCase
         $this->process = $process;
 
         $this->waitForServer();
+    }
+
+    #[Test]
+    public function pushWsSendsTextOrBinaryCompressedForAClientThatOffersDeflate(): void
+    {
+        $plain = str_repeat('<span data-live="name">A name</span>', 200);
+        $ws = $this->openWebSocket($this->port, '/ws', 'permessage-deflate; client_max_window_bits');
+
+        fwrite($ws, $this->encodeMaskedTextFrame('large'));
+        [$first, $payload] = $this->readFrame($ws);
+        self::assertSame(0xC1, $first, 'FIN, RSV1 (compressed) and the text opcode');
+        self::assertLessThan(strlen($plain) / 10, strlen($payload), 'the frame travels deflated');
+        self::assertSame($plain, $this->inflate($payload));
+
+        fwrite($ws, $this->encodeMaskedTextFrame('binary'));
+        [$first, $payload] = $this->readFrame($ws);
+        self::assertSame(0xC2, $first, 'FIN, RSV1 (compressed) and the binary opcode');
+        self::assertSame($plain, $this->inflate($payload));
+
+        fclose($ws);
+    }
+
+    #[Test]
+    public function aClientThatOffersNoDeflateReceivesPlainFrames(): void
+    {
+        $ws = $this->openWebSocket($this->port);
+
+        fwrite($ws, $this->encodeMaskedTextFrame('binary'));
+        [$first, $payload] = $this->readFrame($ws);
+        self::assertSame(0x82, $first, 'FIN and the binary opcode, not compressed');
+        self::assertSame(str_repeat('<span data-live="name">A name</span>', 200), $payload);
+
+        fclose($ws);
     }
 
     #[Test]

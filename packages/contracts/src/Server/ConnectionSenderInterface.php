@@ -17,14 +17,17 @@ namespace PHPdot\Contracts\Server;
 interface ConnectionSenderInterface
 {
     /**
-     * Push a WebSocket text frame to one connection.
+     * Push a WebSocket data frame to one connection. Without $binary it is a frame in the sender's own form: a server
+     * sends it as a text frame, and a sender that owns the line's encoding may encode it first (and send it binary).
+     * With $binary the bytes are final and go as a binary frame, as given.
      *
      * @param int $fd The connection file descriptor.
-     * @param string $frame The frame payload (already encoded).
+     * @param string $frame The frame payload.
+     * @param bool $binary The payload is final bytes for a binary frame.
      *
      * @return bool False if the fd is not an established WebSocket client.
      */
-    public function pushWs(int $fd, string $frame): bool;
+    public function pushWs(int $fd, string $frame, bool $binary = false): bool;
 
     /**
      * Send a WebSocket PING control frame to one connection (heartbeat liveness probe).

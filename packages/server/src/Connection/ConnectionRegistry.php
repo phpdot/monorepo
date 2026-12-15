@@ -162,7 +162,7 @@ final class ConnectionRegistry implements ConnectionSenderInterface
      * Push a WebSocket frame to one established client (ConnectionSenderInterface).
      * The seam phpdot/realtime's adapter uses to deliver frames.
      */
-    public function pushWs(int $fd, string $frame): bool
+    public function pushWs(int $fd, string $frame, bool $binary = false): bool
     {
         $master = $this->master();
 
@@ -170,7 +170,7 @@ final class ConnectionRegistry implements ConnectionSenderInterface
             return false;
         }
 
-        return $master->push($fd, $frame);
+        return $master->push($fd, $frame, $binary ? WEBSOCKET_OPCODE_BINARY : WEBSOCKET_OPCODE_TEXT);
     }
 
     /**
