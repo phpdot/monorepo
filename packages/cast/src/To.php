@@ -16,6 +16,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Exception;
+use Psr\Http\Message\ServerRequestInterface;
 use Stringable;
 
 final class To
@@ -247,6 +248,74 @@ final class To
         }
 
         return array_values($ids);
+    }
+
+    /**
+     * A request as the one array a door hands its service: the body (JSON or form), with a list's envelope folded
+     * in (`filter` and `_meta` read as plain keys; `_meta.cursor` as `after`; `_meta.sort` as `sort` and `dir`),
+     * and the query string last. A key the body and the query both carry keeps the body's. The service never sees
+     * the request, so an API or an MCP call hands it an array of the same shape.
+     *
+     * @return array<mixed>
+     */
+    public static function flatten(ServerRequestInterface $request): array
+    {
+        $body = self::json($request);
+        $meta = self::sorted(self::array($body['_meta'] ?? null));
+
+        if (isset($meta['cursor'])) {
+            $meta['after'] ??= $meta['cursor'];
+        }
+
+        $filter = self::array($body['filter'] ?? null);
+
+        unset($body['_meta'], $body['filter']);
+
+        return $filter + $meta + $body + $request->getQueryParams();
+    }
+
+    /**
+     * A request's body as the array it names, whatever it was sent as: the stream's JSON first, since some servers
+     * (Swoole) parse only form and multipart bodies and leave a JSON post's parsed body null; the parsed body
+     * otherwise.
+     *
+     * @return array<mixed>
+     */
+    public static function json(ServerRequestInterface $request): array
+    {
+        $decoded = json_decode((string) $request->getBody(), true);
+
+        return is_array($decoded) ? $decoded : self::array($request->getParsedBody());
+    }
+
+    /**
+     * The `_meta.sort` envelope (`{field, dir}`, dir below zero for descending) as `sort` and `dir`; a sort with
+     * no field is dropped.
+     *
+     * @param array<mixed> $meta The `_meta` envelope as it arrived
+     *
+     * @return array<mixed>
+     */
+    private static function sorted(array $meta): array
+    {
+        $sort = $meta['sort'] ?? null;
+
+        if (!is_array($sort)) {
+            return $meta;
+        }
+
+        $field = self::string($sort['field'] ?? null);
+
+        if ($field === '') {
+            unset($meta['sort']);
+
+            return $meta;
+        }
+
+        $meta['sort'] = $field;
+        $meta['dir'] = self::int($sort['dir'] ?? null, 1) < 0 ? 'desc' : 'asc';
+
+        return $meta;
     }
 
     /**

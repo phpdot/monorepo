@@ -1,7 +1,8 @@
 # phpdot/cast
 
 Narrowing casts for values that arrive as `mixed` — a request body, a query string, a database row — with
-the default as the caller's argument. One class, `To`, static methods, no dependencies. It replaces inline
+the default as the caller's argument. One class, `To`, static methods; its only dependency is the PSR-7
+interfaces (`psr/http-message`), for reading a request. It replaces inline
 `is_string()` / `is_numeric()` checks and keeps static analysis strict without a cast it cannot trust.
 
 ## Table of Contents
@@ -52,6 +53,20 @@ $id    = To::uuid($args['id'] ?? null);               // null unless a lowercase
 | `id($value)` | An integer as it is, anything else as text |
 | `integers($value)` | The positive integers named by `3`, `3,7` or `[3, 7]`, each once |
 | `instant($value)` | An instant (a `DateTimeInterface`, or ISO-8601 / database text with any offset; no offset is UTC) written ISO-8601 in UTC with microseconds, always 27 characters (`2026-12-15T09:00:00.000000Z`); `null` when it is not one, a date that does not exist included |
+
+### A request as one array
+
+A door hands its service one array, never the request, so an API or an MCP call can hand it an array of the
+same shape:
+
+```php
+$input = To::flatten($request);
+```
+
+| Method | Answers |
+|---|---|
+| `flatten(ServerRequestInterface $request)` | The body (below), with a list's envelope folded in: `filter`'s keys at the top; `_meta`'s keys at the top, `_meta.cursor` also as `after` (unless `after` is given), `_meta.sort` (`{field, dir}`) as `sort` and `dir` (`'asc'`, or `'desc'` when `dir` is below zero; dropped when the field is blank); then the query string. On a clash the earlier wins: filter, then meta, then body, then query |
+| `json(ServerRequestInterface $request)` | The body as an array: the stream's JSON when it decodes to an array (some servers, Swoole among them, leave a JSON post's parsed body null), the parsed body otherwise, `[]` when neither is an array |
 
 An array or an object that is not `Stringable` is never read as a string: `To::string(['x'])` is the
 default, so `email[]=x` cannot pass as an email address.
