@@ -116,9 +116,9 @@ final readonly class RedisConfig
      * catch-all `$context` under a `stream` key when TLS is on.
      *
      * Matches the shape ext-redis' connect()/pconnect() accept:
-     * `array{auth?: array{0: string|false|null, 1?: string}, stream?: array<string, mixed>}`.
+     * `array{auth?: array{string|false|null, string}|array{string}, stream?: array<string, mixed>}`.
      *
-     * @return array{auth?: array{0: string|false|null, 1?: string}, stream?: array<string, mixed>}|null
+     * @return array{auth?: array{string|false|null, string}|array{string}, stream?: array<string, mixed>}|null
      */
     public function buildContext(): null|array
     {
@@ -127,7 +127,7 @@ final readonly class RedisConfig
         }
 
         /**
-         * @var array{auth?: array{0: string|false|null, 1?: string}, stream?: array<string, mixed>} $context
+         * @var array{auth?: array{string|false|null, string}|array{string}, stream?: array<string, mixed>} $context
          */
         $context = $this->context;
 

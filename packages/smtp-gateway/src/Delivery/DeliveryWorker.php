@@ -101,7 +101,7 @@ final class DeliveryWorker
             if ($processed === 0) {
                 sleep($this->pollInterval);
             }
-        } while ($this->running);
+        } while ($this->isRunning());
     }
 
     /**
@@ -112,6 +112,9 @@ final class DeliveryWorker
         $this->running = false;
     }
 
+    /**
+     * Whether the worker still runs: a delivery callback or a signal may have called stop() meanwhile.
+     */
     public function isRunning(): bool
     {
         return $this->running;

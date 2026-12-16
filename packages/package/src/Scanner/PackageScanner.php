@@ -456,7 +456,7 @@ final class PackageScanner
     {
         if ($type instanceof ReflectionIntersectionType) {
             foreach ($type->getTypes() as $member) {
-                if ($member instanceof ReflectionNamedType && !$member->isBuiltin()) {
+                if (!$member->isBuiltin()) {
                     /**
                      * @var class-string $name
                      */

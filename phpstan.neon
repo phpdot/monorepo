@@ -133,7 +133,7 @@ parameters:
         - packages/routing-rt/tests/Unit/WsServerAdapterDoorGuardTest.php
         - packages/logs/tests/NullWriterRecordShapeGuardTest.php
     scanFiles:
-        - vendor/swoole/ide-helper/src/swoole_library/src/alias_ns.php
+        - vendor/swoole/ide-helper/src/swoole_library/src/alias.php
         - vendor/swoole/ide-helper/src/swoole_library/src/core/Coroutine/functions.php
         - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine.php
         - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine/Channel.php

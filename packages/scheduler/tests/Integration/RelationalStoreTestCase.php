@@ -715,7 +715,7 @@ abstract class RelationalStoreTestCase extends TestCase
             $rows = [];
             $bindings = [];
 
-            for ($i = $offset; $i < min($count, $offset + 500); $i++) {
+            foreach (range($offset, min($count, $offset + 500) - 1) as $i) {
                 $rows[] = "(?, ?, 'succeeded', 1, 'box:1', 'box', ?, ?, '2026-10-01 00:01:00.000000', ?, 0, 5)";
                 array_push($bindings, $scheduleId, sprintf('seed-%06d', $i), $startedAt, $startedAt, $startedAt);
             }
