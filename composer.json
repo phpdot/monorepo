@@ -258,6 +258,9 @@
         "platform": {
             "php": "8.5.0",
             "ext-mongodb": "2.4.0"
+        },
+        "allow-plugins": {
+            "php-http/discovery": false
         }
     },
     "minimum-stability": "stable"
