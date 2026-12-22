@@ -14,12 +14,18 @@ declare(strict_types=1);
 namespace PHPdot\Routing\Compiler;
 
 use PHPdot\Routing\Exception\RoutingException;
+use PHPdot\Routing\Matcher\HostPattern;
 use PHPdot\Routing\Matcher\TrieNode;
 use PHPdot\Routing\Route\Route;
 use PHPdot\Routing\Route\RouteCollection;
 
 final class RouteCompiler
 {
+    /**
+     * @var array<int, array<string, HostPattern>>
+     */
+    private array $hosts = [];
+
     /**
      * Compiles route patterns into matchable segment sequences.
      *
@@ -28,6 +34,16 @@ final class RouteCompiler
     public function __construct(
         private readonly PatternRegistry $patterns,
     ) {}
+
+    /**
+     * The host patterns of the routes compiled last, by route object id and host.
+     *
+     * @return array<int, array<string, HostPattern>>
+     */
+    public function hosts(): array
+    {
+        return $this->hosts;
+    }
 
     /**
      * Compile a flat route collection into a trie tree.
@@ -39,6 +55,7 @@ final class RouteCompiler
     public function compile(RouteCollection $routes): TrieNode
     {
         $root = new TrieNode();
+        $this->hosts = [];
 
         foreach ($routes->all() as $route) {
             $this->insertRoute($root, $route);
@@ -60,6 +77,7 @@ final class RouteCompiler
         $segments = $route->getSegments();
         $where = $route->getWhere();
         $sealed = [];
+        $named = [];
 
         foreach ($segments as $segment) {
             $parsed = $this->patterns->parseSegment($segment, $where);
@@ -67,6 +85,29 @@ final class RouteCompiler
             if ($parsed !== null && $parsed['sealed']) {
                 $sealed[] = $parsed['name'];
             }
+
+            if ($parsed !== null) {
+                $named[] = $parsed['name'];
+            }
+        }
+
+        $hosts = $route->getHosts();
+        $patterned = array_filter($hosts, HostPattern::isPattern(...));
+
+        if ($patterned !== [] && count($hosts) > 1) {
+            throw new RoutingException("Route '{$route->getPattern()}' has a host pattern and other hosts: a route on a host pattern has that one host, so its links and its values come from the host it matched.");
+        }
+
+        foreach ($patterned as $host) {
+
+            $pattern = HostPattern::of($host, $this->patterns, $where);
+            $clash = array_intersect($pattern->names(), $named);
+
+            if ($clash !== []) {
+                throw new RoutingException("Route '{$route->getPattern()}' names '" . implode("', '", $clash) . "' in its host and in its path: a parameter has one place.");
+            }
+
+            $this->hosts[spl_object_id($route)][$host] = $pattern;
         }
 
         foreach ($route->sealedByName() as $named) {
@@ -130,9 +171,11 @@ final class RouteCompiler
                         'name' => $parsed['name'],
                         'route_methods' => [],
                     ];
+                } elseif ($node->wildcard['name'] !== $parsed['name']) {
+                    throw new RoutingException("Route '{$route->getPattern()}' names its wildcard '{$parsed['name']}' where another route on this path names it '{$node->wildcard['name']}': one slot has one name.");
                 }
                 foreach ($route->getMethods() as $method) {
-                    $node->wildcard['route_methods'][$method] = $route;
+                    $node->wildcard['route_methods'][$method] = self::placed($node->wildcard['route_methods'][$method] ?? [], $route, $method);
                 }
 
                 return;
@@ -168,14 +211,67 @@ final class RouteCompiler
         }
 
         foreach ($route->getMethods() as $method) {
-            if (isset($node->leaves[$method])) {
-                $existing = $node->leaves[$method]->getPattern();
-                $new = $route->getPattern();
-                throw new RoutingException("Duplicate route: {$method} /{$new} conflicts with {$method} /{$existing}");
-            }
-            $node->leaves[$method] = $route;
+            $node->leaves[$method] = self::placed($node->leaves[$method] ?? [], $route, $method);
         }
         $node->allowedMethods = array_keys($node->leaves);
+    }
+
+    /**
+     * A host as the matcher sees it: lower case, its parameters' names dropped and their types kept, so two patterns
+     * that differ only by a name are the same host.
+     *
+     * @param string $host
+     *
+     * @return string
+     */
+    private static function hostShape(string $host): string
+    {
+        return (string) preg_replace('/\{[^}:]+(:[^}]*)?\}/', '{$1}', strtolower($host));
+    }
+
+    /**
+     * The routes of one path and method with another one placed among them: an exact host first, then a host
+     * pattern, then no host, so the most precise route a request's host matches serves it. One path is served once
+     * per host: a route sharing a host with another, or two with no host, is a duplicate.
+     *
+     * @param list<Route> $routes The routes already there
+     * @param Route $route The route to place
+     * @param string $method The method they share
+     *
+     * @throws RoutingException When the route shares a host with one already there
+     *
+     * @return list<Route>
+     */
+    private static function placed(array $routes, Route $route, string $method): array
+    {
+        $hosts = array_map(self::hostShape(...), $route->getHosts());
+
+        foreach ($routes as $existing) {
+            $theirs = array_map(self::hostShape(...), $existing->getHosts());
+
+            if (($hosts === [] && $theirs === []) || array_intersect($hosts, $theirs) !== []) {
+                throw new RoutingException("Duplicate route: {$method} /{$route->getPattern()} conflicts with {$method} /{$existing->getPattern()}" . ($hosts === [] ? '' : ' on ' . implode(', ', array_intersect($hosts, $theirs))));
+            }
+        }
+
+        $routes[] = $route;
+        usort($routes, static fn(Route $a, Route $b): int => self::precision($a) <=> self::precision($b));
+
+        return $routes;
+    }
+
+    /**
+     * 0 for a route on exact hosts only, 1 for one on a host pattern, 2 for one on any host.
+     */
+    private static function precision(Route $route): int
+    {
+        $hosts = $route->getHosts();
+
+        return match (true) {
+            $hosts === [] => 2,
+            array_filter($hosts, HostPattern::isPattern(...)) !== [] => 1,
+            default => 0,
+        };
     }
 
     /**

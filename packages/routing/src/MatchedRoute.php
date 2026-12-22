@@ -61,6 +61,18 @@ final readonly class MatchedRoute
     }
 
     /**
+     * The parameters the route's host gave, by name.
+     *
+     * @return array<string, mixed>
+     */
+    public function hostParameters(): array
+    {
+        preg_match_all('/\{([a-zA-Z_]\w*)/', implode(' ', $this->route->getHosts()), $found);
+
+        return array_intersect_key($this->parameters, array_flip($found[1]));
+    }
+
+    /**
      * The matched route's name, if one was assigned.
      *
      * @return string|null

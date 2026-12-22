@@ -134,6 +134,39 @@ a path. The host is configuration only: it is never read from a request, whose `
 whoever sent it — a password-reset link built from it would point wherever an attacker liked.
 `getUrlGenerator()->path()` returns the path alone.
 
+### Host parameters
+
+A route, group or scope host may hold parameters, written as path parameters are, with the same types and
+`where()` conditions. The package fixes no name: whatever is between the braces comes back under that name.
+
+```php
+$router->group('', function (RouteGroup $group): void {
+    $group->get('/notes/{id:uuid}', [NotesController::class, 'show'])->name('notes.show');
+})->host('{workspace:slug}.example.com');
+
+$request->getAttribute('workspace');            // 'acme' on acme.example.com
+$router->url('notes.show', ['id' => $id]);      // https://acme.example.com/notes/… (the current request's)
+$router->url('notes.show', ['id' => $id, 'workspace' => 'other']);
+```
+
+- A label is either written as it is or one whole parameter (`w-{x}` is refused); a parameter matches
+  one DNS label only, never a dot, read in lower case. A port, when written, must be the request's own.
+  Exact hosts match as before. Sealed, optional and wildcard parameters cannot be a host's.
+- The values are request attributes and part of `_route_params` (and `CurrentRoute::params()`), beside
+  the path's. They are not handler arguments: a handler gets the request and the path's values, so a
+  group moved onto a host pattern keeps every handler's signature.
+- A name both in the host and in the path is refused when the routes are compiled.
+- `url()` fills a host parameter from what is given, else from the current request's own value
+  (`CurrentRoute::hostParams()`, per request, never kept on the router), else throws naming the route and
+  the parameter. A value that is not one lower-case label of its type throws: it can never move a link
+  onto another host.
+- One path may be served on several hosts, each by its own route: the most precise route whose host
+  matches the request answers (an exact host first, then a host pattern, then a route with no host). The
+  same method and path twice on one host, or twice with no host, is refused when the routes are compiled.
+  A route cannot hold a host pattern beside other hosts: give each its own route.
+- `Router::host()` puts every route registered after it on that host; `RouteGroup::host()` and
+  `->hosts()` reach only the group's own routes.
+
 ### Parameter defaults
 
 A parameter can be given a value to link with when the caller passes none — fixed, or computed from the
@@ -155,7 +188,13 @@ $router->url('docs', ['page' => 'intro']);   // /docs/v2/intro
 
 ```js
 window.phpdot.routes   // {"mail.open": "https://example.com/mail/{id}", ...}
+window.phpdot.route('mail.open', {id: 5}, {tab: 'all'})   // "https://example.com/mail/5?tab=all"
 ```
+
+A host pattern stays a placeholder in the map (`https://{workspace}.example.com/notes/{id}`): `route()`
+fills it from what is given, else from the page's own host, as `url()` does on the server; a missing value,
+or one that is not one lower-case label, throws. The map carries no types, so the page checks a host value is one label
+and leaves its type (`{shard:int}`) to the server.
 
 The address is `/routes-{hash}.js`, where the hash is of the content: it changes only when the routes do,
 so the script is served `immutable`. A page opened before a deploy still asks for the old address and gets

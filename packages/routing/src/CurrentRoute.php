@@ -51,6 +51,21 @@ final class CurrentRoute implements CurrentRouteNameInterface
     }
 
     /**
+     * The values the matched route's host gave its parameters, which a link to a route on the same host pattern
+     * takes when it is given none.
+     *
+     * @return array<string, string|int>
+     */
+    public function hostParams(): array
+    {
+        if ($this->route === null) {
+            return [];
+        }
+
+        return array_filter($this->route->hostParameters(), static fn(mixed $value): bool => is_string($value) || is_int($value));
+    }
+
+    /**
      * The address of this page, query included: what a link back to it needs. Empty when nothing matched.
      */
     public function url(): string

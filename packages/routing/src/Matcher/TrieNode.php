@@ -29,12 +29,15 @@ final class TrieNode
     public array $dynamicChildren = [];
 
     /**
-     * @var array{name: string, route_methods: array<string, Route>}|null
+     * @var array{name: string, route_methods: array<string, list<Route>>}|null
      */
     public array|null $wildcard = null;
 
     /**
-     * @var array<string, Route> Method -> Route for routes terminating here
+     * Method -> the routes terminating here, one per host: an exact host first, then a host pattern, then no host,
+     * so a request is served by the most precise route its host matches.
+     *
+     * @var array<string, list<Route>>
      */
     public array $leaves = [];
 

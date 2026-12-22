@@ -19,6 +19,7 @@ use Closure;
 use PHPdot\Contracts\Crypt\CipherInterface;
 use PHPdot\Routing\Compiler\PatternRegistry;
 use PHPdot\Routing\Exception\RoutingException;
+use PHPdot\Routing\Matcher\HostPattern;
 use PHPdot\Routing\Route\Route;
 use PHPdot\Routing\Route\RouteCollection;
 use PHPdot\Routing\Utils\Path;
@@ -38,6 +39,8 @@ final class UrlGenerator
      * @param string $baseUrl Origin of routes that name no host, such as 'https://example.com'; '' when unknown
      * @param PatternRegistry $patterns The parameter types the routes were registered with
      * @param CipherInterface|null $cipher Seals the ids of sealed parameters
+     * @param array<string, string|int> $matchedHost The host values the current request matched, the default of a
+     *                                               host parameter a link is given no value for
      */
     public function __construct(
         private readonly RouteCollection $routes,
@@ -45,6 +48,7 @@ final class UrlGenerator
         private readonly string $baseUrl = '',
         private readonly PatternRegistry $patterns = new PatternRegistry(),
         private readonly CipherInterface|null $cipher = null,
+        private readonly array $matchedHost = [],
     ) {}
 
     /**
@@ -61,7 +65,7 @@ final class UrlGenerator
     public function generate(string $name, array $parameters = [], array $query = []): string
     {
         $route = $this->named($name);
-        $url = $this->origin($route) . $this->pathOf($route, $name, $parameters);
+        $url = $this->origin($route, $parameters + $this->matchedHost) . $this->pathOf($route, $name, $parameters);
 
         return $query === [] ? $url : $url . '?' . http_build_query($query);
     }
@@ -99,11 +103,14 @@ final class UrlGenerator
 
     /**
      * The origin a route is linked on: its first host over https, else the default base URL;
-     * '' when neither is known.
+     * '' when neither is known. A host with parameters is filled from the values given.
      *
-     * @throws RoutingException If the route's host is not a bare host
+     * @param Route $route The route
+     * @param array<string, mixed> $values The values of its host parameters, by name
+     *
+     * @throws RoutingException If the route's host is not a bare host, or a host parameter has no fitting value
      */
-    public function origin(Route $route): string
+    public function origin(Route $route, array $values = []): string
     {
         $host = $route->getHosts()[0] ?? null;
 
@@ -111,9 +118,35 @@ final class UrlGenerator
             return $this->baseUrl;
         }
 
+        if (HostPattern::isPattern($host)) {
+            $given = array_filter($values, static fn(mixed $value): bool => is_string($value) || is_int($value));
+            $host = HostPattern::of($host, $this->patterns, $route->getWhere())->fill($given, $route->getName() ?? $route->getPattern());
+        }
+
         if (!self::isHost($host)) {
             throw new RoutingException("'{$host}' cannot be linked to: a route host is a host name with an optional port.");
         }
+
+        return 'https://' . $host;
+    }
+
+    /**
+     * The origin a route is linked on with its host parameters left as placeholders, as the browser's route
+     * catalog carries it: the page fills them, never the server for one request.
+     *
+     * @param Route $route The route
+     *
+     * @throws RoutingException If the route's host is not a bare host
+     */
+    public function pattern(Route $route): string
+    {
+        $host = $route->getHosts()[0] ?? null;
+
+        if ($host === null || !HostPattern::isPattern($host)) {
+            return $this->origin($route);
+        }
+
+        HostPattern::of($host, $this->patterns, $route->getWhere());
 
         return 'https://' . $host;
     }

@@ -33,6 +33,7 @@
         "phpdot/config": "^0.7",
         "phpdot/console": "^0.7",
         "phpdot/container": "^0.7",
+        "phpdot/container-swoole": "^0.7",
         "phpdot/crypto": "^0.7",
         "phpdot/http": "^0.7",
         "phpdot/package": "^0.7",

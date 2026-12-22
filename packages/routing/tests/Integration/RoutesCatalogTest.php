@@ -57,7 +57,8 @@ final class RoutesCatalogTest extends TestCase
             . '"apps:inbox":"https://apps.net5.example/inbox",'
             . '"calendar":"https://net5.example/calendar",'
             . '"mail.open":"https://net5.example/mail/{id}",'
-            . '"notes.show":"https://net5.example/notes/{id}"};',
+            . '"notes.show":"https://net5.example/notes/{id}"};' . "\n"
+            . file_get_contents(dirname(__DIR__, 2) . '/resources/route.js'),
             (string) $response->getBody(),
         );
     }
@@ -115,7 +116,7 @@ final class RoutesCatalogTest extends TestCase
     {
         $router = $this->routerWith(static function (): void {});
 
-        self::assertStringEndsWith('window.phpdot.routes={};', (string) $this->get($router, $router->getUrlGenerator()->path('phpdot:routes'))->getBody());
+        self::assertStringContainsString('window.phpdot.routes={};', (string) $this->get($router, $router->getUrlGenerator()->path('phpdot:routes'))->getBody());
     }
 
     /**

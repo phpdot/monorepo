@@ -15,6 +15,7 @@ namespace PHPdot\Routing\Catalog;
 
 use PHPdot\Routing\Attribute\Routes;
 use PHPdot\Routing\Contract\RouteProviderInterface;
+use PHPdot\Routing\Exception\RoutingException;
 use PHPdot\Routing\Router;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -81,8 +82,14 @@ final class RoutesCatalog implements RouteProviderInterface
 
         ksort($routes);
 
+        $route = file_get_contents(dirname(__DIR__, 2) . '/resources/route.js');
+
+        if ($route === false) {
+            throw new RoutingException('The route() script of phpdot/routing cannot be read.');
+        }
+
         return $this->script = 'window.phpdot=window.phpdot||{};window.phpdot.routes='
             . json_encode($routes, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)
-            . ';';
+            . ";\n" . $route;
     }
 }

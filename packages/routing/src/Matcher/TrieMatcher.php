@@ -31,10 +31,13 @@ final class TrieMatcher implements MatcherInterface
      * A matcher that walks a compiled route trie to resolve a request.
      *
      * @param TrieNode $root Root node of the compiled trie
+     * @param Closure|null $open Opens a sealed parameter
+     * @param array<int, array<string, HostPattern>> $hostPatterns The routes' host patterns, by route object id and host
      */
     public function __construct(
         private readonly TrieNode $root,
         private readonly Closure|null $open = null,
+        private readonly array $hostPatterns = [],
     ) {}
 
     /**
@@ -60,7 +63,18 @@ final class TrieMatcher implements MatcherInterface
         $route = $this->findMatch($this->root, $segments, 0, $method, $host, $params, $paramTypes);
 
         if ($route !== null) {
-            return new RouteMatch($route, $this->castParams($params, $paramTypes));
+            $hosted = $this->hostValues($route, $host) ?? [];
+            $types = [];
+
+            foreach ($this->hostPatterns[spl_object_id($route)] ?? [] as $pattern) {
+                $types += $pattern->types();
+            }
+
+            return new RouteMatch(
+                $route,
+                $this->castParams($params, $paramTypes) + $this->castParams($hosted, $types),
+                array_keys($hosted),
+            );
         }
 
         $allowed = $this->collectAllowed($this->root, $segments, 0, $host);
@@ -220,24 +234,16 @@ final class TrieMatcher implements MatcherInterface
      */
     private function leafFor(TrieNode $node, string $method, string $host): Route|null
     {
-        $route = $node->leaves[$method] ?? null;
+        $routes = $node->leaves[$method] ?? ($method === 'HEAD' ? $node->leaves['GET'] ?? [] : []);
 
-        if ($route === null && $method === 'HEAD') {
-            $route = $node->leaves['GET'] ?? null;
-        }
-
-        if ($route === null) {
-            return null;
-        }
-
-        return $this->hostMatches($route, $host) ? $route : null;
+        return $this->firstOnHost($routes, $host);
     }
 
     /**
      * The route a wildcard slot serves for the method (GET for HEAD) when its
      * host matches, or null.
      *
-     * @param array{name: string, route_methods: array<string, Route>} $wildcard
+     * @param array{name: string, route_methods: array<string, list<Route>>} $wildcard
      * @param string $method
      * @param string $host
      *
@@ -245,17 +251,28 @@ final class TrieMatcher implements MatcherInterface
      */
     private function wildcardRouteFor(array $wildcard, string $method, string $host): Route|null
     {
-        $route = $wildcard['route_methods'][$method] ?? null;
+        $routes = $wildcard['route_methods'][$method] ?? ($method === 'HEAD' ? $wildcard['route_methods']['GET'] ?? [] : []);
 
-        if ($route === null && $method === 'HEAD') {
-            $route = $wildcard['route_methods']['GET'] ?? null;
+        return $this->firstOnHost($routes, $host);
+    }
+
+    /**
+     * The first of one path's routes whose host matches, most precise first as the compiler placed them.
+     *
+     * @param list<Route> $routes
+     * @param string $host
+     *
+     * @return Route|null
+     */
+    private function firstOnHost(array $routes, string $host): Route|null
+    {
+        foreach ($routes as $route) {
+            if ($this->hostMatches($route, $host)) {
+                return $route;
+            }
         }
 
-        if ($route === null) {
-            return null;
-        }
-
-        return $this->hostMatches($route, $host) ? $route : null;
+        return null;
     }
 
     /**
@@ -270,8 +287,8 @@ final class TrieMatcher implements MatcherInterface
     {
         $allowed = [];
 
-        foreach ($node->leaves as $method => $route) {
-            if ($this->hostMatches($route, $host)) {
+        foreach ($node->leaves as $method => $routes) {
+            if ($this->firstOnHost($routes, $host) !== null) {
                 $allowed[] = $method;
             }
         }
@@ -282,7 +299,7 @@ final class TrieMatcher implements MatcherInterface
     /**
      * Methods served by a wildcard slot whose host matches the request.
      *
-     * @param array{name: string, route_methods: array<string, Route>} $wildcard
+     * @param array{name: string, route_methods: array<string, list<Route>>} $wildcard
      * @param string $host
      *
      * @return list<string>
@@ -291,8 +308,8 @@ final class TrieMatcher implements MatcherInterface
     {
         $allowed = [];
 
-        foreach ($wildcard['route_methods'] as $method => $route) {
-            if ($this->hostMatches($route, $host)) {
+        foreach ($wildcard['route_methods'] as $method => $routes) {
+            if ($this->firstOnHost($routes, $host) !== null) {
                 $allowed[] = $method;
             }
         }
@@ -310,9 +327,35 @@ final class TrieMatcher implements MatcherInterface
      */
     private function hostMatches(Route $route, string $host): bool
     {
-        $hosts = $route->getHosts();
+        return $route->getHosts() === [] || $this->hostValues($route, $host) !== null;
+    }
 
-        return $hosts === [] || in_array($host, $hosts, true);
+    /**
+     * The values a route's host gives its parameters for the request's host: empty for an exact host that is the
+     * request's, null when no host of the route is the request's.
+     *
+     * @param Route $route Route with host constraints
+     * @param string $host Request hostname
+     *
+     * @return array<string, string>|null
+     */
+    private function hostValues(Route $route, string $host): array|null
+    {
+        $patterns = $this->hostPatterns[spl_object_id($route)] ?? [];
+
+        foreach ($route->getHosts() as $allowed) {
+            if (isset($patterns[$allowed])) {
+                $values = $patterns[$allowed]->match($host);
+
+                if ($values !== null) {
+                    return $values;
+                }
+            } elseif (strtolower($allowed) === strtolower($host)) {
+                return [];
+            }
+        }
+
+        return null;
     }
 
     /**

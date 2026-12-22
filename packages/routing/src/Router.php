@@ -393,7 +393,7 @@ class Router implements RequestHandlerInterface
     {
         $compiler = new RouteCompiler($this->patterns);
         $root = $compiler->compile($this->routes);
-        $this->matcher = new TrieMatcher($root, $this->sealOpener());
+        $this->matcher = new TrieMatcher($root, $this->sealOpener(), $compiler->hosts());
     }
 
     /**
@@ -452,7 +452,7 @@ class Router implements RequestHandlerInterface
 
             $middlewares = array_merge($this->globalMiddlewares, $route->getMiddlewares());
 
-            $response = $this->runMiddlewareChain($routedRequest, $middlewares, $route, $params);
+            $response = $this->runMiddlewareChain($routedRequest, $middlewares, $route, $result->getPathParameters());
 
             if ($method === 'HEAD') {
                 return $response->withBody($this->createEmptyBody());
@@ -497,7 +497,7 @@ class Router implements RequestHandlerInterface
      */
     public function getUrlGenerator(): UrlGenerator
     {
-        return new UrlGenerator($this->routes, $this->basePath, $this->baseUrl, $this->patterns, $this->cipher());
+        return new UrlGenerator($this->routes, $this->basePath, $this->baseUrl, $this->patterns, $this->cipher(), $this->matchedHost());
     }
 
     /**
@@ -540,7 +540,7 @@ class Router implements RequestHandlerInterface
             return;
         }
 
-        $origin = parse_url($this->getUrlGenerator()->origin($route));
+        $origin = parse_url($this->getUrlGenerator()->origin($route, $params));
         $origin = is_array($origin) ? $origin : [];
 
         $current->set(
@@ -574,7 +574,7 @@ class Router implements RequestHandlerInterface
         foreach ($this->routes->getExposed() as $route) {
             $name = $route->getName();
             if ($name !== null) {
-                $map[$name] = $generator->origin($route) . Path::deployed($this->basePath, $route->getSegments());
+                $map[$name] = $generator->pattern($route) . Path::deployed($this->basePath, $route->getSegments());
             }
         }
 
@@ -667,6 +667,23 @@ class Router implements RequestHandlerInterface
                 return null;
             }
         };
+    }
+
+    /**
+     * The host values the current request matched, read from its own CurrentRoute each time: the router lives for
+     * the whole worker, so a value kept on it would be another request's.
+     *
+     * @return array<string, string|int>
+     */
+    private function matchedHost(): array
+    {
+        if (!$this->container->has(CurrentRoute::class)) {
+            return [];
+        }
+
+        $current = $this->container->get(CurrentRoute::class);
+
+        return $current instanceof CurrentRoute ? $current->hostParams() : [];
     }
 
     private function cipher(): CipherInterface|null
