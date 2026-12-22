@@ -40,15 +40,16 @@ final class DeviceCookie
 
     /**
      * The Set-Cookie header that gives the browser this device id: kept for the configured
-     * days, sent only over https, hidden from scripts.
+     * days, on the configured domain, sent only over https, hidden from scripts.
      */
     public static function header(SignerInterface $signer, IamConfig $config, string $device): string
     {
         return sprintf(
-            '%s=%s; Max-Age=%d; Path=/; Secure; HttpOnly; SameSite=Lax',
+            '%s=%s; Max-Age=%d; %s; Secure; HttpOnly; SameSite=Lax',
             $config->deviceCookie,
             self::value($signer, $device),
             $config->deviceCookieDays * 86400,
+            $config->cookieScope(),
         );
     }
 }

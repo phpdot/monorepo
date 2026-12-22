@@ -294,6 +294,12 @@ $signedInDevices->signOutAll($id, $type, $thisSession, null, 'password_changed')
   and `cityHeader` / `countryHeader` say what is believed. Without it, the address is the peer and there is no place.
 - `Http\DeviceMiddleware` does that reading: it runs first, puts the request's device on `DeviceScope` and the
   request's details on the identity context, and sends the device cookie to a browser that has none.
+- **The cookies' domain.** The remember and device cookies (`rememberCookie`, `deviceCookie`, `__Host-` names by
+  default) stay on the host that set them. To share one sign-in and one device across subdomains, name them
+  `__Secure-` and set `cookieDomain` (`.example.com`), with the session cookie on the same domain: both are set and
+  cleared with it (`IamConfig::cookieScope()`), since a browser clears a cookie only with the domain it was set
+  with. A `__Host-` name with a domain is refused, and so is a domain that is not a host name of two labels or
+  more. A site served on an IP leaves it empty.
 
 ## Signing in
 

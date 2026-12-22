@@ -71,6 +71,9 @@ final readonly class IamConfig
      *                             totp, backup, passkey, provider
      * @param string|null $cutoffStore The phpdot/cache store sign-in cut-offs are kept in; null is the cache's default.
      *                                 Shared by every worker and server, never array
+     * @param string $cookieDomain The domain the remember and device cookies are set on (`.example.com`), so one
+     *                             sign-in and one device reach every subdomain; empty keeps them on the host alone. A
+     *                             `__Host-` name may not carry one, and a site served on an IP cannot
      *
      * @throws InvalidArgumentException When a value cannot be used
      */
@@ -109,7 +112,16 @@ final readonly class IamConfig
         public string $throttle = 'standard',
         public array $stages = ['password', 'device'],
         public string|null $cutoffStore = null,
+        public string $cookieDomain = '',
     ) {
+        if ($cookieDomain !== '' && preg_match('/^\.?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/D', $cookieDomain) !== 1) {
+            throw new InvalidArgumentException('iam: the cookie domain is a host name of at least two labels (.example.com), or empty.');
+        }
+
+        if ($cookieDomain !== '' && (str_starts_with($rememberCookie, '__Host-') || str_starts_with($deviceCookie, '__Host-'))) {
+            throw new InvalidArgumentException('iam: a __Host- cookie may not carry a domain; name the cookies __Secure- to set them on one.');
+        }
+
         if (!in_array($policy, self::POLICIES, true) || !in_array($throttle, self::THROTTLES, true)) {
             throw new InvalidArgumentException('iam: the policy is one of ' . implode(', ', self::POLICIES) . ', the throttle one of ' . implode(', ', self::THROTTLES) . '.');
         }
@@ -171,5 +183,14 @@ final readonly class IamConfig
         if ($generated < $usernameShortest || $generated > $usernameLongest) {
             throw new InvalidArgumentException('iam: a generated username must itself be of an allowed length.');
         }
+    }
+
+    /**
+     * The attributes that scope iam's cookies: the configured domain, when there is one, and the whole site. A
+     * cookie is cleared only with the same domain and path it was set with, so setting and clearing both use this.
+     */
+    public function cookieScope(): string
+    {
+        return ($this->cookieDomain === '' ? '' : 'Domain=' . $this->cookieDomain . '; ') . 'Path=/';
     }
 }

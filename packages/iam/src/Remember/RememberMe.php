@@ -116,19 +116,20 @@ final readonly class RememberMe
 
     /**
      * The Set-Cookie header that gives the browser this value: kept as long as a sign-in may
-     * last, sent only over https, hidden from scripts.
+     * last, on the configured domain, sent only over https, hidden from scripts.
      */
     public function header(#[SensitiveParameter] string $value): string
     {
-        return sprintf('%s=%s; Max-Age=%d; Path=/; Secure; HttpOnly; SameSite=Lax', $this->config->rememberCookie, $value, $this->config->sessionLifetimeDays * 86400);
+        return sprintf('%s=%s; Max-Age=%d; %s; Secure; HttpOnly; SameSite=Lax', $this->config->rememberCookie, $value, $this->config->sessionLifetimeDays * 86400, $this->config->cookieScope());
     }
 
     /**
-     * The Set-Cookie header that takes the cookie away.
+     * The Set-Cookie header that takes the cookie away: with the same domain and path it was set with, or the
+     * browser keeps it.
      */
     public function clearing(): string
     {
-        return sprintf('%s=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax', $this->config->rememberCookie);
+        return sprintf('%s=; Max-Age=0; %s; Secure; HttpOnly; SameSite=Lax', $this->config->rememberCookie, $this->config->cookieScope());
     }
 
     private function now(): int
