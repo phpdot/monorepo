@@ -193,8 +193,9 @@ final class RedisConnection
      *      switched DBs mid-request, the next borrower would write to the wrong
      *      keyspace. SELECT restores the configured DB.
      *
-     * Should be called from the pool's release callback, before the connection
-     * is handed back. Safe to call when not connected (no-op).
+     * `RedisConnector::reset()` calls it on every connection the pool takes
+     * back. Safe to call when not connected (no-op). A connection it could not
+     * clean is marked not connected, which the connector reports to the pool.
      *
      * @return void
      */

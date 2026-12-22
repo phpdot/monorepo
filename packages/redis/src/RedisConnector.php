@@ -8,8 +8,9 @@ declare(strict_types=1);
  *
  * Lets any pool (e.g., `phpdot/pool`) hold and manage `RedisConnection`
  * instances: `connect()` builds a fresh connection and ensures it's open;
- * `isAlive()` reports the underlying driver state via ping; `close()` shuts
- * the connection down.
+ * `isAlive()` reports the underlying driver state via ping; `reset()` cleans a
+ * returned connection for its next borrower; `close()` shuts the connection
+ * down.
  *
  * The connector itself depends only on `PHPdot\Contracts\Pool\ConnectorInterface`
  * — it does not require `phpdot/pool` at runtime, so `phpdot/redis` stays
@@ -60,6 +61,27 @@ final class RedisConnector implements ConnectorInterface
 
         try {
             return $connection->ping();
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Clean a returned connection for its next borrower: an open MULTI is
+     * discarded and the configured database selected again (see
+     * `RedisConnection::reset()`). Returns `false`, never throws, when the
+     * connection is lost or the cleaning failed.
+     */
+    public function reset(object $connection): bool
+    {
+        if (!$connection instanceof RedisConnection) {
+            return false;
+        }
+
+        try {
+            $connection->reset();
+
+            return $connection->isConnected();
         } catch (Throwable) {
             return false;
         }

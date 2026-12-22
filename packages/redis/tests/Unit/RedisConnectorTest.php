@@ -48,6 +48,20 @@ final class RedisConnectorTest extends TestCase
     }
 
     #[Test]
+    public function reset_rejects_foreign_objects(): void
+    {
+        self::assertFalse($this->connector->reset(new stdClass()));
+    }
+
+    #[Test]
+    public function reset_returns_false_for_a_disconnected_connection(): void
+    {
+        $connection = new RedisConnection(new RedisConfig());
+
+        self::assertFalse($this->connector->reset($connection));
+    }
+
+    #[Test]
     public function close_is_a_no_op_for_foreign_objects(): void
     {
         $this->connector->close(new stdClass());

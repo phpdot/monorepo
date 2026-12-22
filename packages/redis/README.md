@@ -89,14 +89,20 @@ value of the wrong type stops the boot naming the connection.
 ### Pooling
 
 `RedisConnector` adapts a `RedisConnection` to `phpdot/pool`'s `ConnectorInterface`, so a pool can build,
-health-check, and recycle connections:
+health-check, clean, and recycle connections:
 
 ```php
 use PHPdot\Redis\RedisConnector;
 
 $connector = new RedisConnector(new RedisConfig(host: '127.0.0.1'));
-// hand $connector to a phpdot/pool Pool — connect() opens, isAlive() pings, close() tears down
+// hand $connector to a phpdot/pool Pool — connect() opens, isAlive() pings, reset() cleans, close() tears down
 ```
+
+The pool runs `reset()` on every connection it takes back, whatever its `validateOnReturn` says: a MULTI the
+borrower left open is discarded and the configured database selected again, so the next borrower's commands never
+join an orphaned transaction or land in another keyspace. A connection that cannot be cleaned is marked lost and
+the pool closes it. Other state a borrower can leave is not cleared: a `WATCH` without `MULTI`, and client options
+set with `setOption()` (prefix, serializer).
 
 ## Architecture
 
@@ -107,7 +113,7 @@ pinging for liveness, and translating `RedisException`s into the package's typed
 ```mermaid
 graph TD
     APP["Application / phpdot/pool"]
-    CONNECTOR["RedisConnector<br/><br/>Contracts Pool ConnectorInterface:<br/>connect / isAlive / close"]
+    CONNECTOR["RedisConnector<br/><br/>Contracts Pool ConnectorInterface:<br/>connect / isAlive / reset / close"]
     CONN["RedisConnection<br/><br/>lifecycle, backoff reconnect,<br/>exception translation"]
     CONFIG["RedisConfig<br/><br/>one connection's settings<br/>(a block of #[Config('redis')] connections)"]
     EXT["ext-redis \\Redis<br/><br/>the phpredis client"]
