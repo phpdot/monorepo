@@ -59,6 +59,7 @@ The 53 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/smtp-gateway`](packages/smtp-gateway) | SMTP access gateway for PHP: accepts email from users' clients over SMTP, stores it, hands it to a transport. |
 | [`phpdot/template`](packages/template) | Swoole-safe Twig integration with auto-discovered extensions for the PHPdot ecosystem. |
 | [`phpdot/totp`](packages/totp) | Coroutine-safe, zero-dependency HOTP/TOTP (RFC 4226 / RFC 6238) with provisioning URIs for the PHPdot ecosystem. |
+| [`phpdot/translatable`](packages/translatable) | Translated content in the database: the languages a project speaks, one translation per field and language, read through one view in the request's language with the default as fallback. |
 | [`phpdot/tracelog`](packages/tracelog) | Channel-based log backend: handlers, formatters, and fail-closed record encryption. |
 | [`phpdot/validator`](packages/validator) | Strict, type-safe validation with structured error codes for the PHPdot ecosystem. |
 | [`phpdot/webauthn`](packages/webauthn) | WebAuthn and passkeys for the PHPdot ecosystem — a production wrap of web-auth/webauthn-lib: ceremony orchestration, single-use challenges, duplicate-credential refusal, counter discipline, and an exception fence, with host-owned storage. |

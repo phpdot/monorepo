@@ -1,0 +1,71 @@
+{
+    "name": "phpdot/translatable",
+    "description": "Translated content in the database: the languages a project speaks, one translation per field and language, read through one view in the request's language with the default as fallback.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Omar Hamdan",
+            "email": "omar@phpdot.com"
+        }
+    ],
+    "keywords": [
+        "translation",
+        "translatable",
+        "i18n",
+        "content",
+        "postgresql",
+        "phpdot"
+    ],
+    "require": {
+        "php": ">=8.5",
+        "ext-intl": "*",
+        "phpdot/console": "^0.7",
+        "phpdot/contracts": "^0.7",
+        "phpdot/database": "^0.7",
+        "psr/container": "^2.0",
+        "symfony/console": "^8.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "phpdot/config": "^0.7",
+        "phpdot/container": "^0.7",
+        "phpdot/package": "^0.7",
+        "phpdot/path": "^0.7",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "phpdot/container": "Autowires the services and the #[Config] DTO declared in src (the attributes stay inert until reflected, so standalone consumers don't need it installed).",
+        "phpdot/i18n": "Takes its language list through PHPdot\\Contracts\\I18n\\LanguagesInterface: bind it to DatabaseLanguages so the languages table owns the list."
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPdot\\Translatable\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPdot\\Translatable\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=256M",
+        "cs-fix": "php-cs-fixer fix",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "check": [
+            "@test",
+            "@analyse",
+            "@cs-check"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "support": {
+        "source": "https://github.com/phpdot/translatable",
+        "issues": "https://github.com/phpdot/monorepo/issues"
+    }
+}

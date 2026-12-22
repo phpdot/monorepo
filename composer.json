@@ -115,6 +115,7 @@
         "phpdot/smtp-gateway": "self.version",
         "phpdot/template": "self.version",
         "phpdot/totp": "self.version",
+        "phpdot/translatable": "self.version",
         "phpdot/tracelog": "self.version",
         "phpdot/validator": "self.version",
         "phpdot/webauthn": "self.version"
@@ -172,6 +173,7 @@
             "PHPdot\\Sheets\\": "packages/sheets/src/",
             "PHPdot\\Template\\": "packages/template/src/",
             "PHPdot\\Totp\\": "packages/totp/src/",
+            "PHPdot\\Translatable\\": "packages/translatable/src/",
             "PHPdot\\TraceLog\\": "packages/tracelog/src/",
             "PHPdot\\Validator\\": "packages/validator/src/",
             "PHPdot\\WebAuthn\\": "packages/webauthn/src/"
@@ -237,6 +239,7 @@
             "PHPdot\\Sheets\\Tests\\": "packages/sheets/tests/",
             "PHPdot\\Template\\Tests\\": "packages/template/tests/",
             "PHPdot\\Totp\\Tests\\": "packages/totp/tests/",
+            "PHPdot\\Translatable\\Tests\\": "packages/translatable/tests/",
             "PHPdot\\TraceLog\\Tests\\": "packages/tracelog/tests/",
             "PHPdot\\Validator\\Tests\\": "packages/validator/tests/",
             "PHPdot\\WebAuthn\\Tests\\": "packages/webauthn/tests/"

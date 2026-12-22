@@ -109,6 +109,8 @@ parameters:
         - packages/smtp-gateway/tests
         - packages/totp/src
         - packages/totp/tests
+        - packages/translatable/src
+        - packages/translatable/tests
         - packages/tracelog/src
         - packages/tracelog/tests
         - packages/validator/src
