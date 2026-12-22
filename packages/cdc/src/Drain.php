@@ -298,7 +298,6 @@ final class Drain
                 default => null,
             },
             committed_at: $newer->committed_at,
-            first_committed_at: $older->first_committed_at ?? $older->committed_at,
         );
     }
 

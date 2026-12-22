@@ -21,7 +21,6 @@ final readonly class RowChanged
      * @param array<string, mixed> $record
      * @param array<string, mixed>|null $changes Old values of the changed columns on an update, otherwise null
      * @param string $committed_at When the change was committed: ISO-8601 in UTC (To::instant), as every instant a DTO carries
-     * @param string|null $first_committed_at When the oldest change folded into this one was committed; null for one change alone
      */
     public function __construct(
         public string $table,
@@ -29,6 +28,5 @@ final readonly class RowChanged
         public array $record,
         public array|null $changes,
         public string $committed_at,
-        public string|null $first_committed_at = null,
     ) {}
 }

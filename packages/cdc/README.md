@@ -99,9 +99,7 @@ drain takes what has already arrived, at most `cdc.batch` messages (500 by defau
 changes of each row (same table, same `record.id`) into one before telling anyone: the newest row,
 the action they add up to (an insert then updates is an insert; anything then a delete is a
 delete) and, for an update, each changed column's oldest value; a delete after updates keeps those
-oldest values too, so a listener still knows where the row was before the batch. A folded change
-carries `first_committed_at`, when the oldest of its changes was committed: the old values are the
-row as it was just before then. A listener reads the row again
+oldest values too, so a listener still knows where the row was before the batch. A listener reads the row again
 anyway, so a burst (an upload touching one folder hundreds of times) costs one change per row,
 not one per write. A batch is never held back to grow: on a quiet line it is one message.
 

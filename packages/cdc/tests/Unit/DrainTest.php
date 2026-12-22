@@ -118,8 +118,6 @@ final class DrainTest extends TestCase
         self::assertSame(['insert', 'Newer', null], [$inserted->action, $inserted->record['post_title'] ?? null, $inserted->changes], 'an insert then an update is an insert of the newest row');
         self::assertSame(['update', 'Third'], [$updated->action, $updated->record['post_title'] ?? null]);
         self::assertSame(['post_title' => 'First', 'post_status' => 'draft'], $updated->changes, 'each changed column keeps its oldest value');
-        self::assertNotNull($updated->first_committed_at, 'the old values are the row as it was before the first change folded');
-        self::assertLessThanOrEqual($updated->committed_at, $updated->first_committed_at);
     }
 
     #[Test]
@@ -188,7 +186,7 @@ final class DrainTest extends TestCase
 
         self::assertSame(['delete'], array_map(static fn(array $heard): string => $heard[1]->action, $this->heard->changes));
         self::assertSame(['post_title' => 'First', 'post_status' => 'draft'], $this->heard->changes[0][1]->changes, 'where the row was before the batch is not lost to the delete');
-        self::assertSame(['2026-12-07T19:28:01.000001Z', '2026-12-07T19:28:03.000003Z'], [$this->heard->changes[0][1]->first_committed_at, $this->heard->changes[0][1]->committed_at], 'the old values are the row as it was before the first change');
+        self::assertSame('2026-12-07T19:28:03.000003Z', $this->heard->changes[0][1]->committed_at, 'a folded change is as old as its newest');
     }
 
     #[Test]
