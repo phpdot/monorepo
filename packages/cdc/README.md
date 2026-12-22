@@ -92,10 +92,49 @@ One JSON object per changed row:
 Whatever follows the database is configured to emit this shape. A message that is not this
 shape is reported and dropped.
 
+### Batches: one row told once
+
+When the source can hand over batches (`ChangeBatchSourceInterface`, as phpdot/rabbitmq's does), the
+drain takes what has already arrived, at most `cdc.batch` messages (500 by default), and folds the
+changes of each row (same table, same `record.id`) into one before telling anyone: the newest row,
+the action they add up to (an insert then updates is an insert; anything then a delete is a
+delete) and, for an update, each changed column's oldest value; a delete after updates keeps those
+oldest values too, so a listener still knows where the row was before the batch. A folded change
+carries `first_committed_at`, when the oldest of its changes was committed: the old values are the
+row as it was just before then. A listener reads the row again
+anyway, so a burst (an upload touching one folder hundreds of times) costs one change per row,
+not one per write. A batch is never held back to grow: on a quiet line it is one message.
+
+```php
+// config/cdc.php
+'batch' => 500,
+```
+
+### A listener that takes the batch
+
+A listener whose `__invoke` takes `RowsChanged` instead of `RowChanged` hears its table's rows of a
+batch at once, folded as above, in one call: for a listener that tells people about a burst, one
+message instead of one per row. It is told after the listeners of each change, once per table and
+batch, with the rows of the actions it names; a single message is a batch of one. It fails alone,
+as any listener does.
+
+```php
+#[OnChange('drive.files')]
+final readonly class FilesLanded
+{
+    public function __invoke(RowsChanged $changes): void
+    {
+        // $changes->table, $changes->changes: list<RowChanged>, each row once
+    }
+}
+```
+
 ### What the drain prints
 
-One line per message: `dispatched`, `backfill, skipped`, `no listener, skipped`,
-`failed: …`, or `malformed: …`.
+One line per message or folded row: `dispatched`, `backfill, skipped`, `no listener, skipped`,
+`told in a batch` (only batch listeners hear it), `failed: …`, or `malformed: …`; a folded row ends
+with `(N changes folded)`. Then one line per batch listener told: `<table> N rows together → dispatched`
+or `→ failed: …`, its own unit of work (`cdc <table> N rows together`) when traces are on.
 
 A listener that throws costs only itself: the other listeners of the change still hear it, the
 failure is logged as `cdc.change_lost` on the `queue` channel, and the next message is taken.
@@ -115,7 +154,7 @@ return [
 ```
 
 `ChangeListeners` scans the folders `cdc.paths` names (`CdcConfig`); a listener that names a bare table, an
-unknown action, or whose `__invoke` does not take one `RowChanged` is refused
+unknown action, or whose `__invoke` does not take one `RowChanged` or one `RowsChanged` is refused
 there, before any message is taken. Listeners are resolved from the container. With no folder
 named, `cdc:drain` refuses to start: it would take every change and tell nobody. The scan is a discovery
 (`ChangeListenerClasses`, kept as `cdc.listeners`): after `php dot optimize` the provider (`CdcDefinitions`) reads
@@ -133,7 +172,7 @@ graph LR
     DRAIN --> L1["#[OnChange] listeners<br/>of that table"]
 ```
 
-Order is kept by taking one message at a time on one consumer.
+Order is kept by one consumer: one message at a time, or one batch at a time with each row's changes folded into its newest.
 
 ## Testing
 

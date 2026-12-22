@@ -18,8 +18,10 @@ use PHPdot\Cdc\Drain;
 use PHPdot\Cdc\RowChanged;
 use PHPdot\Cdc\Tests\Support\Heard;
 use PHPdot\Cdc\Tests\Support\Listeners\BreaksOnDelete;
+use PHPdot\Cdc\Tests\Support\Listeners\BreaksOnLikes;
 use PHPdot\Cdc\Tests\Support\Listeners\CountsFolders;
 use PHPdot\Cdc\Tests\Support\Listeners\TellsPosts;
+use PHPdot\Cdc\Tests\Support\Listeners\TellsRepliesTogether;
 use PHPdot\Cdc\Tests\Support\Services;
 use PHPdot\Cdc\Tests\Support\Written;
 use PHPdot\Container\Context\ArrayContextProvider;
@@ -91,6 +93,102 @@ final class DrainTest extends TestCase
         self::assertInstanceOf(RowChanged::class, $update);
         self::assertNull($insert->changes);
         self::assertNull($update->changes);
+    }
+
+    #[Test]
+    public function aBatchToldOnceARowWithItsNewestState(): void
+    {
+        $other = '01a23ebe-4718-7c62-9bf1-0a67ff06236c';
+        $lines = $this->drain()->takeAll([
+            $this->message(['action' => 'insert', 'record' => ['id' => $other, 'post_title' => 'New']]),
+            $this->message(['record' => ['id' => '01a23ebe-4718-7c62-9bf1-0a67ff06236b', 'post_title' => 'Second'], 'changes' => ['post_title' => 'First', 'post_status' => 'draft']]),
+            $this->message(['action' => 'update', 'record' => ['id' => $other, 'post_title' => 'Newer'], 'changes' => ['post_title' => 'New']]),
+            $this->message(['record' => ['id' => '01a23ebe-4718-7c62-9bf1-0a67ff06236b', 'post_title' => 'Third'], 'changes' => ['post_title' => 'Second']]),
+            'not json',
+        ]);
+
+        self::assertSame([
+            'malformed: not a change message',
+            'public.posts insert → dispatched (2 changes folded)',
+            'public.posts update → dispatched (2 changes folded)',
+        ], $lines, 'each row once, in the order of its newest change');
+        self::assertCount(2, $this->heard->changes);
+
+        [$inserted, $updated] = [$this->heard->changes[0][1], $this->heard->changes[1][1]];
+        self::assertSame(['insert', 'Newer', null], [$inserted->action, $inserted->record['post_title'] ?? null, $inserted->changes], 'an insert then an update is an insert of the newest row');
+        self::assertSame(['update', 'Third'], [$updated->action, $updated->record['post_title'] ?? null]);
+        self::assertSame(['post_title' => 'First', 'post_status' => 'draft'], $updated->changes, 'each changed column keeps its oldest value');
+        self::assertNotNull($updated->first_committed_at, 'the old values are the row as it was before the first change folded');
+        self::assertLessThanOrEqual($updated->committed_at, $updated->first_committed_at);
+    }
+
+    #[Test]
+    public function aListenerThatTakesABatchHearsItsTablesRowsOnceEachRowFolded(): void
+    {
+        $reply = static fn(string $id, string $action = 'insert'): array => ['table' => 'public.replies', 'action' => $action, 'record' => ['id' => $id], 'changes' => $action === 'update' ? ['body' => 'old'] : null];
+        $lines = $this->drain()->takeAll([
+            $this->message($reply('01a23ebe-4718-7c62-9bf1-0a67ff062301')),
+            $this->message(),
+            $this->message($reply('01a23ebe-4718-7c62-9bf1-0a67ff062302')),
+            $this->message($reply('01a23ebe-4718-7c62-9bf1-0a67ff062301', 'update')),
+            $this->message($reply('01a23ebe-4718-7c62-9bf1-0a67ff062303', 'delete')),
+        ]);
+
+        self::assertSame([
+            'public.posts update → dispatched',
+            'public.replies insert → told in a batch',
+            'public.replies insert → told in a batch (2 changes folded)',
+            'public.replies delete → told in a batch',
+            'public.replies 3 rows together → dispatched',
+        ], $lines);
+        self::assertCount(1, $this->heard->batches, 'told once for the whole batch');
+
+        [$listener, $heard] = $this->heard->batches[0];
+        self::assertSame([TellsRepliesTogether::class, 'public.replies'], [$listener, $heard->table]);
+        self::assertSame(
+            [['01a23ebe-4718-7c62-9bf1-0a67ff062302', 'insert'], ['01a23ebe-4718-7c62-9bf1-0a67ff062301', 'insert'], ['01a23ebe-4718-7c62-9bf1-0a67ff062303', 'delete']],
+            array_map(static fn(RowChanged $change): array => [$change->record['id'] ?? null, $change->action], $heard->changes),
+            'each row once, folded, in the order of its newest change',
+        );
+        self::assertSame(['public.posts'], array_map(static fn(array $one): string => $one[1]->table, $this->heard->changes), 'the others still hear each change alone');
+    }
+
+    #[Test]
+    public function oneMessageIsABatchOfOneAndABatchListenerThatFailsCostsOnlyItself(): void
+    {
+        $line = $this->drain()->take($this->message(['table' => 'public.likes', 'action' => 'insert', 'record' => ['id' => '01a23ebe-4718-7c62-9bf1-0a67ff062309'], 'changes' => null]));
+
+        self::assertSame("public.likes insert → dispatched\npublic.likes 1 row together → failed: the batch listener broke", $line);
+        self::assertSame(['public.likes'], array_map(static fn(array $one): string => $one[1]->table, $this->heard->changes), 'the listener of each change still heard it');
+        self::assertSame(['cdc.change_lost'], array_column($this->logged, 0));
+        self::assertSame(['batch', 1, BreaksOnLikes::class], [$this->logged[0][1]['action'] ?? null, $this->logged[0][1]['rows'] ?? null, $this->logged[0][1]['listener'] ?? null]);
+    }
+
+    #[Test]
+    public function aDeleteInABatchEndsTheRow(): void
+    {
+        $lines = $this->drain()->takeAll([
+            $this->message(['action' => 'insert']),
+            $this->message(),
+            $this->message(['action' => 'delete']),
+        ]);
+
+        self::assertSame(['public.posts delete → failed: the listener broke (3 changes folded)'], $lines);
+        self::assertSame(['delete'], array_map(static fn(array $heard): string => $heard[1]->action, $this->heard->changes));
+    }
+
+    #[Test]
+    public function aDeleteAfterUpdatesKeepsWhatTheRowWasBeforeThem(): void
+    {
+        $this->drain()->takeAll([
+            $this->message(['changes' => ['post_title' => 'First', 'post_status' => 'draft'], 'committed_at' => '2026-12-07T19:28:01.000001Z']),
+            $this->message(['changes' => ['post_title' => 'Second'], 'committed_at' => '2026-12-07T19:28:02.000002Z']),
+            $this->message(['action' => 'delete', 'changes' => null, 'committed_at' => '2026-12-07T19:28:03.000003Z']),
+        ]);
+
+        self::assertSame(['delete'], array_map(static fn(array $heard): string => $heard[1]->action, $this->heard->changes));
+        self::assertSame(['post_title' => 'First', 'post_status' => 'draft'], $this->heard->changes[0][1]->changes, 'where the row was before the batch is not lost to the delete');
+        self::assertSame(['2026-12-07T19:28:01.000001Z', '2026-12-07T19:28:03.000003Z'], [$this->heard->changes[0][1]->first_committed_at, $this->heard->changes[0][1]->committed_at], 'the old values are the row as it was before the first change');
     }
 
     #[Test]
@@ -234,6 +332,8 @@ final class DrainTest extends TestCase
                 TellsPosts::class => new TellsPosts($this->heard),
                 CountsFolders::class => new CountsFolders($this->heard),
                 BreaksOnDelete::class => new BreaksOnDelete(),
+                TellsRepliesTogether::class => new TellsRepliesTogether($this->heard),
+                BreaksOnLikes::class => new BreaksOnLikes(),
                 TraceKernelInterface::class => new TraceKernel($scope, $this->written),
             ]),
             new CoreTracer($scope, $this->written),
@@ -276,6 +376,8 @@ final class DrainTest extends TestCase
                 TellsPosts::class => new TellsPosts($this->heard),
                 CountsFolders::class => new CountsFolders($this->heard),
                 BreaksOnDelete::class => new BreaksOnDelete(),
+                TellsRepliesTogether::class => new TellsRepliesTogether($this->heard),
+                BreaksOnLikes::class => new BreaksOnLikes(),
             ]),
             $tracer,
         );

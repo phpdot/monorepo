@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Keeps a count: hears folder updates and every message change.
+ * Keeps a count: hears folder updates, every message change and every like, one by one.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -17,6 +17,7 @@ use PHPdot\Cdc\Tests\Support\Heard;
 
 #[OnChange('mail.folders', actions: ['update'])]
 #[OnChange('mail.messages')]
+#[OnChange('public.likes')]
 final readonly class CountsFolders
 {
     public function __construct(

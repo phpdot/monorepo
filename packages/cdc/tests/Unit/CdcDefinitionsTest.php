@@ -14,8 +14,10 @@ use PHPdot\Cdc\ChangeListenerClasses;
 use PHPdot\Cdc\ChangeListeners;
 use PHPdot\Cdc\Config\CdcConfig;
 use PHPdot\Cdc\Tests\Support\Listeners\BreaksOnDelete;
+use PHPdot\Cdc\Tests\Support\Listeners\BreaksOnLikes;
 use PHPdot\Cdc\Tests\Support\Listeners\CountsFolders;
 use PHPdot\Cdc\Tests\Support\Listeners\TellsPosts;
+use PHPdot\Cdc\Tests\Support\Listeners\TellsRepliesTogether;
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Package\KeptDiscovery;
@@ -52,7 +54,7 @@ final class CdcDefinitionsTest extends TestCase
 
         self::assertSame([self::LISTENERS], $discovered['paths']);
 
-        self::assertSame([BreaksOnDelete::class, CountsFolders::class, TellsPosts::class], $kept);
+        self::assertSame([BreaksOnDelete::class, BreaksOnLikes::class, CountsFolders::class, TellsPosts::class, TellsRepliesTogether::class], $kept);
     }
 
     #[Test]
@@ -60,7 +62,7 @@ final class CdcDefinitionsTest extends TestCase
     {
         file_put_contents($this->dir . '/cdc.php', '<?php return ' . var_export(['paths' => [$this->dir . '/no-such-folder']], true) . ';');
         $manager = new PackageManager($this->dir);
-        $manager->cache(ChangeListenerClasses::NAME, KeptDiscovery::of([$this->dir . '/no-such-folder'], [BreaksOnDelete::class, CountsFolders::class, TellsPosts::class]));
+        $manager->cache(ChangeListenerClasses::NAME, KeptDiscovery::of([$this->dir . '/no-such-folder'], [BreaksOnDelete::class, BreaksOnLikes::class, CountsFolders::class, TellsPosts::class, TellsRepliesTogether::class]));
 
         $kept = new ContainerBuilder()
             ->addDefinitions(CdcDefinitions::definitions(new Configuration($this->dir), $manager->loadedManifest()))

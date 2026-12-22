@@ -18,6 +18,7 @@ use PHPdot\Cdc\Exception\InvalidListenerException;
 use PHPdot\Cdc\Tests\Support\Listeners\BreaksOnDelete;
 use PHPdot\Cdc\Tests\Support\Listeners\CountsFolders;
 use PHPdot\Cdc\Tests\Support\Listeners\TellsPosts;
+use PHPdot\Cdc\Tests\Support\Listeners\TellsRepliesTogether;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -45,11 +46,22 @@ final class ChangeListenersTest extends TestCase
     }
 
     #[Test]
+    public function aListenerThatTakesRowsChangedHearsBatchesAndOnlyBatches(): void
+    {
+        $listeners = $this->listeners();
+
+        self::assertSame([TellsRepliesTogether::class], $listeners->batchesOf('public.replies', 'update'));
+        self::assertSame([], $listeners->of('public.replies', 'update'), 'never also told each change alone');
+        self::assertSame([CountsFolders::class], $listeners->of('public.likes', 'insert'));
+        self::assertSame([], $listeners->batchesOf('public.posts', 'insert'));
+    }
+
+    #[Test]
     public function oneClassMayListenToSeveralTables(): void
     {
         $tables = array_keys($this->listeners()->all());
 
-        self::assertSame(['mail.folders', 'mail.messages', 'public.posts'], $tables);
+        self::assertSame(['mail.folders', 'mail.messages', 'public.likes', 'public.posts', 'public.replies'], $tables);
     }
 
     #[Test]

@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 /**
- * The drain as a process: one change message at a time, in commit order, each line saying what
- * became of it. It ends only when the source ends the stream, which is a failure.
+ * The drain as a process, in commit order, each line saying what became of a message or of a row:
+ * in batches of what had already arrived when the source can hand them over (each row's changes
+ * folded into one), otherwise one message at a time. It ends only when the source ends the stream,
+ * which is a failure.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -16,6 +18,7 @@ use DateTimeImmutable;
 use PHPdot\Cdc\Config\CdcConfig;
 use PHPdot\Cdc\Drain;
 use PHPdot\Console\Command;
+use PHPdot\Contracts\Cdc\ChangeBatchSourceInterface;
 use PHPdot\Contracts\Cdc\ChangeSourceInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
@@ -50,9 +53,19 @@ final class DrainCommand extends Command
 
         $output->writeln('Draining — each change is told to the listeners of its table.');
 
-        $this->source->consume(function (string $body) use ($output): void {
-            $output->writeln(new DateTimeImmutable()->format('H:i:s') . '  ' . $this->drain->take($body));
-        });
+        if ($this->source instanceof ChangeBatchSourceInterface) {
+            $this->source->consumeBatches(function (array $bodies) use ($output): void {
+                $at = new DateTimeImmutable()->format('H:i:s');
+
+                foreach ($this->drain->takeAll(array_values(array_filter($bodies, is_string(...)))) as $line) {
+                    $output->writeln($at . '  ' . $line);
+                }
+            }, $this->config->batch);
+        } else {
+            $this->source->consume(function (string $body) use ($output): void {
+                $output->writeln(new DateTimeImmutable()->format('H:i:s') . '  ' . $this->drain->take($body));
+            });
+        }
 
         $this->error($output, 'The source ended the stream.');
 

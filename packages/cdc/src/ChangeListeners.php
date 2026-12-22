@@ -50,15 +50,22 @@ final class ChangeListeners
      */
     public function of(string $table, string $action): array
     {
-        $listeners = [];
+        return $this->heard($table, $action, false);
+    }
 
-        foreach ($this->all()[$table] ?? [] as $entry) {
-            if (in_array($action, $entry->actions, true) && !in_array($entry->listener, $listeners, true)) {
-                $listeners[] = $entry->listener;
-            }
-        }
-
-        return $listeners;
+    /**
+     * The listeners that hear one table's changes a batch at a time, for one action, in the order they were found.
+     *
+     * @param string $table schema.table
+     * @param string $action insert, update or delete
+     *
+     * @throws InvalidListenerException
+     *
+     * @return list<class-string>
+     */
+    public function batchesOf(string $table, string $action): array
+    {
+        return $this->heard($table, $action, true);
     }
 
     /**
@@ -93,12 +100,11 @@ final class ChangeListeners
                 throw InvalidListenerException::actions($found->class, $mark->table);
             }
 
-            self::mustAcceptAChange($found->class);
-
             $byTable[$mark->table][] = new ChangeListener(
                 table: $mark->table,
                 actions: $mark->actions,
                 listener: $found->class,
+                batch: self::takesABatch($found->class),
             );
         }
 
@@ -108,11 +114,29 @@ final class ChangeListeners
     }
 
     /**
+     * @return list<class-string>
+     */
+    private function heard(string $table, string $action, bool $batch): array
+    {
+        $listeners = [];
+
+        foreach ($this->all()[$table] ?? [] as $entry) {
+            if ($entry->batch === $batch && in_array($action, $entry->actions, true) && !in_array($entry->listener, $listeners, true)) {
+                $listeners[] = $entry->listener;
+            }
+        }
+
+        return $listeners;
+    }
+
+    /**
+     * Whether the listener hears a batch at a time (its __invoke takes RowsChanged) or one change (RowChanged).
+     *
      * @param class-string $listener
      *
      * @throws InvalidListenerException
      */
-    private static function mustAcceptAChange(string $listener): void
+    private static function takesABatch(string $listener): bool
     {
         if (!method_exists($listener, '__invoke')) {
             throw InvalidListenerException::shape($listener);
@@ -121,8 +145,10 @@ final class ChangeListeners
         $parameters = new ReflectionMethod($listener, '__invoke')->getParameters();
         $type = count($parameters) === 1 ? $parameters[0]->getType() : null;
 
-        if (!$type instanceof ReflectionNamedType || $type->getName() !== RowChanged::class) {
+        if (!$type instanceof ReflectionNamedType || !in_array($type->getName(), [RowChanged::class, RowsChanged::class], true)) {
             throw InvalidListenerException::shape($listener);
         }
+
+        return $type->getName() === RowsChanged::class;
     }
 }

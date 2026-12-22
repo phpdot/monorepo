@@ -26,7 +26,7 @@ final class InvalidListenerException extends CdcException
 
     public static function shape(string $listener): self
     {
-        return new self("Change listener {$listener} needs an __invoke with one parameter typed RowChanged.");
+        return new self("Change listener {$listener} needs an __invoke with one parameter typed RowChanged or RowsChanged.");
     }
 
     public static function kept(): self

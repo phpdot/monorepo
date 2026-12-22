@@ -18,8 +18,10 @@ final readonly class CdcConfig
 {
     /**
      * @param list<string> $paths The absolute folders scanned for #[OnChange] listeners
+     * @param int $batch The most change messages folded and told together, when the source hands over batches
      */
     public function __construct(
         public array $paths = [],
+        public int $batch = 500,
     ) {}
 }
