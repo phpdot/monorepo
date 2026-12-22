@@ -7,6 +7,7 @@ namespace PHPdot\Scheduler\Tests\Integration\MySql;
 use PHPdot\Database\Connection\MySql\MySqlConfig;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Scheduler\Tests\Integration\RelationalStoreTestCase;
+use PHPdot\Scheduler\Tests\Support\AddsBesideARival;
 use PHPdot\Scheduler\Tests\Support\RacesARival;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[Group('integration')]
 final class RelationalStoreTest extends RelationalStoreTestCase
 {
+    use AddsBesideARival;
     use RacesARival;
 
     protected function createConnection(): DatabaseConnection
@@ -42,5 +44,13 @@ final class RelationalStoreTest extends RelationalStoreTestCase
     {
         self::assertSame('refused', $this->rivalVerdict('repeatable read', 1));
         self::assertSame('refused', $this->rivalVerdict('serializable', 2));
+    }
+
+    #[Test]
+    public function twoServersAddingOneScheduleAtOnceMakeOneRowAndNeitherFails(): void
+    {
+        self::assertSame([true, true, 'left'], $this->rivalAdds(), 'the second waits on the first, then leaves its row');
+        self::assertSame('dot reports:first', $this->store->definition('nightly')?->command);
+        self::assertCount(1, $this->store->allDefinitions());
     }
 }

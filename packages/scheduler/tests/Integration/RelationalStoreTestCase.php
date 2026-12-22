@@ -571,6 +571,24 @@ abstract class RelationalStoreTestCase extends TestCase
     }
 
     #[Test]
+    public function addingAScheduleMakesOnlyAMissingRowAndNeverChangesAStoredOne(): void
+    {
+        $stored = $this->storedDefinition();
+        $this->store->saveDefinition($stored->withEnabled(false));
+        $default = new ScheduleDefinition(id: 'every-minute', command: 'dot reports:other', pattern: Pattern::cron('17 3 * * *'));
+
+        self::assertFalse($this->store->addDefinition($default), 'a stored schedule is left to whoever changed it');
+        self::assertSame(
+            ['dot reports:generate', false],
+            [$this->store->definition('every-minute')?->command, $this->store->definition('every-minute')?->enabled],
+        );
+
+        self::assertTrue($this->store->addDefinition(new ScheduleDefinition(id: 'nightly', command: 'dot reports:other', pattern: Pattern::cron('17 3 * * *'))));
+        self::assertSame('17 3 * * *', $this->store->definition('nightly')?->pattern->expression);
+        self::assertCount(2, $this->store->allDefinitions());
+    }
+
+    #[Test]
     public function aScheduleKnowsWhenItBecameExpected(): void
     {
         $this->storedDefinition();

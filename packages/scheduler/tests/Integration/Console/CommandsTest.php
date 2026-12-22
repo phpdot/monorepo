@@ -9,7 +9,10 @@ use PHPdot\Scheduler\Config\SchedulerConfig;
 use PHPdot\Scheduler\Run\RunOutcome;
 use PHPdot\Scheduler\Run\RunState;
 use PHPdot\Scheduler\Store\SchedulerMigration;
+use PHPdot\Scheduler\Tests\Support\BadlyTimedSeededCommand;
+use PHPdot\Scheduler\Tests\Support\TimedSeededCommand;
 use PHPUnit\Framework\Attributes\Test;
+use Symfony\Component\Console\Command\LazyCommand;
 
 final class CommandsTest extends CommandTestCase
 {
@@ -601,5 +604,76 @@ final class CommandsTest extends CommandTestCase
     private function daysAgo(int $days): string
     {
         return gmdate('Y-m-d H:i:s', time() - $days * 86400) . '.000000';
+    }
+
+    #[Test]
+    public function syncMakesADefaultScheduleFromALazilyRegisteredCommand(): void
+    {
+        $this->app->addCommand(new LazyCommand('demo:timed', [], 'A schedulable command with a default timing', false, static fn(): TimedSeededCommand => new TimedSeededCommand()));
+
+        [$exit, $output] = $this->runCommand('scheduler:sync --bin="php dot"');
+
+        self::assertSame(0, $exit);
+        self::assertStringContainsString('schedules made: 1', $output);
+
+        $definition = $this->store->definition('demo.timed');
+
+        self::assertNotNull($definition);
+        self::assertSame('php dot demo:timed --days=30', $definition->command);
+        self::assertSame('17 3 * * *', $definition->pattern->expression);
+        self::assertSame('UTC', $definition->timezone->getName());
+        self::assertTrue($definition->enabled);
+        self::assertNull($this->store->definition('demo:seeded'), 'a command with no default timing gets no schedule');
+    }
+
+    #[Test]
+    public function syncNeverChangesAStoredSchedule(): void
+    {
+        $this->app->addCommand(new TimedSeededCommand());
+        $this->runCommand('scheduler:sync --bin=dot');
+        $this->runCommand('scheduler:define demo.timed --cron="45 4 * * *"');
+        $this->runCommand('scheduler:pause demo.timed');
+
+        [$exit, $output] = $this->runCommand('scheduler:sync --bin=dot');
+
+        self::assertSame(0, $exit);
+        self::assertStringContainsString('schedules made: 0', $output);
+        $kept = $this->store->definition('demo.timed');
+
+        self::assertNotNull($kept);
+        self::assertSame('45 4 * * *', $kept->pattern->expression);
+        self::assertFalse($kept->enabled);
+    }
+
+    #[Test]
+    public function syncMakesARemovedDefaultScheduleAgain(): void
+    {
+        $this->app->addCommand(new TimedSeededCommand());
+        $this->runCommand('scheduler:sync --bin=dot');
+        $this->runCommand('scheduler:remove demo.timed --force');
+
+        $gone = $this->store->definition('demo.timed');
+
+        self::assertNull($gone);
+
+        $this->runCommand('scheduler:sync --bin=dot');
+        $again = $this->store->definition('demo.timed');
+
+        self::assertNotNull($again);
+        self::assertSame('17 3 * * *', $again->pattern->expression);
+    }
+
+    #[Test]
+    public function syncReportsADefaultTimingThatIsNoPatternAndMakesTheOthers(): void
+    {
+        $this->app->addCommand(new BadlyTimedSeededCommand());
+        $this->app->addCommand(new TimedSeededCommand());
+
+        [$exit, $output] = $this->runCommand('scheduler:sync --bin=dot');
+
+        self::assertSame(1, $exit);
+        self::assertStringContainsString('demo.badly-timed: its default schedule is invalid', $output);
+        self::assertNull($this->store->definition('demo.badly-timed'));
+        self::assertNotNull($this->store->definition('demo.timed'));
     }
 }

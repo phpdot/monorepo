@@ -182,6 +182,44 @@ final class RelationalStore implements RecentFailuresInterface, SchedulerAdminSt
     }
 
     /**
+     * Store a schedule only when none has its id: one INSERT that does nothing
+     * on a conflicting id, so a row already there, changed by hand or not, is
+     * never touched, and two servers adding it at once make one row.
+     *
+     * @param ScheduleDefinition $definition The definition to insert
+     *
+     * @return bool True when this call made the row.
+     */
+    public function addDefinition(ScheduleDefinition $definition): bool
+    {
+        $stamp = (new DateTimeImmutable('now'))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+
+        $inserted = $this->connection->affectingStatement(
+            sprintf(
+                'INSERT INTO %s (id, command, pattern, timezone, timeout_seconds, idle_timeout_seconds, overlap, grace_seconds, enabled, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)%s',
+                $this->schedules,
+                $this->dialect->insertNoopConflict('id'),
+            ),
+            [
+                $definition->id,
+                $definition->command,
+                $definition->pattern->expression,
+                $definition->timezone->getName(),
+                $definition->timeoutSeconds,
+                $definition->idleTimeoutSeconds,
+                $definition->overlap->value,
+                $definition->graceSeconds,
+                $definition->enabled,
+                $definition->description,
+                $stamp,
+                $stamp,
+            ],
+        );
+
+        return $inserted >= 1;
+    }
+
+    /**
      * @return list<CatalogEntry>
      */
     public function catalogEntries(): array

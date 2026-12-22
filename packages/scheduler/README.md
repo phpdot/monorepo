@@ -58,7 +58,7 @@ after it still run.
 |---|---|
 | `scheduler:migration` | Write the migration for the scheduler's tables into the project's `database/migrations`, once |
 | `scheduler:define` | Create or update a schedule: `scheduler:define reports:generate 'dot reports:generate' --every=1m` |
-| `scheduler:sync` | Reconcile the catalog of `#[Scheduled]` commands — the interface's menu of what *can* run |
+| `scheduler:sync` | Reconcile the catalog of `#[Scheduled]` commands — the interface's menu of what *can* run — and make a missing schedule from a command's default timing |
 | `scheduler:list` | Every schedule and when it next fires |
 | `scheduler:tick` | One pass — what cron calls every minute on every server |
 | `scheduler:work` | The same pass as a daemon (`--interval`, signals handled, live tasks stopped on exit) |
@@ -84,6 +84,29 @@ schedule policies: `--timeout` (mandatory, default 300s), `--idle-timeout`,
 `--overlap forbid|allow`, `--grace` (how late a missed fire may still be
 claimed — never a catch-up flood), `--timezone` (cron fields are interpreted
 in it).
+
+## Default timings in code
+
+A command can carry the timing it should have on a fresh install:
+
+```php
+#[AsCommand(name: 'drafts:abandon')]
+#[Scheduled(name: 'drafts.abandon', pattern: '47 3 * * *', args: '--days=30')]
+final class AbandonDraftsCommand extends Command {}
+```
+
+`scheduler:sync --bin="php dot"` makes the schedule `drafts.abandon` (`php dot drafts:abandon --days=30`, daily at
+03:47 UTC, the other policies at their defaults) only when the store holds none under that id. It never changes a
+stored schedule: a timing moved with `scheduler:define`, or a schedule paused, stays as the user left it. A schedule
+removed with `scheduler:remove` is made again by the next sync, so stop one by pausing it. Run sync wherever the
+migrations run (a deploy, the test database), so a fresh database has every schedule. A command registered lazily
+(Symfony's `LazyCommand`, as a container command loader gives) is read through the command it wraps. A default
+that is no valid cron expression is reported and the sync exits non-zero; the other schedules are still made.
+
+The row is made by one statement, the store's `addDefinition()`: an `INSERT` that does nothing when a schedule with
+that id exists (`ON CONFLICT (id) DO NOTHING` on PostgreSQL and SQLite, `ON DUPLICATE KEY UPDATE id = id` on MySQL).
+Two servers syncing at the same moment make one row; the second waits on the first's insert, then leaves it, and
+neither fails. "schedules made" counts only the rows this sync made.
 
 ## Timezones, collisions, and DST
 

@@ -59,6 +59,17 @@ interface SchedulerStoreInterface
     public function saveDefinition(ScheduleDefinition $definition): void;
 
     /**
+     * Store a schedule only when none has its id, in one statement, so two
+     * servers adding the same schedule at once make one row and neither fails.
+     *
+     * @param ScheduleDefinition $definition The definition to insert
+     *
+     * @return bool True when this call made the row; false when one with its id
+     *              already exists, which is left exactly as it is.
+     */
+    public function addDefinition(ScheduleDefinition $definition): bool;
+
+    /**
      * @param string $id The schedule identifier
      *
      * @return bool True when a definition was deleted.

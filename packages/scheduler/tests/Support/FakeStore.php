@@ -104,6 +104,17 @@ final class FakeStore implements SchedulerStoreInterface
         $this->definitions[$definition->id] = $definition;
     }
 
+    public function addDefinition(ScheduleDefinition $definition): bool
+    {
+        if (isset($this->definitions[$definition->id])) {
+            return false;
+        }
+
+        $this->definitions[$definition->id] = $definition;
+
+        return true;
+    }
+
     public function deleteDefinition(string $id): bool
     {
         if (!isset($this->definitions[$id])) {
