@@ -134,6 +134,41 @@ final class AssetPipelineTest extends TestCase
     }
 
     #[Test]
+    public function aFontBunInlinedBecomesAHashedFileNamedAfterItsSource(): void
+    {
+        $font = "wOF2\x00\x01 a font's bytes";
+        mkdir($this->root . '/resources/fonts', 0o755, true);
+        file_put_contents($this->root . '/resources/fonts/plex-latin.woff2', $font);
+        mkdir($this->root . '/public/build/css/layouts/site', 0o755, true);
+        $sheet = $this->root . '/public/build/css/layouts/site/site-ab12.css';
+        $inlined = 'url("data:font/woff2;base64,' . base64_encode($font) . '")';
+        file_put_contents($sheet, "@font-face{font-family:P;src:{$inlined} format(\"woff2\")}\n.a{background:url(data:image/png;base64,iVBORw0KGgo=)}\n");
+
+        $this->pipeline()->fontFiles();
+
+        $name = 'assets/plex-latin-' . substr(hash('sha256', $font), 0, 8) . '.woff2';
+        self::assertSame($font, (string) file_get_contents($this->root . '/public/build/' . $name));
+        self::assertSame("@font-face{font-family:P;src:url(\"../../../{$name}\") format(\"woff2\")}\n.a{background:url(data:image/png;base64,iVBORw0KGgo=)}\n", (string) file_get_contents($sheet), 'only the font leaves; an inlined picture stays');
+    }
+
+    #[Test]
+    public function aFontWithNoSourceOfItsOwnIsWrittenAsFontAndOnceForEveryStylesheet(): void
+    {
+        $font = "wOFF a package's font";
+        mkdir($this->root . '/public/build/css', 0o755, true);
+        $inlined = "url('data:font/woff;base64," . base64_encode($font) . "')";
+        file_put_contents($this->root . '/public/build/css/one.css', "@font-face{src:{$inlined}}");
+        file_put_contents($this->root . '/public/build/css/two.css', "@font-face{src:{$inlined}}");
+
+        $this->pipeline()->fontFiles();
+
+        $name = 'assets/font-' . substr(hash('sha256', $font), 0, 8) . '.woff';
+        self::assertSame("@font-face{src:url(\"../{$name}\")}", (string) file_get_contents($this->root . '/public/build/css/one.css'));
+        self::assertSame("@font-face{src:url(\"../{$name}\")}", (string) file_get_contents($this->root . '/public/build/css/two.css'));
+        self::assertSame([$this->root . '/public/build/' . $name], glob($this->root . '/public/build/assets/*'));
+    }
+
+    #[Test]
     public function theManifestResolvesAgainstTheConfiguredPrefix(): void
     {
         $pipeline = new AssetPipeline(

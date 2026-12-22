@@ -32,6 +32,7 @@ use PHPdot\Bun\Manifest\Manifest;
 use PHPdot\Bun\Task\Flow;
 use PHPdot\Bun\Task\Task;
 use PHPdot\Container\Attribute\Singleton;
+use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -108,6 +109,7 @@ final class AssetPipeline
         }
 
         if ($exit === 0 && !$watch) {
+            $this->fontFiles();
             $this->stampCharset();
         }
 
@@ -344,6 +346,49 @@ final class AssetPipeline
     }
 
     /**
+     * Move every font bun inlined into a stylesheet out to a file of its own. Bun inlines any url() asset under about
+     * 128 KB as a data URL, with no option to stop it; a font inlined is downloaded by every page that links the
+     * stylesheet, whether the page shows that script or not, and is never cached apart from it. Each font is written
+     * to assets/<name>-<hash>.<ext>, its name taken from the source font with the same bytes, and the stylesheet
+     * points at it with a relative url().
+     *
+     * Public as a stage: the pipeline runs it after a successful build, and a step-by-step caller may run it alone.
+     */
+    public function fontFiles(): void
+    {
+        $dir = $this->config->outputDir;
+
+        if (!is_dir($dir)) {
+            return;
+        }
+
+        $names = null;
+
+        foreach ($this->stylesheets($dir) as $path) {
+            $css = @file_get_contents($path);
+
+            if ($css === false || !str_contains($css, 'data:')) {
+                continue;
+            }
+
+            $names ??= $this->sourceFonts();
+            $moved = preg_replace_callback(
+                '#url\(\s*(["\']?)data:(font/(?:woff2|woff|ttf|otf|sfnt|collection)|application/(?:font-woff2?|x-font-ttf|x-font-otf|vnd\.ms-fontobject));base64,([A-Za-z0-9+/=]+)\1\s*\)#',
+                function (array $font) use ($dir, $path, $names): string {
+                    $url = $this->fontFile($dir, dirname($path), $font[2], $font[3], $names);
+
+                    return $url === null ? $font[0] : sprintf('url("%s")', $url);
+                },
+                $css,
+            );
+
+            if ($moved !== null && $moved !== $css) {
+                file_put_contents($path, $moved);
+            }
+        }
+    }
+
+    /**
      * Prepend a charset declaration to every built stylesheet. A served css
      * file with no declared encoding inherits the referring document's —
      * mojibake that appears only sometimes, whenever a document's encoding
@@ -360,22 +405,104 @@ final class AssetPipeline
             return;
         }
 
-        $files = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
-        );
-
-        foreach ($files as $file) {
-            if (!$file instanceof SplFileInfo || $file->getExtension() !== 'css') {
-                continue;
-            }
-
-            $css = @file_get_contents($file->getPathname());
+        foreach ($this->stylesheets($dir) as $path) {
+            $css = @file_get_contents($path);
 
             if ($css === false || $css === '' || str_starts_with($css, '@charset')) {
                 continue;
             }
 
-            file_put_contents($file->getPathname(), '@charset "UTF-8";' . $css);
+            file_put_contents($path, '@charset "UTF-8";' . $css);
         }
+    }
+
+    /**
+     * Every built stylesheet under the output directory.
+     *
+     * @return list<string>
+     */
+    private function stylesheets(string $dir): array
+    {
+        $found = [];
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+
+        foreach ($files as $file) {
+            if ($file instanceof SplFileInfo && $file->getExtension() === 'css') {
+                $found[] = $file->getPathname();
+            }
+        }
+
+        sort($found);
+
+        return $found;
+    }
+
+    /**
+     * The developer's own font files, by the hash of their bytes: the name an inlined font is written back under.
+     * The JavaScript yard is left out; a font from a package is written under "font".
+     *
+     * @return array<string, string> sha-256 => file name without its extension
+     */
+    private function sourceFonts(): array
+    {
+        $names = [];
+        $root = $this->config->resourcesDir;
+
+        if (!is_dir($root)) {
+            return $names;
+        }
+
+        $files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+            fn(SplFileInfo $file): bool => $file->getPathname() !== $this->config->homeDir,
+        ));
+
+        foreach ($files as $file) {
+            if ($file instanceof SplFileInfo && in_array(strtolower($file->getExtension()), ['woff2', 'woff', 'ttf', 'otf', 'eot'], true)) {
+                $hash = @hash_file('sha256', $file->getPathname());
+
+                if ($hash !== false) {
+                    $names[$hash] = $file->getBasename('.' . $file->getExtension());
+                }
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Write one inlined font to the assets directory, once, and answer its url relative to the stylesheet; null when
+     * the data is not base64, left inlined as bun wrote it.
+     *
+     * @param array<string, string> $names
+     */
+    private function fontFile(string $dir, string $from, string $type, string $base64, array $names): string|null
+    {
+        $bytes = base64_decode($base64, true);
+
+        if ($bytes === false || $bytes === '') {
+            return null;
+        }
+
+        $hash = hash('sha256', $bytes);
+        $extension = match ($type) {
+            'font/woff', 'application/font-woff' => 'woff',
+            'font/ttf', 'font/sfnt', 'application/x-font-ttf' => 'ttf',
+            'font/otf', 'application/x-font-otf' => 'otf',
+            'font/collection' => 'ttc',
+            'application/vnd.ms-fontobject' => 'eot',
+            default => 'woff2',
+        };
+        $name = sprintf('assets/%s-%s.%s', $names[$hash] ?? 'font', substr($hash, 0, 8), $extension);
+        $target = $dir . '/' . $name;
+
+        if (!is_file($target)) {
+            @mkdir(dirname($target), 0o755, true);
+            file_put_contents($target, $bytes);
+        }
+
+        $below = trim(substr($from, strlen(rtrim($dir, '/'))), '/');
+
+        return str_repeat('../', $below === '' ? 0 : substr_count($below, '/') + 1) . $name;
     }
 }

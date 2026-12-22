@@ -177,9 +177,18 @@ php dot bun:resources:build
 The pipeline wipes `public/build`, installs from the committed lockfile when `node_modules` is
 missing, runs your steps — installed tools and your own scripts, each verified, fail-fast —
 bundles the entries (minified, split,
-content-hashed), writes `manifest.json`, and prepends `@charset "UTF-8"` to every built stylesheet.
+content-hashed), writes `manifest.json`, moves every font bun inlined out to a file of its own, and
+prepends `@charset "UTF-8"` to every built stylesheet.
 With `--watch`, entry names stay stable so the manifest remains valid all session, and any step with
 `watch:` arguments keeps running as a side process beside bun's own watcher.
+
+**Fonts are files, never inlined.** Bun inlines any `url()` asset under about 128 KB into the stylesheet as a
+`data:` URL, and has no option to stop it. A font inlined is downloaded by every page that links the stylesheet,
+whether the page draws that script or not, and is never cached apart from it. So after the bundle the pipeline
+(`AssetPipeline::fontFiles()`) writes each inlined font to `assets/<name>-<hash>.<ext>` and points the stylesheet at
+it with a relative `url()`. The name is the source font's with the same bytes (found under `resourcesDir`, the
+package home left out), else `font`; the hash is of the bytes. Pictures stay inlined. Under `--watch` bun rebuilds
+on its own and the stage does not run, so a watched build keeps its fonts inlined; a normal build moves them.
 
 Bare imports such as `import { nanoid } from 'nanoid'` resolve through `resources/.bun/tsconfig.json`,
 which the first build writes with a `paths` mapping to `node_modules` and the `@build/*` alias. After
@@ -303,7 +312,7 @@ the rest of the application as `AssetUrlsInterface`.
 graph TD
     CMD["bun:resources:build [--watch]"]
     RECIPE["Recipe (resources/build.php)<br/><br/>entries · bunx/run steps · bridges — WHAT"]
-    PIPE["AssetPipeline<br/><br/>clean → tsconfig → steps → bundle → charset — HOW"]
+    PIPE["AssetPipeline<br/><br/>clean → tsconfig → steps → bundle → font files → charset — HOW"]
     BUN["Bun service<br/><br/>install / x / build / watch — returns Bun's exit code"]
     RUNTIME["Runtime layer<br/><br/>resolve → download → verify → memoize the pinned binary"]
     HOME["resources/.bun<br/><br/>runtime · node_modules · tsconfig · build/"]
