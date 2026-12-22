@@ -5,3 +5,5 @@ parameters:
     level: max
     paths:
         - src
+    scanFiles:
+        - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine.php

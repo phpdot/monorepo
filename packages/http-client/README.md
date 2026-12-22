@@ -10,6 +10,7 @@ password's breach lookup, filesystem's S3) gets this one client through `Psr\Htt
 - [Installation](#installation)
 - [Usage](#usage)
 - [Configuration](#configuration)
+- [Coroutines](#coroutines)
 - [Testing](#testing)
 - [License](#license)
 
@@ -18,8 +19,12 @@ password's breach lookup, filesystem's S3) gets this one client through `Psr\Htt
 | Requirement | Version |
 |---|---|
 | PHP | >= 8.5 |
-| phpdot/http | ^0.7 (the PSR-7 messages and PSR-17 factories) |
+| psr/http-client | ^1.0 |
+| psr/http-factory | ^1.0 |
+| psr/http-message | ^2.0 |
 | symfony/http-client | ^8.0 |
+| phpdot/http | suggested: the PSR-7 messages and PSR-17 factories |
+| ext-swoole | suggested: under coroutines each coroutine gets its own client (see [Coroutines](#coroutines)) |
 | phpdot/container | suggested: binds the client and generates `config/http-client.php` |
 
 ## Installation
@@ -63,6 +68,25 @@ A call that cannot connect, stays silent or runs too long throws a PSR-18 `Clien
 
 Every timeout must be above zero: a call with no limit can hang a worker. A tool that downloads large files (phpdot/bun)
 keeps its own client with its own limits.
+
+## Coroutines
+
+Under Swoole one worker serves many requests at once, each in its own coroutine, and a curl handle may be driven by
+one coroutine only: two coroutines on one handle end in `Swoole\Error: This cURL handle is currently executing in
+coroutine#N` and the worker exits, with every request it holds.
+
+So the client is one object from outside (the container keeps it a singleton) but never one handle:
+
+- inside a coroutine, the first call makes a client for that coroutine and keeps it in the coroutine's context
+  (`Coroutine::getContext()`); every later call of the same coroutine uses it, so its connections are reused;
+- when the coroutine ends, its client is closed (`Coroutine::defer`);
+- the client is held for the coroutine's whole life rather than lent per call, because a response's body is read
+  from the live transfer after `sendRequest()` returns;
+- outside a coroutine (CLI, workers without coroutines, tests) there is one client, as before.
+
+A request coroutine therefore opens its own connections; a call in a coroutine started with `go()` inside a request
+opens its own too. Nothing to configure: the same holds for every instance, including one a package builds with its
+own timeouts.
 
 ## Testing
 
