@@ -32,6 +32,7 @@ final readonly class EventOutboxConfig
      * @param list<int> $backoffSeconds The wait before each new attempt; the last value repeats
      * @param string $store Where publications are kept: database (in the caller's transaction) or memory (tests)
      * @param string|null $connection The database connection the database store writes on; null for the default
+     * @param int $pruneDays How many days completed publications are kept before events:prune deletes them
      */
     public function __construct(
         public string $table = 'event_publications',
@@ -42,6 +43,7 @@ final readonly class EventOutboxConfig
         public array $backoffSeconds = [60, 300, 1800, 7200, 43200],
         public string $store = 'database',
         public string|null $connection = null,
+        public int $pruneDays = 30,
     ) {
         if (!in_array($store, self::STORES, true)) {
             throw InvalidConfigurationException::forField('store', 'it must be one of ' . implode(', ', self::STORES) . ", \"{$store}\" given");
@@ -55,6 +57,10 @@ final readonly class EventOutboxConfig
             if ($value < 1) {
                 throw InvalidConfigurationException::forField($field, 'it must be at least 1');
             }
+        }
+
+        if ($pruneDays < 0) {
+            throw InvalidConfigurationException::forField('pruneDays', 'it must be zero or more days');
         }
 
         if ($backoffSeconds === [] || min($backoffSeconds) < 0) {

@@ -103,7 +103,7 @@ final class CommandsTest extends TestCase
             new WorkCommand($this->transport, new Worker($this->store, $serializer, $listeners, $services)),
             new FailedCommand($this->store),
             new RetryCommand($this->store),
-            new PruneCommand($this->store),
+            new PruneCommand($this->store, $config),
             new MonitorCommand($this->store),
         ]);
 

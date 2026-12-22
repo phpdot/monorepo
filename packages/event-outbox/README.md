@@ -138,8 +138,14 @@ nullable or not. Carry ids, not objects.
 | `events:work` | Runs listeners as ids are delivered |
 | `events:failed [--limit=50]` | Lists failed publications with their last error |
 | `events:retry <id>` / `--all` | Makes failed publications pending again |
-| `events:prune [--days=30]` | Deletes completed publications older than that |
+| `events:prune [--days=N]` | Deletes completed publications older than that; `pruneDays` from the config when not given |
 | `events:monitor` | Counts by status; exits 1 when any failed or is stuck |
+
+Both are schedulable with phpdot/scheduler: `#[Scheduled]` gives `events.prune` daily at 03:57 UTC and
+`events.monitor` every five minutes, and `scheduler:sync` makes those schedules where none is stored. The prune's
+schedule passes no `--days`, so the days kept follow the config. A failed or stuck publication makes the monitor's
+run fail, so it shows wherever the scheduler's failed runs are watched (`scheduler:monitor`). A timing moved with
+`scheduler:define` stays as it is.
 
 ### Configuration
 
@@ -155,6 +161,7 @@ nullable or not. Carry ids, not objects.
 | `backoffSeconds` | `[60, 300, 1800, 7200, 43200]` | Wait before each new attempt; the last value repeats |
 | `store` | `database` | Where publications are kept: `database` (in the caller's transaction) or `memory` (tests) |
 | `connection` | `null` | The database connection the store writes on, by name; `null` is the database's default |
+| `pruneDays` | `30` | Days completed publications are kept before `events:prune` deletes them |
 
 The package's provider (`EventOutboxDefinitions`) binds the store, which is also the dispatcher's
 `PublicationRecorderInterface` (so with this package installed, events go through the outbox), by that name and the relay over the
