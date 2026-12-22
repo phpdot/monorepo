@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PHPdot\I18n;
 
+use PHPdot\Contracts\I18n\LanguagesInterface;
 use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
 use PHPdot\I18n\Loader\LoaderInterface;
@@ -33,6 +34,8 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
     private string $locale;
     private string $language;
     private string $region;
+
+    private readonly LanguagesInterface $languages;
 
     /**
      * @var array<string, array<string, string>> language => translations (in-memory cache)
@@ -49,15 +52,18 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
      *
      * @param LoaderInterface $loader Loads the flat key => ICU template map per language
      * @param CacheInterface $cache PSR-16 cache for compiled translation maps
-     * @param I18nConfig $config Supported languages, path, and cache TTL
+     * @param I18nConfig $config The cache TTL
+     * @param LanguagesInterface|null $languages The languages it speaks and the default; config/i18n.php's when null
      */
     public function __construct(
         private readonly LoaderInterface $loader,
         private readonly CacheInterface $cache,
         private readonly I18nConfig $config = new I18nConfig(),
+        LanguagesInterface|null $languages = null,
     ) {
-        $this->locale = $config->default;
-        $this->language = $config->default;
+        $this->languages = $languages ?? new ConfigLanguages($config);
+        $this->locale = $this->languages->default();
+        $this->language = $this->locale;
         $this->region = '';
     }
 
@@ -78,8 +84,8 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
         $region = $parts[1] ?? '';
 
         if (!$this->isSupported($language)) {
-            $this->locale = $this->config->default;
-            $this->language = $this->config->default;
+            $this->locale = $this->languages->default();
+            $this->language = $this->languages->default();
             $this->region = '';
 
             return;
@@ -170,8 +176,8 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
 
         $current = $this->loadTranslations($this->language);
 
-        if ($this->language !== $this->config->default) {
-            $defaults = $this->loadTranslations($this->config->default);
+        if ($this->language !== $this->languages->default()) {
+            $defaults = $this->loadTranslations($this->languages->default());
             $current = array_merge($defaults, $current);
         }
 
@@ -292,7 +298,7 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
             return;
         }
 
-        foreach ($this->config->supported as $lang) {
+        foreach ($this->languages->supported() as $lang) {
             $this->cache->delete('i18n.' . $lang);
         }
 
@@ -336,7 +342,7 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
      */
     public function getDefault(): string
     {
-        return $this->config->default;
+        return $this->languages->default();
     }
 
     /**
@@ -346,7 +352,7 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
      */
     public function getSupported(): array
     {
-        return $this->config->supported;
+        return $this->languages->supported();
     }
 
     /**
@@ -358,7 +364,7 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
      */
     public function isSupported(string $language): bool
     {
-        return in_array($language, $this->config->supported, true);
+        return in_array($language, $this->languages->supported(), true);
     }
 
     /**
@@ -376,8 +382,8 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
             return $translations[$key];
         }
 
-        if ($this->language !== $this->config->default) {
-            $defaults = $this->loadTranslations($this->config->default);
+        if ($this->language !== $this->languages->default()) {
+            $defaults = $this->loadTranslations($this->languages->default());
 
             if (isset($defaults[$key])) {
                 return $defaults[$key];

@@ -13,11 +13,13 @@ declare(strict_types=1);
 
 namespace PHPdot\I18n\Http;
 
-use PHPdot\I18n\I18nConfig;
+use PHPdot\Contracts\I18n\LanguagesInterface;
+use PHPdot\I18n\Exception\TranslationException;
 use PHPdot\I18n\Loader\LoaderInterface;
 use PHPdot\Routing\Attribute\Routes;
 use PHPdot\Routing\Contract\RouteProviderInterface;
 use PHPdot\Routing\Router;
+use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -39,7 +41,7 @@ final class MessagesCatalog implements RouteProviderInterface
         private readonly ResponseFactoryInterface $responses,
         private readonly StreamFactoryInterface $streams,
         private readonly LoaderInterface $catalogs,
-        private readonly I18nConfig $config,
+        private readonly ContainerInterface $container,
     ) {}
 
     public function routes(Router $router): void
@@ -72,14 +74,26 @@ final class MessagesCatalog implements RouteProviderInterface
     private function language(string $tag): string
     {
         $wanted = strtolower(preg_split('/[-_]/', $tag, 2)[0] ?? $tag);
+        $languages = $this->languages();
 
-        foreach ($this->config->supported as $supported) {
+        foreach ($languages->supported() as $supported) {
             if (strtolower($supported) === $wanted) {
                 return $supported;
             }
         }
 
-        return $this->config->default;
+        return $languages->default();
+    }
+
+    /**
+     * The language list of the request being answered, asked for on every answer: the catalog lives as long as the
+     * worker, and a list kept from one request would outlive it.
+     */
+    private function languages(): LanguagesInterface
+    {
+        $languages = $this->container->get(LanguagesInterface::class);
+
+        return $languages instanceof LanguagesInterface ? $languages : throw new TranslationException('The container entry ' . LanguagesInterface::class . ' is not a language list.');
     }
 
     private function file(string $language): string
@@ -89,23 +103,25 @@ final class MessagesCatalog implements RouteProviderInterface
 
     /**
      * The language's messages laid over the default language's, so a key missing from a
-     * translation shows the default text, never the raw key. Built once per language per worker.
+     * translation shows the default text, never the raw key. Built once per language and default per worker.
      */
     private function script(string $language): string
     {
-        if (isset($this->scripts[$language])) {
-            return $this->scripts[$language];
+        $default = $this->languages()->default();
+
+        if (isset($this->scripts[$default . ':' . $language])) {
+            return $this->scripts[$default . ':' . $language];
         }
 
-        $messages = $this->catalogs->loadAll($this->config->default);
+        $messages = $this->catalogs->loadAll($default);
 
-        if ($language !== $this->config->default) {
+        if ($language !== $default) {
             $messages = array_merge($messages, $this->catalogs->loadAll($language));
         }
 
         ksort($messages);
 
-        return $this->scripts[$language] = 'window.phpdot=window.phpdot||{};window.phpdot.i18n='
+        return $this->scripts[$default . ':' . $language] = 'window.phpdot=window.phpdot||{};window.phpdot.i18n='
             . json_encode($messages, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)
             . ';';
     }

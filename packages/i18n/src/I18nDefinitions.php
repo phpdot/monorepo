@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * The loader config/i18n.php names, reading the installed packages' translations before the project's own, and the
+ * The language list config/i18n.php gives (a project with its own list binds LanguagesInterface over it), the loader
+ * config/i18n.php names, reading the installed packages' translations before the project's own, and the
  * translator over the cache store it names (array: each worker keeps its own catalogues).
  *
  * @author Omar Hamdan <omar@phpdot.com>
@@ -18,6 +19,7 @@ use function PHPdot\Container\scoped;
 use function PHPdot\Container\singleton;
 
 use PHPdot\Contracts\Config\ConfigurationInterface;
+use PHPdot\Contracts\I18n\LanguagesInterface;
 use PHPdot\Contracts\I18n\LocaleAwareInterface;
 use PHPdot\Contracts\I18n\MessageTranslatorInterface;
 use PHPdot\Contracts\Package\Definitions;
@@ -53,6 +55,7 @@ final class I18nDefinitions implements DefinitionsProviderInterface
         $store = CacheConfig::id($i18n->cacheStore);
 
         return [
+            LanguagesInterface::class => singleton(static fn(): LanguagesInterface => new ConfigLanguages($i18n)),
             LoaderInterface::class => singleton(static fn(): LoaderInterface => match ($i18n->loader) {
                 'json' => new JsonLoader($i18n),
                 'chain' => new ChainLoader([new PhpArrayLoader($i18n, $packages), new JsonLoader($i18n)]),
@@ -61,12 +64,13 @@ final class I18nDefinitions implements DefinitionsProviderInterface
             Translator::class => scoped(static function (ContainerInterface $c) use ($i18n, $store): Translator {
                 $loader = $c->get(LoaderInterface::class);
                 $cache = $c->get($store);
+                $languages = $c->get(LanguagesInterface::class);
 
-                if (!$loader instanceof LoaderInterface || !$cache instanceof CacheInterface) {
-                    throw new TranslationException("The container did not yield the translation loader and the cache store '{$store}'.");
+                if (!$loader instanceof LoaderInterface || !$cache instanceof CacheInterface || !$languages instanceof LanguagesInterface) {
+                    throw new TranslationException("The container did not yield the translation loader, the cache store '{$store}' and the language list.");
                 }
 
-                return new Translator($loader, $cache, $i18n);
+                return new Translator($loader, $cache, $i18n, $languages);
             }, inherit: true),
             MessageTranslatorInterface::class => scoped(static fn(ContainerInterface $c): MessageTranslatorInterface => self::translator($c), inherit: true),
             LocaleAwareInterface::class => scoped(static fn(ContainerInterface $c): LocaleAwareInterface => self::translator($c), inherit: true),

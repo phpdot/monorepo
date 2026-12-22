@@ -14,8 +14,8 @@ namespace PHPdot\I18n\Tests\Unit\Http;
 use PHPdot\Http\Factory\ResponseFactory;
 use PHPdot\Http\Message\ServerRequest;
 use PHPdot\I18n\Http\MessagesCatalog;
-use PHPdot\I18n\I18nConfig;
 use PHPdot\I18n\Tests\Fixtures\ArrayLoader;
+use PHPdot\I18n\Tests\Fixtures\ChangingLanguages;
 use PHPdot\Routing\Router;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -33,6 +33,8 @@ final class MessagesCatalogTest extends TestCase
     private Router $router;
 
     private ArrayLoader $loader;
+
+    private ChangingLanguages $languages;
 
     protected function setUp(): void
     {
@@ -52,8 +54,19 @@ final class MessagesCatalogTest extends TestCase
             'ar' => ['hello' => 'مرحبا'],
         ]);
         $this->router = new Router($container, new ResponseFactory());
-        new MessagesCatalog(new ResponseFactory(), new ResponseFactory(), $this->loader, new I18nConfig(default: 'en', supported: ['en', 'ar']))
+        $this->languages = new ChangingLanguages(['en', 'ar']);
+        new MessagesCatalog(new ResponseFactory(), new ResponseFactory(), $this->loader, $this->languages)
             ->routes($this->router);
+    }
+
+    #[Test]
+    public function aLanguageTurnedOnBetweenRequestsIsServedByTheNextOne(): void
+    {
+        self::assertMatchesRegularExpression('#^/i18n/en-#', $this->router->url('phpdot:i18n', ['lang' => 'fr']));
+
+        $this->languages->supported = ['en', 'ar', 'fr'];
+
+        self::assertMatchesRegularExpression('#^/i18n/fr-[0-9a-f]{16}\.js$#', $this->router->url('phpdot:i18n', ['lang' => 'fr']));
     }
 
     #[Test]
