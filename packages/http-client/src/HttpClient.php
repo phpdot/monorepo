@@ -6,11 +6,12 @@ declare(strict_types=1);
  * The application's outbound PSR-18 client: symfony/http-client with the configured connect, idle and total
  * timeouts, answering with phpdot/http's messages.
  *
- * One object from outside, safe under Swoole coroutines: a curl handle may be driven by one coroutine only, so each
- * coroutine gets its own client, kept in its context for every call it makes (connections stay reused inside it)
- * and closed when it ends. The client is held for the coroutine's whole life, not lent per call, because a
- * response's body is read from the live transfer after `sendRequest()` has returned. Outside a coroutine (CLI,
- * tests) there is one client, as always.
+ * One object from outside, safe under Swoole coroutines: a curl handle may be driven by one coroutine at a time, so
+ * each coroutine gets a client of its own, kept in its context for every call it makes. When it ends the client goes
+ * to the next coroutine that asks, its connections still open: opening one to a service costs many times the call
+ * itself. The client is held for the coroutine's whole life, not lent per call, because a response's body is read
+ * from the live transfer after `sendRequest()` has returned; one with a body still being read is closed instead.
+ * Outside a coroutine (CLI, tests) there is one client, as always.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -25,9 +26,12 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Http\Message\StreamInterface;
+use SplStack;
 use Swoole\Coroutine;
 use Symfony\Component\HttpClient\HttpClient as SymfonyHttpClient;
 use Symfony\Component\HttpClient\Psr18Client;
+use Throwable;
 use WeakMap;
 
 #[Singleton]
@@ -37,7 +41,16 @@ final readonly class HttpClient implements ClientInterface
     /** The key of this package's clients in a coroutine's context: each instance's own client, by the instance. */
     public const string CONTEXT_KEY = self::class;
 
+    /** How many clients nobody uses are kept; after a burst the rest are closed. */
+    private const int KEPT = 16;
+
     private Psr18Client $outside;
+
+    /** @var SplStack<Psr18Client> Those whose coroutine ended, the last used first: its connections are the freshest */
+    private SplStack $kept;
+
+    /** @var WeakMap<Psr18Client, WeakMap<StreamInterface, true>> The bodies each client was asked for, while somebody holds them */
+    private WeakMap $bodies;
 
     /**
      * @param HttpClientConfig $config The timeouts
@@ -50,16 +63,34 @@ final readonly class HttpClient implements ClientInterface
         private StreamFactoryInterface $streams,
     ) {
         $this->outside = $this->make();
+        $this->kept = new SplStack();
+        /** @var WeakMap<Psr18Client, WeakMap<StreamInterface, true>> $bodies */
+        $bodies = new WeakMap();
+        $this->bodies = $bodies;
     }
 
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
-        return $this->client()->sendRequest($request);
+        $client = $this->client();
+        $response = $client->sendRequest($request);
+
+        if ($client !== $this->outside) {
+            $bodies = $this->bodies[$client] ?? null;
+
+            if (!$bodies instanceof WeakMap) {
+                /** @var WeakMap<StreamInterface, true> $bodies */
+                $bodies = new WeakMap();
+                $this->bodies[$client] = $bodies;
+            }
+
+            $bodies[$response->getBody()] = true;
+        }
+
+        return $response;
     }
 
     /**
-     * The client of the coroutine asking, made the first time it asks and closed when it ends; outside a coroutine,
-     * the one client.
+     * The client of the coroutine asking, for as long as it lives; outside a coroutine, the one client.
      */
     private function client(): Psr18Client
     {
@@ -84,12 +115,42 @@ final readonly class HttpClient implements ClientInterface
         $client = $clients[$this] ?? null;
 
         if (!$client instanceof Psr18Client) {
-            $client = $this->make();
+            $client = $this->kept->isEmpty() ? $this->make() : $this->kept->pop();
             $clients[$this] = $client;
-            Coroutine::defer(static fn() => $client->reset(true));
+            Coroutine::defer(fn() => $this->giveBack($client));
         }
 
         return $client;
+    }
+
+    /**
+     * The coroutine ended: its client is the next one's, unless something it asked for is still being read.
+     */
+    private function giveBack(Psr18Client $client): void
+    {
+        $isFree = $this->kept->count() < self::KEPT && $this->isRead($client);
+
+        unset($this->bodies[$client]);
+        $client->reset(!$isFree);
+
+        if ($isFree) {
+            $this->kept->push($client);
+        }
+    }
+
+    private function isRead(Psr18Client $client): bool
+    {
+        foreach ($this->bodies[$client] ?? [] as $body => $_) {
+            try {
+                if (!$body->eof()) {
+                    return false;
+                }
+            } catch (Throwable) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function make(): Psr18Client

@@ -72,20 +72,22 @@ keeps its own client with its own limits.
 ## Coroutines
 
 Under Swoole one worker serves many requests at once, each in its own coroutine, and a curl handle may be driven by
-one coroutine only: two coroutines on one handle end in `Swoole\Error: This cURL handle is currently executing in
+one coroutine at a time: two coroutines on one handle end in `Swoole\Error: This cURL handle is currently executing in
 coroutine#N` and the worker exits, with every request it holds.
 
 So the client is one object from outside (the container keeps it a singleton) but never one handle:
 
 - inside a coroutine, the first call makes a client for that coroutine and keeps it in the coroutine's context
   (`Coroutine::getContext()`); every later call of the same coroutine uses it, so its connections are reused;
-- when the coroutine ends, its client is closed (`Coroutine::defer`);
+- when the coroutine ends, its client is kept for the next one that asks, its connections still open: under a server each
+  request is a coroutine of its own, and opening a connection costs many times the call itself. At most 16 that nobody
+  uses are kept, and one whose response is still being read is closed instead;
 - the client is held for the coroutine's whole life rather than lent per call, because a response's body is read
   from the live transfer after `sendRequest()` returns;
 - outside a coroutine (CLI, workers without coroutines, tests) there is one client, as before.
 
-A request coroutine therefore opens its own connections; a call in a coroutine started with `go()` inside a request
-opens its own too. Nothing to configure: the same holds for every instance, including one a package builds with its
+Two coroutines never hold one client at the same time; a call in a coroutine started with `go()` inside a request has
+its own too. Nothing to configure: the same holds for every instance, including one a package builds with its
 own timeouts.
 
 ## Testing

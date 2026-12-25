@@ -88,6 +88,24 @@ final class HttpClientTest extends TestCase
 
     #[Test]
     #[RequiresPhpExtension('swoole')]
+    public function oneCoroutineAfterAnotherTalksOverTheConnectionTheLastOneLeft(): void
+    {
+        $fixture = proc_open([PHP_BINARY, __DIR__ . '/Fixtures/kept.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $out);
+        self::assertIsResource($fixture);
+        $output = (string) stream_get_contents($out[1]) . (string) stream_get_contents($out[2]);
+        fclose($out[1]);
+        fclose($out[2]);
+
+        self::assertSame(0, proc_close($fixture), $output);
+        $result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($result);
+        self::assertSame(11, $result['answers']);
+        self::assertSame(1, $result['in_turn'], 'Ten coroutines in turn open one connection.');
+        self::assertSame(2, $result['after_unread'], 'One whose response is still being read hands nothing on: the next opens its own.');
+    }
+
+    #[Test]
+    #[RequiresPhpExtension('swoole')]
     public function oneClientSharedByFiftyCoroutinesEndsTheProcess(): void
     {
         $run = self::underCoroutines('shared');

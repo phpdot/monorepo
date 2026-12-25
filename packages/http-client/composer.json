@@ -33,7 +33,7 @@
         "swoole/ide-helper": "^6.0"
     },
     "suggest": {
-        "ext-swoole": "Under Swoole coroutines each coroutine gets its own client, so two requests on one worker never drive the same curl handle.",
+        "ext-swoole": "Under Swoole coroutines each coroutine gets its own client, kept for the next one when it ends, so two requests on one worker never drive the same curl handle.",
         "phpdot/container": "Binds the client as Psr\\Http\\Client\\ClientInterface and generates config/http-client.php (the attributes stay inert without it).",
         "phpdot/http": "Its PSR-17 ResponseFactory and StreamFactory, which the client builds its responses with; any PSR-17 implementation works."
     },
