@@ -34,6 +34,10 @@ Coroutine\run(static function (): void {
         ++$opened;
 
         while (is_string($asked = $connection->recv()) && $asked !== '') {
+            if (str_contains($asked, '/wait')) {
+                Coroutine::sleep(0.05);
+            }
+
             $connection->send(str_contains($asked, '/slow') ? "HTTP/1.1 200 OK\r\nContent-Length: 200000\r\n\r\nbegun" : "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\npong");
         }
 
@@ -72,6 +76,23 @@ Coroutine\run(static function (): void {
     $afterUnread = $opened;
     $held = null;
 
-    echo json_encode(['answers' => $answers, 'in_turn' => $inTurn, 'after_unread' => $afterUnread], JSON_THROW_ON_ERROR);
+    $late = 0;
+    $each(5, static function () use ($ask, &$late): void {
+        /** Asked for before the first call, so it runs after the client was handed on, while the next coroutine has it. */
+        Coroutine::defer(static function () use ($ask, &$late): void {
+            $both = new WaitGroup(1);
+            Coroutine::create(static function () use ($ask, $both, &$late): void {
+                $late += (string) $ask('/wait')->getBody() === 'pong' ? 1 : 0;
+                $both->done();
+            });
+            $late += (string) $ask('/wait')->getBody() === 'pong' ? 1 : 0;
+            $both->wait();
+        });
+        (string) $ask('/')->getBody();
+    });
+    $opened = 0;
+    $each(10, static fn(): string => (string) $ask('/')->getBody());
+
+    echo json_encode(['late' => $late, 'opened_after' => $opened, 'answers' => $answers, 'in_turn' => $inTurn, 'after_unread' => $afterUnread], JSON_THROW_ON_ERROR);
     $server->shutdown();
 });

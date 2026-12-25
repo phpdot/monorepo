@@ -102,6 +102,8 @@ final class HttpClientTest extends TestCase
         self::assertSame(11, $result['answers']);
         self::assertSame(1, $result['in_turn'], 'Ten coroutines in turn open one connection.');
         self::assertSame(2, $result['after_unread'], 'One whose response is still being read hands nothing on: the next opens its own.');
+        self::assertSame(10, $result['late'], 'What a coroutine asks for as it ends goes by a client nobody else has.');
+        self::assertSame(0, $result['opened_after'], 'And that one is handed on as well.');
     }
 
     #[Test]

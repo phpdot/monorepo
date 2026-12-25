@@ -117,7 +117,11 @@ final readonly class HttpClient implements ClientInterface
         if (!$client instanceof Psr18Client) {
             $client = $this->kept->isEmpty() ? $this->make() : $this->kept->pop();
             $clients[$this] = $client;
-            Coroutine::defer(fn() => $this->giveBack($client));
+            Coroutine::defer(function () use ($clients, $client): void {
+                /** What the coroutine still asks for as it ends goes by another: this one may be somebody else's by then. */
+                unset($clients[$this]);
+                $this->giveBack($client);
+            });
         }
 
         return $client;
