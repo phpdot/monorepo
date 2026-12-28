@@ -20,7 +20,10 @@ use PHPUnit\Framework\TestCase;
 #[Group('integration')]
 final class RedisConnectorTest extends TestCase
 {
-    private const string KEY = 'phpdot_connector_reset_test';
+    private static function key(): string
+    {
+        return 'phpdot_connector_reset_test:' . getmypid();
+    }
 
     protected function setUp(): void
     {
@@ -62,7 +65,7 @@ final class RedisConnectorTest extends TestCase
             $client = $first->getClient();
             $client->select(5);
             $client->multi();
-            $client->set(self::KEY, 'queued');
+            $client->set(self::key(), 'queued');
             $pool->release($first);
 
             $second = $pool->borrow();
@@ -71,12 +74,12 @@ final class RedisConnectorTest extends TestCase
             $seen = [
                 'same' => $second === $first,
                 'database' => $client->getDBNum(),
-                'set' => $client->set(self::KEY, 'after'),
-                'get' => $client->get(self::KEY),
+                'set' => $client->set(self::key(), 'after'),
+                'get' => $client->get(self::key()),
             ];
-            $client->del(self::KEY);
+            $client->del(self::key());
             $client->select(5);
-            $seen['queued'] = $client->exists(self::KEY);
+            $seen['queued'] = $client->exists(self::key());
 
             $pool->release($second);
             $pool->close();

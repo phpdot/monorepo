@@ -23,8 +23,6 @@ use Throwable;
 #[Group('integration')]
 final class LentConnectionTest extends TestCase
 {
-    private const string KEY = 'phpdot:redis:lent:';
-
     protected function setUp(): void
     {
         $connection = new RedisConnection(OnePool::config());
@@ -43,9 +41,9 @@ final class LentConnectionTest extends TestCase
     {
         $this->inside(static function (OnePool $one): void {
             $client = $one->lent->getClient();
-            self::assertTrue($client->setex(self::KEY . 'a', 10, 'yes'));
+            self::assertTrue($client->setex(self::key('a'), 10, 'yes'));
             self::assertSame(0, $one->lentOut);
-            self::assertSame('yes', $client->get(self::KEY . 'a'));
+            self::assertSame('yes', $client->get(self::key('a')));
             self::assertSame($client, $one->lent->getClient());
             self::assertTrue($one->lent->isConnected());
             self::assertTrue($one->lent->ping());
@@ -68,7 +66,7 @@ final class LentConnectionTest extends TestCase
 
             Coroutine::create(static function () use ($one, $other, $answers): void {
                 $client = $one->lent->getClient();
-                $client->get(self::KEY . 'session');
+                $client->get(self::key('session'));
                 Coroutine::sleep(0.02);
                 $held = $other->pop(0.4);
                 $answers->push($held !== false);
@@ -77,7 +75,7 @@ final class LentConnectionTest extends TestCase
             Coroutine::create(static function () use ($one, $other, $answers): void {
                 $held = $other->pop(0.4);
                 Coroutine::sleep(0.05);
-                $answers->push($one->lent->getClient()->get(self::KEY . 'room') === false);
+                $answers->push($one->lent->getClient()->get(self::key('room')) === false);
                 $other->push($held);
             });
 
@@ -92,14 +90,26 @@ final class LentConnectionTest extends TestCase
     {
         $this->inside(static function (OnePool $one): void {
             $client = $one->lent->getClient();
-            $client->get(self::KEY . 'warm');
-            $before = self::commandsServed();
+            $exchanged = static function (int $gets) use ($one, $client): int {
+                $one->lent->together(static function (Redis $redis): void {
+                    $redis->clearTransferredBytes();
+                });
 
-            foreach (range(1, 20) as $ignored) {
-                $client->get(self::KEY . 'a');
-            }
+                for ($i = 0; $i < $gets; $i++) {
+                    $client->get(self::key('a'));
+                }
 
-            self::assertSame(20, self::commandsServed() - $before - 1, 'one round trip for each command, and the count itself');
+                return $one->lent->together(static fn(Redis $redis): int => self::exchanged($redis));
+            };
+            $own = new RedisConnection(OnePool::config());
+            $own->connect();
+            $own->getClient()->clearTransferredBytes();
+            $own->getClient()->get(self::key('a'));
+            $aGet = self::exchanged($own->getClient());
+            $own->close();
+
+            self::assertGreaterThan(0, $aGet);
+            self::assertSame(20 * $aGet, $exchanged(20) - $exchanged(0));
         });
     }
 
@@ -110,20 +120,20 @@ final class LentConnectionTest extends TestCase
             $client = $one->lent->getClient();
 
             foreach ([$client->multi(...), $client->pipeline(...), static fn(): mixed => $client->multi(Redis::PIPELINE)] as $open) {
-                $client->del(self::KEY . 'n');
+                $client->del(self::key('n'));
                 $open();
-                $client->incr(self::KEY . 'n');
-                $client->incrBy(self::KEY . 'n', 4);
+                $client->incr(self::key('n'));
+                $client->incrBy(self::key('n'), 4);
                 self::assertSame(0, $one->lentOut);
                 self::assertSame([1, 5], $client->exec());
-                self::assertSame('5', $client->get(self::KEY . 'n'));
+                self::assertSame('5', $client->get(self::key('n')));
             }
 
             $client->multi();
-            $client->del(self::KEY . 'n');
+            $client->del(self::key('n'));
             $client->discard();
-            self::assertSame('5', $client->get(self::KEY . 'n'));
-            $client->del(self::KEY . 'n');
+            self::assertSame('5', $client->get(self::key('n')));
+            $client->del(self::key('n'));
         });
     }
 
@@ -132,22 +142,22 @@ final class LentConnectionTest extends TestCase
     {
         $this->inside(static function (OnePool $one): void {
             $client = $one->lent->getClient();
-            $client->sAdd(self::KEY . 'scan:s', 'only');
-            self::assertSame('only', $client->sRandMember(self::KEY . 'scan:s'), 'a count written out would answer a list');
-            $client->hSet(self::KEY . 'scan:h', 'field', 'value');
-            self::assertSame('field', $client->hRandField(self::KEY . 'scan:h'));
+            $client->sAdd(self::key('scan:s'), 'only');
+            self::assertSame('only', $client->sRandMember(self::key('scan:s')), 'a count written out would answer a list');
+            $client->hSet(self::key('scan:h'), 'field', 'value');
+            self::assertSame('field', $client->hRandField(self::key('scan:h')));
 
             $cursor = null;
             $found = [];
 
             do {
-                $page = $client->scan($cursor, self::KEY . 'scan:?', 1000);
+                $page = $client->scan($cursor, self::key('scan:?'), 1000);
                 $found = [...$found, ...(is_array($page) ? $page : [])];
             } while ($cursor > 0);
 
             sort($found);
-            self::assertSame([self::KEY . 'scan:h', self::KEY . 'scan:s'], $found);
-            $client->del([self::KEY . 'scan:s', self::KEY . 'scan:h']);
+            self::assertSame([self::key('scan:h'), self::key('scan:s')], $found);
+            $client->del([self::key('scan:s'), self::key('scan:h')]);
         });
     }
 
@@ -156,15 +166,15 @@ final class LentConnectionTest extends TestCase
     {
         $this->inside(static function (OnePool $one): void {
             $client = $one->lent->getClient();
-            $client->set(self::KEY . 'w', '1');
+            $client->set(self::key('w'), '1');
 
             $answer = $one->lent->together(static function (Redis $redis) use ($one): mixed {
                 self::assertSame(1, $one->lentOut);
-                $redis->watch(self::KEY . 'w');
-                $seen = $redis->get(self::KEY . 'w');
+                $redis->watch(self::key('w'));
+                $seen = $redis->get(self::key('w'));
                 self::assertSame('1', $seen);
 
-                return $redis->multi()->set(self::KEY . 'w', $seen . '2')->exec();
+                return $redis->multi()->set(self::key('w'), $seen . '2')->exec();
             });
             self::assertSame([true], $answer);
             self::assertSame(0, $one->lentOut);
@@ -178,9 +188,9 @@ final class LentConnectionTest extends TestCase
                 $redis->set('left', 'open');
             });
 
-            self::assertSame('12', $client->get(self::KEY . 'w'), 'the same database, no prefix, no serializer, no open MULTI');
+            self::assertSame('12', $client->get(self::key('w')), 'the same database, no prefix, no serializer, no open MULTI');
             self::assertSame(1, $one->pool->stats()->createCount, 'cleaned, not replaced');
-            $client->del(self::KEY . 'w');
+            $client->del(self::key('w'));
         });
     }
 
@@ -188,15 +198,15 @@ final class LentConnectionTest extends TestCase
     public function aWatchLeftBehindDoesNotFailTheNextOnesTransaction(): void
     {
         $this->inside(static function (OnePool $one): void {
-            $one->lent->together(static fn(Redis $redis): mixed => $redis->watch(self::KEY . 'watched'));
+            $one->lent->together(static fn(Redis $redis): mixed => $redis->watch(self::key('watched')));
             $other = new RedisConnection(OnePool::config());
             $other->connect();
-            $other->getClient()->setex(self::KEY . 'watched', 10, 'changed');
+            $other->getClient()->setex(self::key('watched'), 10, 'changed');
             $other->close();
 
             $client = $one->lent->getClient();
             $client->multi();
-            $client->setex(self::KEY . 'mine', 10, 'written');
+            $client->setex(self::key('mine'), 10, 'written');
             self::assertSame([true], $client->exec());
         });
     }
@@ -216,7 +226,7 @@ final class LentConnectionTest extends TestCase
                 self::assertSame(0, $one->lentOut);
             }
 
-            self::assertFalse($one->lent->getClient()->get(self::KEY . 'after'));
+            self::assertFalse($one->lent->getClient()->get(self::key('after')));
         });
     }
 
@@ -225,21 +235,21 @@ final class LentConnectionTest extends TestCase
     {
         $this->inside(static function (OnePool $one): void {
             $client = $one->lent->getClient();
-            $client->setex(self::KEY . 'shared', 10, 'yes');
+            $client->setex(self::key('shared'), 10, 'yes');
             $answers = new Channel(11);
 
             Coroutine::create(static function () use ($one, $answers): void {
                 $answers->push($one->lent->together(static function (Redis $redis): mixed {
-                    $redis->watch(self::KEY . 'shared');
+                    $redis->watch(self::key('shared'));
                     Coroutine::sleep(0.05);
 
-                    return $redis->get(self::KEY . 'shared');
+                    return $redis->get(self::key('shared'));
                 }));
             });
 
             foreach (range(1, 10) as $ignored) {
                 Coroutine::create(static function () use ($client, $answers): void {
-                    $answers->push($client->get(self::KEY . 'shared'));
+                    $answers->push($client->get(self::key('shared')));
                 });
             }
 
@@ -275,11 +285,11 @@ final class LentConnectionTest extends TestCase
             $killer->close();
 
             try {
-                $client->get(self::KEY . 'cut');
+                $client->get(self::key('cut'));
             } catch (Throwable) {
             }
 
-            self::assertFalse($client->get(self::KEY . 'cut'), 'the one after it is answered');
+            self::assertFalse($client->get(self::key('cut')), 'the one after it is answered');
             self::assertSame(0, $one->lentOut);
         });
     }
@@ -290,10 +300,10 @@ final class LentConnectionTest extends TestCase
         $this->inside(static function (OnePool $one): void {
             $mine = $one->lent->getClient();
             $next = RedisConnection::lent(OnePool::config(), $one->borrow(...), $one->giveBack(...), OnePool::who(...))->getClient();
-            $mine->setex(self::KEY . 'word', 10, 'word');
-            self::assertFalse($mine->incr(self::KEY . 'word'));
+            $mine->setex(self::key('word'), 10, 'word');
+            self::assertFalse($mine->incr(self::key('word')));
             self::assertStringContainsString('not an integer', (string) $mine->getLastError());
-            $next->get(self::KEY . 'word');
+            $next->get(self::key('word'));
             self::assertNull($next->getLastError());
             self::assertTrue($mine->clearLastError());
             self::assertNull($mine->getLastError());
@@ -320,20 +330,25 @@ final class LentConnectionTest extends TestCase
         }
     }
 
-    private static function commandsServed(): int
+    /**
+     * The bytes a connection has sent and been answered with.
+     */
+    private static function exchanged(Redis $redis): int
     {
-        $connection = new RedisConnection(OnePool::config());
-        $connection->connect();
-        $info = $connection->getClient()->info('commandstats');
-        $connection->close();
-        $get = is_array($info) ? ($info['cmdstat_get'] ?? null) : null;
-        $others = 0;
+        $total = 0;
+        $bytes = $redis->getTransferredBytes();
+        array_walk_recursive($bytes, static function (int $some) use (&$total): void {
+            $total += $some;
+        });
 
-        foreach (['cmdstat_get', 'cmdstat_select', 'cmdstat_discard', 'cmdstat_unwatch', 'cmdstat_ping'] as $name) {
-            $line = is_array($info) ? ($info[$name] ?? '') : '';
-            $others += is_string($line) && preg_match('/calls=(\d+)/', $line, $found) === 1 ? (int) $found[1] : 0;
-        }
+        return $total;
+    }
 
-        return $get === null ? 0 : $others;
+    /**
+     * Its own in every run, since another may be using the same server.
+     */
+    private static function key(string $name): string
+    {
+        return 'phpdot:redis:lent:' . getmypid() . ':' . $name;
     }
 }
