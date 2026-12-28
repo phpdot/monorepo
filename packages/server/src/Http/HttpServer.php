@@ -336,7 +336,9 @@ final class HttpServer implements Transport, OnWorkerStartInterface, OnWorkerExi
     }
 
     /**
-     * The request as the log names it, for the slowest of a round.
+     * The request by the shape of its path, for the slowest of a round. A path may carry what lets its holder in (the
+     * link of a new password), and the numbers are kept: only a segment that reads as a route's own word is said,
+     * anything else is `{}`, which also names one route's requests alike.
      */
     private static function named(SwooleRequest $request): string
     {
@@ -344,7 +346,10 @@ final class HttpServer implements Transport, OnWorkerStartInterface, OnWorkerExi
         $method = $server['request_method'] ?? '';
         $path = $server['request_uri'] ?? '';
 
-        return (is_string($method) ? $method : '') . ' ' . (is_string($path) ? $path : '');
+        $segments = explode('/', is_string($path) ? $path : '');
+        $shape = array_map(static fn(string $segment): string => $segment === '' || preg_match('/^[a-z][a-z_.-]{0,23}$/D', $segment) === 1 ? $segment : '{}', $segments);
+
+        return (is_string($method) ? $method : '') . ' ' . implode('/', $shape);
     }
 
     /**

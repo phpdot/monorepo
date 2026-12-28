@@ -124,6 +124,26 @@ final class NumbersTest extends ServerTestCase
         self::assertSame(1.0, $said['open']);
     }
 
+    #[Test]
+    public function aRequestIsNamedByTheShapeOfItsPathSoNothingItCarriesIsKept(): void
+    {
+        $began = time();
+        $secret = 'Zn_MTPNV1j5RGf9Woccc95s6YRTGXHo6NzddiwuwJgE';
+        $this->rawRequest("GET /reset-password/{$secret}?code={$secret} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+        usleep(700_000);
+        $said = [];
+
+        foreach (NumbersKept::between($this->redis, $began, time() + 1) as ['node' => $node, 'rounds' => $rounds]) {
+            foreach ($node === $this->node() ? $rounds : [] as $round) {
+                self::assertStringNotContainsString($secret, json_encode($round, JSON_THROW_ON_ERROR));
+                self::assertIsArray($round['request']);
+                $said[] = $round['request']['slowest_what'];
+            }
+        }
+
+        self::assertContains('GET /reset-password/{}', $said);
+    }
+
     /**
      * @param array<array-key, mixed> $of
      */

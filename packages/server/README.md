@@ -314,7 +314,7 @@ in Redis every ten seconds, a day long: what a server carried just before it fai
 
 | Number | What it says |
 |---|---|
-| `request`, `message` | requests, and messages of sockets: `answered`, `failed` (a 5xx or a throwable), `slow` (over a second), `slowest` with its name. A stream is not counted: it lasts as long as its reader likes |
+| `request`, `message` | requests, and messages of sockets: `answered`, `failed` (a 5xx or a throwable), `slow` (over a second), `slowest` with its name (a request by the shape of its path, `GET /reset-password/{}`: what a path carries is not kept). A stream is not counted: it lasts as long as its reader likes |
 | `sockets` | WebSockets `open`, and `connections` of any kind |
 | `pools` | with `phpdot/pool`, each pool's `in_use`, `idle`, `waiting`, `longest_wait` |
 | `coroutines`, `memory`, `processor` | what runs, the bytes held, and the share of one processor the worker used |
