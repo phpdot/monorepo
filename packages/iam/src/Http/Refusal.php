@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Someone who is nobody is refused with NotSignedIn (401), whatever they asked for: whether a page
  * sends them to a sign-in page, and where they go after it, is the application's. Someone who is
  * signed in and lacks the grant is refused with 403; someone signed in at a door meant for the
- * guest is sent to the home route.
+ * guest is sent where the application says (SignedInPlaceInterface), else to the home route.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -20,6 +20,7 @@ use PHPdot\Contracts\Logs\TracerInterface;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Exception\AuthorizationDeniedException;
 use PHPdot\Iam\Exception\NotSignedIn;
+use PHPdot\Iam\Http\Contract\SignedInPlaceInterface;
 use PHPdot\Routing\Router;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -32,7 +33,7 @@ final readonly class Refusal
     /**
      * @param ResponseFactoryInterface $responses
      * @param IamConfig $config
-     * @param ContainerInterface $container Asked for the router when someone signed in is sent home, and for a tracer when one is bound
+     * @param ContainerInterface $container Asked where someone signed in goes when the application says, for the router when they are sent home, and for a tracer when one is bound
      */
     public function __construct(
         private ResponseFactoryInterface $responses,
@@ -53,11 +54,13 @@ final readonly class Refusal
     }
 
     /**
-     * Someone signed in at a door meant for the guest: sent to the home route.
+     * Someone signed in at a door meant for the guest: sent where the application says, else to the home route.
      */
-    public function signedIn(): ResponseInterface
+    public function signedIn(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responses->createResponse(303)->withHeader('Location', $this->router()->url($this->config->homeRoute));
+        $place = $this->places()?->place($request->getQueryParams());
+
+        return $this->responses->createResponse(303)->withHeader('Location', $place ?? $this->router()->url($this->config->homeRoute));
     }
 
     /**
@@ -83,6 +86,13 @@ final readonly class Refusal
         }
 
         return $router;
+    }
+
+    private function places(): SignedInPlaceInterface|null
+    {
+        $places = $this->container->has(SignedInPlaceInterface::class) ? $this->container->get(SignedInPlaceInterface::class) : null;
+
+        return $places instanceof SignedInPlaceInterface ? $places : null;
     }
 
     private function tracer(): TracerInterface|null

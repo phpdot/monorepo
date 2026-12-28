@@ -21,6 +21,7 @@ use PHPdot\Iam\Authentication\SessionAuthenticator;
 use PHPdot\Iam\Config\IamConfig;
 use PHPdot\Iam\Exception\NoIdentityException;
 use PHPdot\Iam\Exception\NotSignedIn;
+use PHPdot\Iam\Http\Contract\SignedInPlaceInterface;
 use PHPdot\Iam\Http\IdentityMiddleware;
 use PHPdot\Iam\Http\Refusal;
 use PHPdot\Iam\Http\RequireGuest;
@@ -147,6 +148,36 @@ final class SignedInEdgeTest extends TestCase
         }
     }
 
+    #[Test]
+    public function someoneSignedInAtAGuestsDoorGoesWhereTheApplicationSaysElseHome(): void
+    {
+        $places = new class implements SignedInPlaceInterface {
+            /**
+             * @var list<array<array-key, mixed>>
+             */
+            public array $asked = [];
+
+            public function place(array $query): string|null
+            {
+                $this->asked[] = $query;
+
+                return ($query['return'] ?? null) === 'sealed' ? 'https://acme.app.test/chat' : null;
+            }
+        };
+        $sent = static fn(string $method, string $query, GuestIdentity|UserIdentity $identity): ResponseInterface => self::guestDoor(self::as($identity), $places)
+            ->process(new ServerRequest($method, 'https://app.test/signin')->withQueryParams($query === '' ? [] : ['return' => $query]), self::handler());
+
+        foreach (['GET', 'POST'] as $method) {
+            self::assertSame([303, 'https://acme.app.test/chat'], [$sent($method, 'sealed', new UserIdentity('alice'))->getStatusCode(), $sent($method, 'sealed', new UserIdentity('alice'))->getHeaderLine('Location')], $method);
+            self::assertSame('https://app.test/', $sent($method, 'anything else', new UserIdentity('alice'))->getHeaderLine('Location'), $method);
+            self::assertSame('https://app.test/', $sent($method, '', new UserIdentity('alice'))->getHeaderLine('Location'), $method);
+        }
+
+        $places->asked = [];
+        self::assertSame(204, $sent('GET', 'sealed', new GuestIdentity())->getStatusCode());
+        self::assertSame([], $places->asked, 'the guest goes through, and nothing is asked');
+    }
+
     private static function as(GuestIdentity|UserIdentity $identity): IdentityContext
     {
         $context = new IdentityContext();
@@ -155,13 +186,13 @@ final class SignedInEdgeTest extends TestCase
         return $context;
     }
 
-    private static function guestDoor(IdentityContext $context): RequireGuest
+    private static function guestDoor(IdentityContext $context, SignedInPlaceInterface|null $places = null): RequireGuest
     {
         $router = new Router(new ArrayContainer([]), new ResponseFactory());
         $router->setBaseUrl('https://app.test');
         $router->get('/', static fn(): ResponseInterface => new Response())->name('home');
 
-        return new RequireGuest($context, new Refusal(new Psr17Factory(), new IamConfig(), new ArrayContainer([Router::class => $router])));
+        return new RequireGuest($context, new Refusal(new Psr17Factory(), new IamConfig(), new ArrayContainer([Router::class => $router, ...($places === null ? [] : [SignedInPlaceInterface::class => $places])])));
     }
 
     private static function guard(IdentityContext $context, RecordingTracer|null $tracer = null): RequireSignedIn

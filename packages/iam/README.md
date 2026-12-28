@@ -120,7 +120,10 @@ use PHPdot\Iam\Http\RequireGuest;         // lets only the guest through: sign-u
   a sign-in page, and how it remembers where they were going, is the application's: it catches
   `NotSignedIn` for the requests it calls pages.
 - `RequireGuest` sends someone already signed in to the home route (`iam.homeRoute`, default `home`)
-  with a 303, whatever the method: a door in front of sign-in has nothing for them.
+  with a 303, whatever the method: a door in front of sign-in has nothing for them. An application
+  whose sign-in page carries where the guest was going binds `Http\Contract\SignedInPlaceInterface`:
+  it is given the query of the door's address and answers the address to go to, or null for home. The
+  query is whatever anyone wrote there, so it answers only with an address it made itself.
 
 ### Route guards
 

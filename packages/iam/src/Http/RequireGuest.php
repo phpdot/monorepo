@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Lets only the guest through: the doors in front of sign-in. Someone already signed in is sent home with a 303.
+ * Lets only the guest through: the doors in front of sign-in. Someone already signed in is sent with a 303 where the
+ * application says (Contract\SignedInPlaceInterface), else home.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -27,7 +28,7 @@ final readonly class RequireGuest implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         return $this->context->authenticated()
-            ? $this->refusal->signedIn()
+            ? $this->refusal->signedIn($request)
             : $handler->handle($request);
     }
 }
