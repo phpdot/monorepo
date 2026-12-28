@@ -5,11 +5,12 @@ declare(strict_types=1);
 /**
  * Coroutine-safe Redis connection wrapper around ext-redis `\Redis`.
  *
- * One `RedisConnection` owns one `\Redis` socket. Under Swoole, do not share
- * a single connection across concurrent coroutines — a connection pool (e.g.
- * `phpdot/pool` with `RedisConnector`) borrows a fresh connection per
- * coroutine so no two coroutines interleave commands on one socket. Use
- * {@see getClient()} to reach the underlying `\Redis` for commands.
+ * One made by its constructor owns one `\Redis` socket. Under Swoole, do not
+ * share it across concurrent coroutines: two would interleave commands on one
+ * socket. {@see lent()} makes one that owns none and takes a pool's connection
+ * for each command instead, which is what the container gives a coroutine. Use
+ * {@see getClient()} for commands, and {@see together()} for several that must
+ * run on one connection.
  *
  * Reconnects with exponential backoff and translates driver exceptions into
  * the `PHPdot\Redis\Exception\*` hierarchy. Mirrors `phpdot/mongodb`'s
@@ -22,17 +23,48 @@ declare(strict_types=1);
 
 namespace PHPdot\Redis;
 
+use Closure;
 use PHPdot\Redis\Config\RedisConfig;
 use PHPdot\Redis\Exception\AuthenticationException;
 use PHPdot\Redis\Exception\ConnectionException;
+use PHPdot\Redis\Exception\LentConnectionException;
 use Redis as RedisClient;
 use RedisException;
+use Throwable;
 
 final class RedisConnection
 {
     private null|RedisClient $client = null;
 
     private bool $connected = false;
+
+    /**
+     * Whether someone had the client itself, and may have left a transaction, a WATCH, another database or an option.
+     */
+    private bool $isTouched = false;
+
+    /**
+     * @var array<int, mixed> The client's own options, as it was opened with them
+     */
+    private array $options = [];
+
+    private null|Lender $lender = null;
+
+    private null|LentClient $lent = null;
+
+    /**
+     * What changes how a command is written or its answer read, and would follow the connection to its next borrower.
+     */
+    private const array OPTIONS = [
+        RedisClient::OPT_SERIALIZER,
+        RedisClient::OPT_PREFIX,
+        RedisClient::OPT_READ_TIMEOUT,
+        RedisClient::OPT_SCAN,
+        RedisClient::OPT_REPLY_LITERAL,
+        RedisClient::OPT_NULL_MULTIBULK_AS_NULL,
+        RedisClient::OPT_COMPRESSION,
+        RedisClient::OPT_COMPRESSION_LEVEL,
+    ];
 
     /**
      * Hold the settings for a single, not-yet-opened Redis connection.
@@ -44,10 +76,94 @@ final class RedisConnection
     ) {}
 
     /**
+     * A connection that owns no socket: each command takes one of a pool's connections, is answered, and gives it
+     * back, so whoever keeps this for a whole request keeps no connection from anyone.
+     *
+     * @param RedisConfig $config The settings the pool's connections are opened with
+     * @param Closure(): RedisConnection $borrow Takes one from the pool
+     * @param Closure(RedisConnection): void $giveBack Returns it
+     * @param Closure(): (int|null) $who The coroutine that asks, or null outside one
+     */
+    public static function lent(RedisConfig $config, Closure $borrow, Closure $giveBack, Closure $who): self
+    {
+        $connection = new self($config);
+        $connection->lender = new Lender($borrow, $giveBack, $who);
+        $connection->lent = new LentClient($connection->lender);
+        $connection->connected = true;
+
+        return $connection;
+    }
+
+    /**
+     * Whether this owns no socket and takes one for each command.
+     */
+    public function isLent(): bool
+    {
+        return $this->lender !== null;
+    }
+
+    /**
+     * Run several commands on one connection, as WATCH with its MULTI needs, or a SELECT with what is read there.
+     *
+     * The connection is held from the first to the last, so the closure waits for nothing else: no query, no file, no
+     * request, no other pool. It uses the client it is given and no other.
+     *
+     * @template T
+     *
+     * @param Closure(RedisClient): T $act
+     *
+     * @throws ConnectionException If not connected
+     * @throws LentConnectionException When asked for inside another one
+     *
+     * @return T
+     */
+    public function together(Closure $act): mixed
+    {
+        return $this->lender === null
+            ? $act($this->getClient())
+            : $this->lender->lend(static fn(self $connection): mixed => $act($connection->getClient()));
+    }
+
+    /**
+     * Run a command that leaves its connection as it found it, so that giving it back asks the server nothing.
+     *
+     * One that throws was cut off on the way: what the server still has to say would answer the next borrower's
+     * command, so the connection is not used again.
+     *
+     * @internal For the client of a lent connection
+     *
+     * @template T
+     *
+     * @param Closure(RedisClient): T $command
+     *
+     * @throws ConnectionException If not connected
+     *
+     * @return T
+     */
+    public function plainly(Closure $command): mixed
+    {
+        $wasTouched = $this->isTouched;
+        $client = $this->getClient();
+
+        try {
+            $answer = $command($client);
+        } catch (Throwable $cut) {
+            $this->connected = false;
+
+            throw $cut;
+        }
+
+        $this->isTouched = $wasTouched;
+
+        return $answer;
+    }
+
+    /**
      * Connect to Redis with exponential backoff retries.
      *
      * Runs AUTH (password, or ACL user+password) and SELECT when configured,
-     * then PINGs to confirm the connection is usable.
+     * then PINGs to confirm the connection is usable. A lent one has nothing to
+     * open.
      *
      * @throws ConnectionException If connection fails after all retries
      * @throws AuthenticationException If authentication fails
@@ -56,6 +172,10 @@ final class RedisConnection
      */
     public function connect(): void
     {
+        if ($this->lender !== null) {
+            return;
+        }
+
         $lastException = null;
         $maxRetries = $this->config->maxRetries;
 
@@ -72,6 +192,8 @@ final class RedisConnection
                 $client->ping();
                 $this->client = $client;
                 $this->connected = true;
+                $this->isTouched = false;
+                $this->options = self::optionsOf($client);
 
                 return;
             } catch (RedisException $e) {
@@ -99,12 +221,17 @@ final class RedisConnection
     }
 
     /**
-     * Close the connection. Safe to call when already closed.
+     * Close the connection. Safe to call when already closed; a lent one has
+     * nothing to close.
      *
      * @return void
      */
     public function close(): void
     {
+        if ($this->lender !== null) {
+            return;
+        }
+
         if ($this->client !== null) {
             try {
                 $this->client->close();
@@ -133,14 +260,16 @@ final class RedisConnection
      */
     public function ping(): bool
     {
-        if ($this->client === null) {
+        $client = $this->lent ?? $this->client;
+
+        if ($client === null) {
             return false;
         }
 
         try {
-            $reply = $this->client->ping();
+            $reply = $client->ping();
 
-            return $reply === '+PONG' || $reply === true || $reply === $this->client;
+            return $reply === '+PONG' || $reply === true || $reply === $client;
         } catch (RedisException) {
             $this->connected = false;
 
@@ -157,7 +286,7 @@ final class RedisConnection
      */
     public function ensureConnected(): void
     {
-        if (!$this->connected || $this->client === null) {
+        if (!$this->connected || ($this->client === null && $this->lender === null)) {
             throw new ConnectionException(
                 'Not connected to Redis',
                 $this->config->getHostString(),
@@ -181,10 +310,11 @@ final class RedisConnection
 
     /**
      * Scrub per-borrow state so a connection returned to the pool is safe for
-     * the next coroutine to borrow.
+     * the next coroutine to borrow. One that only answered plain commands has
+     * none, and nothing is asked of the server.
      *
-     * Mirrors {@see \PHPdot\Database\DatabaseConnection::reset()}. Two pieces
-     * of state can leak across borrowers:
+     * Mirrors {@see \PHPdot\Database\DatabaseConnection::reset()}. What can leak
+     * across borrowers, once someone had the client itself:
      *
      *   1. An in-flight MULTI/EXEC transaction — if a coroutine queues commands
      *      but never EXECs (or dies), the next borrower's commands would silently
@@ -192,6 +322,11 @@ final class RedisConnection
      *   2. A runtime SELECT to a different database index — if a coroutine
      *      switched DBs mid-request, the next borrower would write to the wrong
      *      keyspace. SELECT restores the configured DB.
+     *   3. A WATCH no EXEC ended — the next borrower's transaction would fail for
+     *      a key it never read. UNWATCH forgets it.
+     *   4. An option of the client (a serializer, a prefix, a timeout) — the next
+     *      borrower's values would be written and read by it. Each is put back,
+     *      which asks the server nothing.
      *
      * `RedisConnector::reset()` calls it on every connection the pool takes
      * back. Safe to call when not connected (no-op). A connection it could not
@@ -201,24 +336,35 @@ final class RedisConnection
      */
     public function reset(): void
     {
-        if ($this->client === null) {
+        if ($this->client === null || !$this->isTouched) {
             return;
         }
 
         try {
             $this->client->discard();
+            $this->client->unwatch();
+
+            foreach ($this->options as $option => $value) {
+                if ($this->client->getOption($option) !== $value) {
+                    $this->client->setOption($option, $value);
+                }
+            }
+
+            $this->client->clearLastError();
             $this->selectDatabase($this->client, force: true);
+            $this->isTouched = false;
         } catch (RedisException) {
             $this->connected = false;
         }
     }
 
     /**
-     * Get the underlying ext-redis `\Redis` for issuing commands.
+     * Get a `\Redis` for issuing commands: the underlying one, or, of a lent
+     * connection, one that takes a connection of the pool for each command and
+     * may be kept as long as its caller likes.
      *
      * This is the seam consumers (cache, session, redis-ql, application code)
-     * use. It is the only non-lifecycle method on the wrapper, mirroring
-     * `MongoConnection::getClient()`.
+     * use, mirroring `MongoConnection::getClient()`.
      *
      * @throws ConnectionException If not connected
      *
@@ -227,7 +373,13 @@ final class RedisConnection
     public function getClient(): RedisClient
     {
         $this->ensureConnected();
+
+        if ($this->lent !== null) {
+            return $this->lent;
+        }
+
         assert($this->client !== null);
+        $this->isTouched = true;
 
         return $this->client;
     }
@@ -240,6 +392,20 @@ final class RedisConnection
     public function getConfig(): RedisConfig
     {
         return $this->config;
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    private static function optionsOf(RedisClient $client): array
+    {
+        $options = [];
+
+        foreach (self::OPTIONS as $option) {
+            $options[$option] = $client->getOption($option);
+        }
+
+        return $options;
     }
 
     /**

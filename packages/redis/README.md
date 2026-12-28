@@ -3,7 +3,8 @@
 A coroutine-safe Redis client wrapping [ext-redis](https://github.com/phpredis/phpredis) (phpredis). It
 adds automatic reconnection with exponential backoff, translates driver errors into typed exceptions,
 and ships a connector so [phpdot/pool](https://github.com/phpdot/pool) can hold and recycle connections.
-One `\Redis` client lives per connection, so a pool gives each Swoole coroutine its own.
+Inside a coroutine every command takes a pooled connection, is answered, and gives it back, so nobody keeps Redis
+while waiting for something else.
 
 ## Table of Contents
 
@@ -19,7 +20,7 @@ One `\Redis` client lives per connection, so a pool gives each Swoole coroutine 
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `ext-redis` | `^6.0` |
+| `ext-redis` | `~6.3.0` (`LentClient` overrides every method of this version's `\Redis`) |
 | `phpdot/contracts` | `^0.7` |
 
 `phpdot/container` and `phpdot/pool` are suggestions: in a phpdot application the definitions provider
@@ -86,6 +87,44 @@ change of that block. `RedisConnectionsConfig::id($name)` gives the id (null: th
 asks `$redis->idOf($name, 'config/<feature>.php')`, which stops the boot when the name is not defined. An unknown key or a
 value of the wrong type stops the boot naming the connection.
 
+### One connection for each command
+
+Inside a coroutine, what the container gives as `RedisConnection` owns no socket. Its `getClient()` is a `\Redis` that
+may be kept for the whole request: each command borrows one of the pool's connections, runs, and gives it back.
+Somebody who holds Redis while waiting for a database connection, and somebody who holds the database while waiting
+for Redis, can therefore not come about, however many there are of either. Outside a coroutine (a console command)
+the entry is one connection of its own, closed with its context.
+
+```php
+$redis = $connection->getClient();
+$redis->get('a');                       // borrowed, answered, given back
+
+$redis->multi();                        // nothing is borrowed yet
+$redis->incr('n');
+$redis->expire('n', 60);
+[$count] = $redis->exec();              // sent together, on one connection
+```
+
+`multi()` and `pipeline()` collect their commands here and send them at `exec()`. A command whose answer is needed at
+once (`scan` and the other cursors) is refused between the two.
+
+What only means something on one connection is one act, in one closure:
+
+```php
+$connection->together(static function (\Redis $redis): mixed {
+    $redis->watch('stock');
+    $left = (int) $redis->get('stock');
+
+    return $redis->multi()->set('stock', $left - 1)->exec();
+});
+```
+
+The connection is held from the first command to the last, so **the closure waits for nothing else**: no query, no
+file, no other pool. Asking for a second Redis connection inside it throws. Called outside `together()`, a `watch()`,
+`select()`, `setOption()`, `auth()`, `subscribe()`, `wait()` and the like throw a `LentConnectionException` that names
+it: on a connection given back at once they would do nothing for the caller, or something to the next one. A
+subscription parks its connection for good, so it is made with `new RedisConnection(...)`, never taken from the pool.
+
 ### Pooling
 
 `RedisConnector` adapts a `RedisConnection` to `phpdot/pool`'s `ConnectorInterface`, so a pool can build,
@@ -98,16 +137,19 @@ $connector = new RedisConnector(new RedisConfig(host: '127.0.0.1'));
 // hand $connector to a phpdot/pool Pool — connect() opens, isAlive() pings, reset() cleans, close() tears down
 ```
 
-The pool runs `reset()` on every connection it takes back, whatever its `validateOnReturn` says: a MULTI the
-borrower left open is discarded and the configured database selected again, so the next borrower's commands never
-join an orphaned transaction or land in another keyspace. A connection that cannot be cleaned is marked lost and
-the pool closes it. Other state a borrower can leave is not cleared: a `WATCH` without `MULTI`, and client options
-set with `setOption()` (prefix, serializer).
+The pool runs `reset()` on every connection it takes back, whatever its `validateOnReturn` says. One that only
+answered plain commands was left as it was found, and nothing is asked of the server. One whose client somebody had
+(`together()`, or `getClient()` of a connection borrowed from a pool directly) is cleaned: an open MULTI is discarded,
+a WATCH forgotten, the client's options (prefix, serializer, compression, timeouts) put back, and the configured
+database selected again. A connection that cannot be cleaned, or whose command was cut off, is marked lost and the pool
+closes it.
 
 ## Architecture
 
 `RedisConnection` owns one ext-redis `\Redis` client and drives its lifecycle — connecting with backoff,
-pinging for liveness, and translating `RedisException`s into the package's typed hierarchy.
+pinging for liveness, and translating `RedisException`s into the package's typed hierarchy. `RedisConnection::lent()`
+makes one that owns none: its `LentClient` runs each command through the `Lender`, the only place that borrows and
+gives back.
 `RedisConnector` is the thin bridge to `phpdot/pool`, so the connection type stays pool-agnostic.
 
 ```mermaid

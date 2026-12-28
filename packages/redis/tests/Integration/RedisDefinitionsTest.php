@@ -16,6 +16,7 @@ use PHPdot\Pool\PoolRegistry;
 use PHPdot\Redis\Config\RedisConnectionsConfig;
 use PHPdot\Redis\Exception\RedisException;
 use PHPdot\Redis\RedisConnection;
+use PHPdot\Redis\RedisConnector;
 use PHPdot\Redis\RedisDefinitions;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -64,6 +65,30 @@ final class RedisDefinitionsTest extends TestCase
         });
 
         self::assertSame(['default is main' => true, 'cache is its own' => true, 'cache database' => 1, 'main database' => 0], $seen);
+    }
+
+    #[Test]
+    public function insideACoroutineItHoldsNothingAndOutsideOneItIsItsOwn(): void
+    {
+        $alone = $this->container('main', ['main' => self::local(0)])->get(RedisConnection::class);
+        self::assertInstanceOf(RedisConnection::class, $alone);
+        self::assertFalse($alone->isLent());
+        self::assertTrue($alone->ping());
+        $container = $this->container('main', ['main' => self::local(0)]);
+        $seen = [];
+
+        run(static function () use ($container, &$seen): void {
+            $registry = $container->get(PoolRegistry::class);
+            self::assertInstanceOf(PoolRegistry::class, $registry);
+            $connection = $container->get(RedisConnection::class);
+            self::assertInstanceOf(RedisConnection::class, $connection);
+            $connection->getClient()->get('phpdot:redis:nothing');
+            $stats = $registry->pool('redis.main', RedisConnector::class)->stats();
+            $seen = [$connection->isLent(), $stats->active, $stats->idle > 0];
+            $registry->drainAll();
+        });
+
+        self::assertSame([true, 0, true], $seen);
     }
 
     #[Test]
