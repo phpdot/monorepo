@@ -11,6 +11,10 @@ declare(strict_types=1);
  * WATCH, an option, a subscription) cannot be asked of one that changes with every command, and is refused with what
  * to do instead, {@see RedisConnection::together()}.
  *
+ * A refused command answers false as ext-redis has it, but where its own signature leaves no room for that and only the
+ * extension may break it: `pfadd()` and `sAddArray()` answer 0, `zRandMember()` '', `geosearch()` and the `sortAsc()`
+ * family an empty list, and getLastError() says why.
+ *
  * It overrides every public method of ext-redis 6.3, by its signatures: one left out would run on this object's own
  * client, which is never connected. A test compares the two.
  *
@@ -29,13 +33,17 @@ use Redis;
 final class LentClient extends Redis
 {
     /**
-     * The commands waiting for exec(), or null when each goes out as it is asked.
+     * The commands waiting for exec(), by the coroutine that opened a MULTI or a pipeline: another that shares this
+     * client asks for its own, each going out as it is asked.
      *
-     * @var list<Closure(Redis): mixed>|null
+     * @var array<int, list<Closure(Redis): mixed>>
      */
-    private array|null $queue = null;
+    private array $queues = [];
 
-    private int $queueing = Redis::ATOMIC;
+    /**
+     * @var array<int, int> What each of them opened
+     */
+    private array $modes = [];
 
     private string|null $lastError = null;
 
@@ -72,7 +80,7 @@ final class LentClient extends Redis
 
     public function getMode(): int
     {
-        return $this->queueing;
+        return $this->modes[$this->lender->who()] ?? Redis::ATOMIC;
     }
 
     /**
@@ -80,12 +88,14 @@ final class LentClient extends Redis
      */
     public function multi(int $value = Redis::MULTI): self
     {
-        if ($this->queue !== null) {
+        $who = $this->lender->who();
+
+        if (isset($this->queues[$who])) {
             throw LentConnectionException::alreadyQueueing();
         }
 
-        $this->queue = [];
-        $this->queueing = $value;
+        $this->queues[$who] = [];
+        $this->modes[$who] = $value;
 
         return $this;
     }
@@ -104,12 +114,8 @@ final class LentClient extends Redis
      */
     public function exec(): Redis|array|false
     {
-        if ($this->queue === null) {
-            throw LentConnectionException::notQueueing();
-        }
-
-        $commands = $this->queue;
-        $mode = $this->queueing;
+        $commands = $this->queues[$this->lender->who()] ?? throw LentConnectionException::notQueueing();
+        $mode = $this->getMode();
         $this->forget();
 
         return $this->answered(static function (Redis $redis) use ($commands, $mode): Redis|array|false {
@@ -125,7 +131,7 @@ final class LentClient extends Redis
 
     public function discard(): bool
     {
-        $wasOpen = $this->queue !== null;
+        $wasOpen = $this->isQueueing();
         $this->forget();
 
         return $wasOpen;
@@ -259,7 +265,7 @@ final class LentClient extends Redis
      *
      * @return Redis|array<mixed>|false
      */
-    public function bzPopMax(array|string $key, string|int $timeout_or_key, mixed ...$extra_args): Redis|array|false
+    public function bzPopMax(array|string $key, string|int|float $timeout_or_key, mixed ...$extra_args): Redis|array|false
     {
         $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'bzPopMax', [$key, $timeout_or_key, ...$extra_args]));
 
@@ -271,7 +277,7 @@ final class LentClient extends Redis
      *
      * @return Redis|array<mixed>|false
      */
-    public function bzPopMin(array|string $key, string|int $timeout_or_key, mixed ...$extra_args): Redis|array|false
+    public function bzPopMin(array|string $key, string|int|float $timeout_or_key, mixed ...$extra_args): Redis|array|false
     {
         $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'bzPopMin', [$key, $timeout_or_key, ...$extra_args]));
 
@@ -1276,7 +1282,9 @@ final class LentClient extends Redis
      */
     public function pfadd(string $key, array $elements): Redis|int
     {
-        return $this->one(static fn(Redis $redis): Redis|int => $redis->pfadd($key, $elements));
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'pfadd', [$key, $elements]));
+
+        return $answer instanceof Redis || is_int($answer) ? $answer : 0;
     }
 
     /**
@@ -1424,7 +1432,9 @@ final class LentClient extends Redis
      */
     public function sAddArray(string $key, array $values): int
     {
-        return $this->now(__FUNCTION__, static fn(Redis $redis): int => $redis->sAddArray($key, $values));
+        $answer = $this->now(__FUNCTION__, static fn(Redis $redis): mixed => self::named($redis, 'sAddArray', [$key, $values]));
+
+        return is_int($answer) ? $answer : 0;
     }
 
     /**
@@ -2359,8 +2369,8 @@ final class LentClient extends Redis
      */
     private function one(Closure $command): mixed
     {
-        if ($this->queue !== null) {
-            $this->queue[] = $command;
+        if ($this->isQueueing()) {
+            $this->queues[$this->lender->who()][] = $command;
 
             return $this;
         }
@@ -2381,7 +2391,7 @@ final class LentClient extends Redis
      */
     private function now(string $name, Closure $command): mixed
     {
-        if ($this->queue !== null) {
+        if ($this->isQueueing()) {
             throw LentConnectionException::notQueued($name);
         }
 
@@ -2401,7 +2411,7 @@ final class LentClient extends Redis
      */
     private function alone(string $name, Closure $command): mixed
     {
-        if ($this->queue !== null) {
+        if ($this->isQueueing()) {
             throw LentConnectionException::notQueued($name);
         }
 
@@ -2456,9 +2466,13 @@ final class LentClient extends Redis
         return is_callable($call) ? $call(...$arguments) : throw LentConnectionException::refused($command);
     }
 
+    private function isQueueing(): bool
+    {
+        return isset($this->queues[$this->lender->who()]);
+    }
+
     private function forget(): void
     {
-        $this->queue = null;
-        $this->queueing = Redis::ATOMIC;
+        unset($this->queues[$this->lender->who()], $this->modes[$this->lender->who()]);
     }
 }

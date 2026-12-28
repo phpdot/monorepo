@@ -36,6 +36,14 @@ final class Lender
     ) {}
 
     /**
+     * The coroutine that asks, -1 outside one.
+     */
+    public function who(): int
+    {
+        return ($this->who)() ?? -1;
+    }
+
+    /**
      * @template T
      *
      * @param Closure(RedisConnection): T $act
@@ -46,7 +54,7 @@ final class Lender
      */
     public function lend(Closure $act): mixed
     {
-        $who = ($this->who)() ?? -1;
+        $who = $this->who();
 
         if (isset($this->holding[$who])) {
             throw LentConnectionException::insideTogether();

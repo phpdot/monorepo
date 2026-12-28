@@ -131,6 +131,66 @@ final class RedisConnectionTest extends TestCase
         $connection->close();
     }
 
+    /**
+     * A server that takes the connection and then says nothing: whoever asked waited once, and giving the connection back
+     * does not wait again.
+     */
+    #[Test]
+    public function itAsksNothingMoreOfAServerThatDidNotAnswer(): void
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        self::assertIsResource($server);
+        $port = (int) substr((string) strrchr((string) stream_socket_get_name($server, false), ':'), 1);
+        $connection = new RedisConnection(new RedisConfig(host: self::host(), port: self::port()));
+        $connection->connect();
+        $client = $connection->getClient();
+        $client->connect('127.0.0.1', $port, 1.0, null, 0, 0.3);
+        $began = microtime(true);
+
+        try {
+            $client->get('a');
+            self::fail('nobody was there to answer');
+        } catch (\RedisException) {
+            $connection->reset();
+        }
+
+        self::assertFalse($connection->isConnected());
+        self::assertLessThan(0.5, microtime(true) - $began);
+        fclose($server);
+    }
+
+    /**
+     * As a server before 6.2, which does not know RESET, or one whose rules keep it from this user.
+     */
+    #[Test]
+    public function itIsCleanedWhereResetIsRefused(): void
+    {
+        $owner = new RedisConnection(new RedisConfig(host: self::host(), port: self::port()));
+        $owner->connect();
+        $user = 'phpdot-redis-' . getmypid();
+        $owner->getClient()->rawcommand('ACL', 'SETUSER', $user, 'on', '>secret', '~*', '&*', '+@all', '-reset');
+
+        try {
+            $connection = new RedisConnection(new RedisConfig(host: self::host(), port: self::port(), username: $user, password: 'secret'));
+            $connection->connect();
+            $connection->getClient()->select(1);
+            $connection->getClient()->watch('phpdot_reset_test');
+            $connection->reset();
+            self::assertTrue($connection->isConnected());
+            self::assertSame(0, $connection->getClient()->getDBNum());
+
+            $connection->getClient()->rawcommand('MULTI');
+            $connection->reset();
+            self::assertTrue($connection->isConnected());
+            self::assertFalse($connection->getClient()->get('phpdot_reset_test_nobody_wrote'), 'answered, not queued');
+            self::assertNull($connection->getClient()->getLastError());
+            $connection->close();
+        } finally {
+            $owner->getClient()->rawcommand('ACL', 'DELUSER', $user);
+            $owner->close();
+        }
+    }
+
     #[Test]
     public function it_is_a_no_op_when_not_connected(): void
     {

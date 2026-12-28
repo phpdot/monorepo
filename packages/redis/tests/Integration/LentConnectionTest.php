@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Redis;
+use ReflectionMethod;
 use RuntimeException;
 use Swoole\Coroutine;
 use Swoole\Coroutine\Channel;
@@ -311,6 +312,101 @@ final class LentConnectionTest extends TestCase
     }
 
     /**
+     * The client does not know of what a raw command did, so it is the server that is asked to forget it.
+     */
+    #[Test]
+    public function whatARawCommandLeftBehindIsNotTheNextOnes(): void
+    {
+        $this->inside(static function (OnePool $one): void {
+            $client = $one->lent->getClient();
+            $lefts = [
+                static fn(): mixed => $client->rawcommand('MULTI'),
+                static fn(): mixed => $client->client('setname', 'mine'),
+                static fn(): mixed => $one->lent->together(static fn(Redis $redis): array => [$redis->rawcommand('MULTI'), $redis->rawcommand('SELECT', '1')]),
+            ];
+
+            foreach ($lefts as $left) {
+                $left();
+                self::assertTrue($client->setex(self::key('raw'), 10, 'written'));
+                self::assertSame('written', $client->get(self::key('raw')));
+                self::assertStringContainsString(' name= ', self::told($client));
+            }
+
+            self::assertSame(1, $one->pool->stats()->createCount, 'cleaned, not replaced');
+        });
+    }
+
+    #[Test]
+    public function everyOptionIsPutBack(): void
+    {
+        $this->inside(static function (OnePool $one): void {
+            $options = [
+                Redis::OPT_PREFIX => 'mine:', Redis::OPT_SERIALIZER => Redis::SERIALIZER_PHP, Redis::OPT_READ_TIMEOUT => 1.5, Redis::OPT_REPLY_LITERAL => true,
+                Redis::OPT_NULL_MULTIBULK_AS_NULL => true, Redis::OPT_PACK_IGNORE_NUMBERS => true, Redis::OPT_TCP_KEEPALIVE => 1, Redis::OPT_MAX_RETRIES => 3,
+                Redis::OPT_BACKOFF_ALGORITHM => Redis::BACKOFF_ALGORITHM_CONSTANT, Redis::OPT_BACKOFF_BASE => 7, Redis::OPT_BACKOFF_CAP => 9, Redis::OPT_SCAN => Redis::SCAN_PREFIX,
+            ];
+            $read = static fn(): mixed => $one->lent->together(static fn(Redis $redis): array => array_map($redis->getOption(...), array_keys($options)));
+            $before = $read();
+            self::assertSame(0.0, $before[2], 'opened with none, which is as long as PHP itself waits');
+            $before[2] = (float) ini_get('default_socket_timeout');
+
+            foreach ([Redis::SCAN_PREFIX, Redis::SCAN_RETRY] as $scan) {
+                $one->lent->together(static function (Redis $redis) use ($options, $scan): void {
+                    foreach ([...array_map(null, array_keys($options), $options), [Redis::OPT_SCAN, $scan]] as [$option, $value]) {
+                        self::assertTrue($redis->setOption($option, $value));
+                    }
+                });
+                self::assertSame($before, $read());
+            }
+
+            self::assertSame(1, $one->pool->stats()->createCount);
+        });
+    }
+
+    /**
+     * What waits for exec() is the coroutine's that opened it.
+     */
+    #[Test]
+    public function aMultiIsNotAnotherCoroutinesThatSharesTheClient(): void
+    {
+        $this->inside(static function (OnePool $one): void {
+            $client = $one->lent->getClient();
+            $client->setex(self::key('shared'), 10, 'yes');
+            $answers = new Channel(1);
+            $client->multi();
+            $client->get(self::key('shared'));
+            Coroutine::create(static function () use ($client, $answers): void {
+                $answers->push([$client->getMode(), $client->get(self::key('shared')), $client->discard()]);
+            });
+            self::assertSame([Redis::ATOMIC, 'yes', false], $answers->pop(1.0));
+            self::assertSame(['yes'], $client->exec());
+        });
+    }
+
+    #[Test]
+    public function aRefusedCommandAnswersAndItsConnectionStays(): void
+    {
+        $this->inside(static function (OnePool $one): void {
+            $client = $one->lent->getClient();
+            $client->setex(self::key('word'), 10, 'word');
+
+            foreach ([0 => [static fn(): mixed => $client->pfadd(self::key('word'), ['a']), static fn(): mixed => $client->sAddArray(self::key('word'), ['a'])], '' => [static fn(): mixed => $client->zRandMember(self::key('word'))]] as $answer => $commands) {
+                foreach ($commands as $command) {
+                    self::assertSame($answer, $command());
+                    self::assertStringContainsString('WRONGTYPE', (string) $client->getLastError());
+                    $client->clearLastError();
+                }
+            }
+
+            foreach (['bzPopMin', 'bzPopMax'] as $waits) {
+                self::assertSame([], new ReflectionMethod($client, $waits)->invoke($client, self::key('none'), 0.1), 'a part of a second is a time too');
+            }
+
+            self::assertSame(1, $one->pool->stats()->createCount);
+        });
+    }
+
+    /**
      * @param Closure(OnePool): void $work
      */
     private function inside(Closure $work, int $connections = 1): void
@@ -328,6 +424,16 @@ final class LentConnectionTest extends TestCase
         if ($failed instanceof Throwable) {
             throw $failed;
         }
+    }
+
+    /**
+     * What the server says of the connection.
+     */
+    private static function told(Redis $redis): string
+    {
+        $said = $redis->rawcommand('CLIENT', 'INFO');
+
+        return is_string($said) ? $said : '';
     }
 
     /**

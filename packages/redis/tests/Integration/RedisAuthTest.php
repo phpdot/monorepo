@@ -53,6 +53,21 @@ final class RedisAuthTest extends TestCase
     }
 
     #[Test]
+    public function itIsStillSignedInAndOnItsDatabaseOnceCleaned(): void
+    {
+        $connection = new RedisConnection(new RedisConfig(host: $this->host, port: $this->port, password: $this->password, database: 2, maxRetries: 0));
+        $connection->connect();
+        $connection->getClient()->select(1);
+        $connection->reset();
+
+        self::assertTrue($connection->isConnected());
+        $said = $connection->getClient()->rawcommand('CLIENT', 'INFO');
+        self::assertIsString($said);
+        self::assertStringContainsString(' db=2 ', $said);
+        $connection->close();
+    }
+
+    #[Test]
     public function it_rejects_a_wrong_password_as_an_authentication_failure(): void
     {
         $connection = new RedisConnection(new RedisConfig(host: $this->host, port: $this->port, password: 'not-the-password', maxRetries: 0));

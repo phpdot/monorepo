@@ -59,11 +59,16 @@ final class RedisConnection
         RedisClient::OPT_SERIALIZER,
         RedisClient::OPT_PREFIX,
         RedisClient::OPT_READ_TIMEOUT,
-        RedisClient::OPT_SCAN,
         RedisClient::OPT_REPLY_LITERAL,
         RedisClient::OPT_NULL_MULTIBULK_AS_NULL,
         RedisClient::OPT_COMPRESSION,
         RedisClient::OPT_COMPRESSION_LEVEL,
+        RedisClient::OPT_PACK_IGNORE_NUMBERS,
+        RedisClient::OPT_TCP_KEEPALIVE,
+        RedisClient::OPT_MAX_RETRIES,
+        RedisClient::OPT_BACKOFF_ALGORITHM,
+        RedisClient::OPT_BACKOFF_BASE,
+        RedisClient::OPT_BACKOFF_CAP,
     ];
 
     /**
@@ -128,7 +133,8 @@ final class RedisConnection
      * Run a command that leaves its connection as it found it, so that giving it back asks the server nothing.
      *
      * One that throws was cut off on the way: what the server still has to say would answer the next borrower's
-     * command, so the connection is not used again.
+     * command, so the connection is not used again. ext-redis throws for a few refusals too (OOM, READONLY), where a
+     * whole answer came; nothing it gives tells the two apart, and a connection opened anew is the cheaper mistake.
      *
      * @internal For the client of a lent connection
      *
@@ -327,35 +333,74 @@ final class RedisConnection
      *   4. An option of the client (a serializer, a prefix, a timeout) — the next
      *      borrower's values would be written and read by it. Each is put back,
      *      which asks the server nothing.
+     *   5. What a raw command did behind the client's back (a MULTI it does not
+     *      know of, a name, tracking) — RESET undoes all the server keeps of the
+     *      connection, the transaction, the WATCH and the database with it.
      *
      * `RedisConnector::reset()` calls it on every connection the pool takes
      * back. Safe to call when not connected (no-op). A connection it could not
-     * clean is marked not connected, which the connector reports to the pool.
+     * clean, or that was cut off, is marked not connected, which the connector
+     * reports to the pool; nothing more is asked of a server that did not answer.
      *
      * @return void
      */
     public function reset(): void
     {
-        if ($this->client === null || !$this->isTouched) {
+        if ($this->client === null || !$this->connected || !$this->isTouched) {
             return;
         }
 
         try {
-            $this->client->discard();
-            $this->client->unwatch();
-
-            foreach ($this->options as $option => $value) {
-                if ($this->client->getOption($option) !== $value) {
-                    $this->client->setOption($option, $value);
-                }
-            }
-
-            $this->client->clearLastError();
-            $this->selectDatabase($this->client, force: true);
-            $this->isTouched = false;
+            $this->connected = $this->client->isConnected() && $this->clean($this->client);
+            $this->isTouched = !$this->connected;
         } catch (RedisException) {
             $this->connected = false;
         }
+    }
+
+    /**
+     * A server before 6.2, or one whose rules do not let this user RESET, is asked for the parts of it that a client
+     * leaves behind, a transaction the client does not know of first.
+     *
+     * @return bool Whether the connection is as it was opened
+     */
+    private function clean(RedisClient $client): bool
+    {
+        $client->discard();
+
+        foreach ($this->options as $option => $value) {
+            if ($client->getOption($option) !== $value) {
+                $client->setOption($option, $value);
+            }
+        }
+
+        /**
+         * Opened with none it has PHP's own, but set to none it waits for nothing and every answer comes too late.
+         */
+        if (in_array($this->options[RedisClient::OPT_READ_TIMEOUT] ?? null, [0, 0.0], true)) {
+            $client->setOption(RedisClient::OPT_READ_TIMEOUT, (float) ini_get('default_socket_timeout'));
+        }
+
+        /**
+         * The two halves of this one are set one by one, and each is ended by a value of its own.
+         */
+        $client->setOption(RedisClient::OPT_SCAN, RedisClient::SCAN_NORETRY);
+        $client->setOption(RedisClient::OPT_SCAN, RedisClient::SCAN_NOPREFIX);
+
+        if ($client->reset() === true) {
+            $this->authenticate($client);
+            $this->selectDatabase($client);
+        } else {
+            $client->rawcommand('DISCARD');
+
+            if ($client->unwatch() !== true || $client->select($this->config->database) !== true) {
+                return false;
+            }
+        }
+
+        $client->clearLastError();
+
+        return true;
     }
 
     /**
@@ -469,19 +514,15 @@ final class RedisConnection
     /**
      * SELECT the configured database index.
      *
-     * @param bool $force When false (the connect path), skip the round-trip if
-     *                    the configured DB is 0 — a fresh connection is already
-     *                    on db 0, so SELECT 0 is redundant. When true (the reset
-     *                    path), always SELECT: the borrower may have switched to
-     *                    a different DB mid-request, and only an explicit SELECT
-     *                    restores the configured one.
+     * One just opened, or just RESET, is on 0 already.
+     *
      * @param RedisClient $client
      *
      * @return void
      */
-    private function selectDatabase(RedisClient $client, bool $force = false): void
+    private function selectDatabase(RedisClient $client): void
     {
-        if ($force || $this->config->database !== 0) {
+        if ($this->config->database !== 0) {
             $client->select($this->config->database);
         }
     }

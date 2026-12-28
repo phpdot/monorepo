@@ -105,8 +105,14 @@ $redis->expire('n', 60);
 [$count] = $redis->exec();              // sent together, on one connection
 ```
 
-`multi()` and `pipeline()` collect their commands here and send them at `exec()`. A command whose answer is needed at
-once (`scan` and the other cursors) is refused between the two.
+`multi()` and `pipeline()` collect their commands here and send them at `exec()`; they are the coroutine's that opened
+them. A command whose answer cannot wait is refused between the two with a `LentConnectionException` that names it:
+`scan` and the other cursors, and those whose signature in ext-redis has no room for a queued answer (`xack`,
+`pexpire`, `sAddArray`, `geosearch`, the `sortAsc` family, `rawcommand`, `client`). Inside `together()` all of them
+queue as ext-redis has it.
+
+A command that waits on the server (`blPop`, `bzPopMin`, `xRead` with `BLOCK`) holds its connection of the pool for as
+long as it waits: many at once need a pool made for them, or connections of their own.
 
 What only means something on one connection is one act, in one closure:
 
@@ -120,7 +126,8 @@ $connection->together(static function (\Redis $redis): mixed {
 ```
 
 The connection is held from the first command to the last, so **the closure waits for nothing else**: no query, no
-file, no other pool. Asking for a second Redis connection inside it throws. Called outside `together()`, a `watch()`,
+file, no other pool. Asking the same entry for a second connection inside it throws; another named connection has a pool
+of its own, and waiting for it here is as wrong and is not noticed. Called outside `together()`, a `watch()`,
 `select()`, `setOption()`, `auth()`, `subscribe()`, `wait()` and the like throw a `LentConnectionException` that names
 it: on a connection given back at once they would do nothing for the caller, or something to the next one. A
 subscription parks its connection for good, so it is made with `new RedisConnection(...)`, never taken from the pool.
@@ -139,10 +146,12 @@ $connector = new RedisConnector(new RedisConfig(host: '127.0.0.1'));
 
 The pool runs `reset()` on every connection it takes back, whatever its `validateOnReturn` says. One that only
 answered plain commands was left as it was found, and nothing is asked of the server. One whose client somebody had
-(`together()`, or `getClient()` of a connection borrowed from a pool directly) is cleaned: an open MULTI is discarded,
-a WATCH forgotten, the client's options (prefix, serializer, compression, timeouts) put back, and the configured
-database selected again. A connection that cannot be cleaned, or whose command was cut off, is marked lost and the pool
-closes it.
+(`together()`, `rawcommand()`, `client()`, or `getClient()` of a connection borrowed from a pool directly) is cleaned:
+the client's options (prefix, serializer, compression, timeouts, retries) are put back, and `RESET` makes the server
+forget the rest (an open MULTI, a WATCH, a name, another database), after which the connection signs in and selects its
+database again. Where `RESET` is refused (a server before 6.2, a user whose rules leave it out), `UNWATCH` and `SELECT`
+do what they can. A connection that cannot be cleaned, or whose command was cut off, is marked lost and the pool closes
+it; a server that did not answer once is not asked again.
 
 ## Architecture
 
