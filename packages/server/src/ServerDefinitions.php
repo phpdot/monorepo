@@ -36,12 +36,16 @@ final class ServerDefinitions implements DefinitionsProviderInterface
     public const string HANDLER = 'server.handler';
 
     /**
-     * @throws ServerException When the cluster registry is on and phpdot/redis is not installed
+     * @throws ServerException When the cluster registry or the numbers are on and phpdot/redis is not installed
      */
     public static function definitions(ConfigurationInterface $config, ManifestInterface $manifest): array
     {
-        if ($config->dto('server.master', ServerConfig::class)->cluster && !class_exists(\PHPdot\Redis\RedisConnection::class)) {
-            throw new ServerException("config/server/master.php turns the cluster registry on ('cluster' => true), which needs phpdot/redis; install it or turn it off.");
+        $master = $config->dto('server.master', ServerConfig::class);
+
+        foreach (['cluster' => $master->cluster, 'numbers' => $master->numbers] as $key => $on) {
+            if ($on && !class_exists(\PHPdot\Redis\RedisConnection::class)) {
+                throw new ServerException("config/server/master.php turns '{$key}' on, which needs phpdot/redis; install it or turn it off.");
+            }
         }
 
         return [

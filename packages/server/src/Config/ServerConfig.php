@@ -71,6 +71,10 @@ final class ServerConfig
      * @param bool $cluster Register this node in the cluster registry (a Redis heartbeat) so `cluster:status` sees it.
      *                      Off by default: a single server needs nothing outside.
      * @param string|null $clusterConnection The Redis connection the registry lives on; null for Redis's default.
+     * @param bool $numbers Keep every worker's numbers in Redis, a round every ten seconds, each a day: what it
+     *                      answered, what failed, how long its connections were waited for, how late its clock is.
+     *                      Off by default: a single server needs nothing outside.
+     * @param string|null $numbersConnection The Redis connection the numbers are kept on; null for Redis's default.
      */
     public function __construct(
         public readonly int|null $workerNum = null,
@@ -96,6 +100,8 @@ final class ServerConfig
         public readonly array $rawSettings = [],
         public readonly bool $cluster = false,
         public readonly string|null $clusterConnection = null,
+        public readonly bool $numbers = false,
+        public readonly string|null $numbersConnection = null,
     ) {
         if ($this->workerNum !== null && $this->workerNum < 1) {
             throw new ServerException('workerNum must be >= 1 (or null for swoole_cpu_num()).');

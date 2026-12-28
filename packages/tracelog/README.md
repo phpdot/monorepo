@@ -15,6 +15,7 @@ It is a **peer** of [phpdot/psr3-bridge](https://github.com/phpdot/psr3-bridge) 
   - [How a record becomes a line](#how-a-record-becomes-a-line)
   - [Channels](#channels--one-file-each)
   - [Record format](#record-format)
+  - [Reading back](#reading-back)
   - [Encryption](#encryption)
   - [CLI commands](#cli-commands)
   - [Durability & crash-safety](#durability--crash-safety)
@@ -109,6 +110,18 @@ Map fields keep a stable JSON type empty or not: `context` and `attributes` are 
 ```
 [2026-06-30 12:00:00.123456] app.INFO: order placed {"id":42} [trace:019f15… span:c17527…]
 ```
+
+### Reading back
+
+`LogReader` gives a channel's lines again, for a page or a command that shows what happened:
+
+```php
+$reader->between('http', $from, $to);   // the lines of one moment (seconds, as microtime() gives them), oldest first
+$reader->newest('pool', 50);            // the newest lines, newest first
+```
+
+It finds the moment by halving the file and reads at most 4 MB of it, so a request may ask it of a file of any size.
+It reads the JSON format only, and the channel's current file: one an application moved aside is not looked for.
 
 ### Encryption
 

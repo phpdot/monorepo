@@ -21,12 +21,15 @@ namespace PHPdot\Server\Http;
 
 use PHPdot\Contracts\Server\SseHandlerInterface;
 use PHPdot\Contracts\Server\WebSocketHandlerInterface;
+use PHPdot\Contracts\Server\WorkerNumbersInterface;
 use PHPdot\Server\Config\HttpServerConfig;
 use PHPdot\Server\Contract\OnWorkerExitInterface;
+use PHPdot\Server\Contract\OnWorkerStartInterface;
 use PHPdot\Server\Contract\Transport;
 use PHPdot\Server\Converter\RequestConverter;
 use PHPdot\Server\Converter\ResponseConverter;
 use PHPdot\Server\Exception\ServerException;
+use PHPdot\Server\Numbers\WorkerNumbers;
 use PHPdot\Server\Server;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
@@ -42,7 +45,7 @@ use Swoole\WebSocket\Frame as SwooleFrame;
 use Swoole\WebSocket\Server as WebSocketServer;
 use Throwable;
 
-final class HttpServer implements Transport, OnWorkerExitInterface
+final class HttpServer implements Transport, OnWorkerStartInterface, OnWorkerExitInterface
 {
     private readonly RequestConverter $requestConverter;
 
@@ -92,9 +95,15 @@ final class HttpServer implements Transport, OnWorkerExitInterface
     private array $openFds = [];
 
     /**
+     * Where the worker's numbers are gathered, asked from the container as the worker starts; null when it binds none.
+     */
+    private WorkerNumbersInterface|null $numbers = null;
+
+    /**
      * Create the HTTP server over its config, handler, and PSR-17 factory.
      *
-     * @param ContainerInterface $container Asked for a tracer when a throwable escapes the handler, never before
+     * @param ContainerInterface $container Asked for the worker's numbers as it starts, and for a tracer when a
+     *                                      throwable escapes the handler, never before
      * @param ServerRequestFactoryInterface&UriFactoryInterface&StreamFactoryInterface&UploadedFileFactoryInterface $factory
      * @param HttpServerConfig $config Bind address + HTTP-specific settings.
      */
@@ -228,6 +237,8 @@ final class HttpServer implements Transport, OnWorkerExitInterface
             $started = false;
             $activeFd = $req->fd;
             $this->activeHttpFds[$activeFd] = true;
+            $began = hrtime(true);
+            $status = 500;
 
             try {
                 $psr = $this->requestConverter->toServerRequest($req);
@@ -266,6 +277,8 @@ final class HttpServer implements Transport, OnWorkerExitInterface
                     }
 
                     if ($handled) {
+                        $began = null;
+
                         if (!$resp->isWritable()) {
                             return;
                         }
@@ -275,6 +288,8 @@ final class HttpServer implements Transport, OnWorkerExitInterface
                     }
 
                     if ($started) {
+                        $began = null;
+
                         if ($resp->isWritable()) {
                             $resp->close();
                         }
@@ -284,12 +299,14 @@ final class HttpServer implements Transport, OnWorkerExitInterface
                 }
 
                 $psrResponse = $handler->handle($psr);
+                $status = $psrResponse->getStatusCode();
                 $this->responseConverter->toSwoole($psrResponse, $resp, $psr->getMethod() === 'HEAD', $started);
 
                 if (!$keepAlive && $activeFd > 0) {
                     $master->close($activeFd);
                 }
             } catch (Throwable $e) {
+                $status = 500;
                 new LastResort($this->container)->record($e);
 
                 if ($started) {
@@ -309,9 +326,38 @@ final class HttpServer implements Transport, OnWorkerExitInterface
                 }
             } finally {
                 unset($this->activeHttpFds[$activeFd]);
+
+                if ($began !== null) {
+                    $this->numbers?->handled(WorkerNumbers::REQUEST, self::named($req), (hrtime(true) - $began) / 1e9, $status >= 500);
+                }
             }
         });
 
+    }
+
+    /**
+     * The request as the log names it, for the slowest of a round.
+     */
+    private static function named(SwooleRequest $request): string
+    {
+        $server = is_array($request->server) ? $request->server : [];
+        $method = $server['request_method'] ?? '';
+        $path = $server['request_uri'] ?? '';
+
+        return (is_string($method) ? $method : '') . ' ' . (is_string($path) ? $path : '');
+    }
+
+    /**
+     * Name the open sockets among the worker's numbers, when the application gathers any.
+     */
+    public function onWorkerStart(Server $server, int $workerId): void
+    {
+        $numbers = $this->container->has(WorkerNumbersInterface::class) ? $this->container->get(WorkerNumbersInterface::class) : null;
+
+        if ($numbers instanceof WorkerNumbersInterface) {
+            $this->numbers = $numbers;
+            $numbers->source('sockets', fn(): array => ['open' => count($this->wsAcceptedFds), 'connections' => count($this->openFds)]);
+        }
     }
 
     /**

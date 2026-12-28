@@ -112,33 +112,7 @@ final class Heartbeat
             return;
         }
 
-        $config = self::settings($this->container, $this->master);
-
-        /*
-         * A BOUNDED copy: the host's read timeout is its business, but this
-         * connection belongs to a timer, and a beat parked on a dead socket
-         * must return on its own — the tick's cancellation cannot recall a
-         * beat already in flight, so an unbounded read here is an unbounded
-         * worker drain no matter who cancels what.
-         */
-        $bounded = new \PHPdot\Redis\Config\RedisConfig(
-            host: $config->host,
-            port: $config->port,
-            path: $config->path,
-            password: $config->password,
-            username: $config->username,
-            database: $config->database,
-            timeout: $config->timeout === 0.0 ? 2.0 : $config->timeout,
-            retryInterval: $config->retryInterval,
-            readTimeout: $config->readTimeout === 0.0 ? 2.0 : $config->readTimeout,
-            tls: $config->tls,
-            ssl: $config->ssl,
-            maxRetries: $config->maxRetries,
-            persistent: $config->persistent,
-            context: $config->context,
-        );
-
-        $redis = new \PHPdot\Redis\RedisConnection($bounded);
+        $redis = OwnRedis::open($this->container, $this->master->clusterConnection);
 
         $nodeId = self::identity($this->master, $this->http);
         $masterPid = $this->masterPid($event);
@@ -302,26 +276,5 @@ final class Heartbeat
         }
 
         return (string) gethostname() . ':' . $http->port;
-    }
-
-    /**
-     * The settings of the Redis connection the registry lives on: `clusterConnection`, or Redis's default.
-     *
-     * @param ContainerInterface $container
-     * @param ServerConfig $master
-     *
-     * @throws \RuntimeException When the container does not give the Redis connections config
-     *
-     * @return \PHPdot\Redis\Config\RedisConfig
-     */
-    public static function settings(ContainerInterface $container, ServerConfig $master): \PHPdot\Redis\Config\RedisConfig
-    {
-        $redis = $container->get(\PHPdot\Redis\Config\RedisConnectionsConfig::class);
-
-        if (!$redis instanceof \PHPdot\Redis\Config\RedisConnectionsConfig) {
-            throw new \RuntimeException('The container did not give the Redis connections config.');
-        }
-
-        return $redis->settings($master->clusterConnection ?? $redis->default);
     }
 }

@@ -30,6 +30,7 @@ with a unix control socket for CLI introspection — operational endpoints are t
   - [Timers](#timers)
   - [Server control](#server-control)
   - [Statistics](#statistics)
+  - [Numbers](#numbers)
   - [Control socket and cluster](#control-socket-and-cluster)
   - [User processes and hot reload](#user-processes-and-hot-reload)
   - [Configuration](#configuration)
@@ -306,6 +307,29 @@ $stats->workerPid($id);
 $stats->workerStatus($id);
 ```
 
+### Numbers
+
+With `'numbers' => true` in `config/server/master.php` (it needs `phpdot/redis`), every worker keeps a round of numbers
+in Redis every ten seconds, a day long: what a server carried just before it failed can be read afterwards.
+
+| Number | What it says |
+|---|---|
+| `request`, `message` | requests, and messages of sockets: `answered`, `failed` (a 5xx or a throwable), `slow` (over a second), `slowest` with its name. A stream is not counted: it lasts as long as its reader likes |
+| `sockets` | WebSockets `open`, and `connections` of any kind |
+| `pools` | with `phpdot/pool`, each pool's `in_use`, `idle`, `waiting`, `longest_wait` |
+| `coroutines`, `memory`, `processor` | what runs, the bytes held, and the share of one processor the worker used |
+| `clock_late` | how late, at worst, a timer asked for every 100 ms rang: how long everybody in the worker waited for their turn |
+
+The numbers are written beside the requests, on a connection of their own. A round Redis does not answer is lost, and
+no request notices. Each key is one worker's hour, and ends a day after that hour.
+
+```php
+NumbersKept::between($redis, time() - 3600, time());   // every worker of every server, each with its rounds
+```
+
+A part of the application adds numbers of its own through `WorkerNumbersInterface` (phpdot/contracts):
+`source($name, $closure)` is asked at every round, `handled($kind, $what, $seconds, $failed)` counts one unit of work.
+
 ### Control socket and cluster
 
 The server serves NO operational endpoints of its own — introspection is CLI territory, and
@@ -365,6 +389,8 @@ them directly.
 | `nodeId` | `''` | cluster identity; empty derives `hostname:httpPort` |
 | `cluster` | `false` | publish this node into the Redis cluster registry (needs phpdot/redis) |
 | `clusterConnection` | `null` | the named Redis connection the registry lives on; null for Redis's default |
+| `numbers` | `false` | keep every worker's numbers in Redis, a round every ten seconds (needs phpdot/redis) |
+| `numbersConnection` | `null` | the named Redis connection the numbers are kept on; null for Redis's default |
 | `orphanWatchdog` | `true` | reap the tree if the master dies ungracefully |
 | `hookFlags` | `SWOOLE_HOOK_ALL` | coroutine runtime hooks |
 | `daemonize`, `pidFile`, `logFile`, `logLevel` | — | daemon / logging |

@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PHPdot\Server\Tests\Unit;
+
+use PHPdot\Server\Numbers\WorkerNumbers;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class WorkerNumbersTest extends TestCase
+{
+    #[Test]
+    public function aRoundHoldsWhatHappenedSinceTheOneBeforeIt(): void
+    {
+        $numbers = new WorkerNumbers();
+        $numbers->handled('request', 'GET /drive', 0.2, false);
+        $numbers->handled('request', 'GET /chat', 1.4, false);
+        $numbers->handled('request', 'POST /members', 0.1, true);
+        $numbers->handled('message', 'socket live.as_of', 0.05, false);
+        $numbers->clockWasLate(0.3);
+        $numbers->clockWasLate(0.1);
+
+        $first = $numbers->round();
+        $next = $numbers->round();
+
+        self::assertEquals(['answered' => 2, 'failed' => 1, 'slow' => 1, 'slowest' => 1.4, 'slowest_what' => 'GET /chat'], $first['request']);
+        self::assertEquals(['answered' => 1, 'failed' => 0, 'slow' => 0, 'slowest' => 0.05, 'slowest_what' => 'socket live.as_of'], $first['message']);
+        self::assertSame(0.3, $first['clock_late']);
+        self::assertEquals(['answered' => 0, 'failed' => 0, 'slow' => 0, 'slowest' => 0.0, 'slowest_what' => ''], $next['request']);
+        self::assertSame(0.0, $next['clock_late']);
+    }
+
+    #[Test]
+    public function aSourceIsAskedAtEveryRoundAndOneThatFailsLeavesTheOthers(): void
+    {
+        $numbers = new WorkerNumbers();
+        $asked = 0;
+        $numbers->source('breaks', static fn(): array => throw new RuntimeException('on purpose'));
+        $numbers->source('pools', static function () use (&$asked): array {
+            return ['asked' => ++$asked];
+        });
+
+        self::assertArrayNotHasKey('breaks', $numbers->round());
+        self::assertSame(['asked' => 2], $numbers->round()['pools']);
+    }
+
+    #[Test]
+    public function aWorkerThatComputesSaysHowMuchOfTheProcessorItTook(): void
+    {
+        $numbers = new WorkerNumbers();
+
+        for ($until = microtime(true) + 0.1; microtime(true) < $until;) {
+            hash('sha256', 'busy');
+        }
+
+        self::assertGreaterThan(0.5, $numbers->round()['processor']);
+    }
+}

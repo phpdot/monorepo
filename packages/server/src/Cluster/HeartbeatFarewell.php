@@ -54,7 +54,7 @@ final class HeartbeatFarewell
         }
 
         try {
-            $redis = new \PHPdot\Redis\RedisConnection(Heartbeat::settings($this->container, $this->master));
+            $redis = OwnRedis::open($this->container, $this->master->clusterConnection);
 
             if (!$redis->isConnected()) {
                 $redis->connect();
