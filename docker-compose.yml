@@ -46,7 +46,7 @@ services:
       retries: 30
 
   mongodb:
-    image: mongo:8.2.12
+    image: mongo:9.0.9
     # single-node replica set so transaction tests work
     command: ["mongod", "--replSet", "rs0", "--port", "27018", "--bind_ip_all"]
     ports:
