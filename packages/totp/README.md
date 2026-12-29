@@ -20,6 +20,7 @@ none given, symfony/clock's `NativeClock` reads the system time.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
+| `ext-mbstring` | `*` |
 | `psr/clock` | `^1.0` |
 | `symfony/clock` | `^8.0` |
 

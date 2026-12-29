@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Package\Tests;
 
+use Composer\Autoload\ClassLoader;
 use PHPdot\Config\Configuration;
 use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Server\ServerListenersInterface;
@@ -27,6 +28,7 @@ use PHPdot\Server\Event\WorkerExiting;
 use PHPdot\Server\Event\WorkerStarted;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use RuntimeException;
 
 final class NoSilentWiringTest extends TestCase
@@ -130,7 +132,7 @@ final class NoSilentWiringTest extends TestCase
 
         $output = [];
         exec(
-            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/NoSilentWiring/Script/without-server.php') . ' ' . escapeshellarg($this->basePath) . ' 2>&1',
+            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/NoSilentWiring/Script/without-server.php') . ' ' . escapeshellarg($this->basePath) . ' ' . escapeshellarg(dirname((string) new ReflectionClass(ClassLoader::class)->getFileName(), 2) . '/autoload.php') . ' 2>&1',
             $output,
             $status,
         );

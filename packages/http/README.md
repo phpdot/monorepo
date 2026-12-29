@@ -28,9 +28,10 @@ interchangeable with any PSR-7/PSR-17 consumer (Slim, Mezzio, …).
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `psr/http-message` | `^2.0` |
-| `psr/http-factory` | `^1.0` |
+| `ext-mbstring` | `*` |
 | `league/mime-type-detection` | `^1.16` |
+| `psr/http-factory` | `^1.0` |
+| `psr/http-message` | `^2.0` |
 
 PSR interfaces plus a MIME database — **no third-party PSR-7 implementation**.
 

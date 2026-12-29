@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 /**
  * Rebuilds the packages in $argv[1] as an application without phpdot/server would: no PHPdot\Server class loads.
+ * $argv[2] is the autoloader the test itself runs under.
  * Prints the server listener routes the build produced, as JSON.
  *
  * @author Omar Hamdan <omar@phpdot.com>
@@ -15,7 +16,7 @@ use PHPdot\Container\ContainerBuilder;
 use PHPdot\Contracts\Server\ServerListenersInterface;
 use PHPdot\Package\PackageManager;
 
-require dirname(__DIR__, 5) . '/vendor/autoload.php';
+require $argv[2] ?? '';
 
 foreach (spl_autoload_functions() as $loader) {
     spl_autoload_unregister($loader);

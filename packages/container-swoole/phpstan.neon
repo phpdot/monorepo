@@ -5,5 +5,8 @@ parameters:
     level: max
     paths:
         - src
+        - tests
     scanFiles:
         - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine.php
+        - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine/Channel.php
+        - vendor/swoole/ide-helper/src/swoole_library/src/core/Coroutine/WaitGroup.php

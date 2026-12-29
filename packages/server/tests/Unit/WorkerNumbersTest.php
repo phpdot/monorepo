@@ -46,15 +46,41 @@ final class WorkerNumbersTest extends TestCase
         self::assertSame(['asked' => 2], $numbers->round()['pools']);
     }
 
+    /**
+     * The share lies between the ones measured just inside and just outside the round, however busy the machine is.
+     */
     #[Test]
     public function aWorkerThatComputesSaysHowMuchOfTheProcessorItTook(): void
     {
+        [$outerClock, $outerBusy] = [microtime(true), self::processor()];
         $numbers = new WorkerNumbers();
+        [$innerClock, $innerBusy] = [microtime(true), self::processor()];
 
-        for ($until = microtime(true) + 0.1; microtime(true) < $until;) {
+        while (self::processor() < $innerBusy + 0.05) {
             hash('sha256', 'busy');
         }
 
-        self::assertGreaterThan(0.5, $numbers->round()['processor']);
+        $innerShare = [self::processor() - $innerBusy, microtime(true) - $innerClock];
+        $share = $numbers->round()['processor'];
+        $outerShare = [self::processor() - $outerBusy, microtime(true) - $outerClock];
+
+        self::assertGreaterThanOrEqual($innerShare[0] / $outerShare[1] - 0.001, $share);
+        self::assertLessThanOrEqual($outerShare[0] / $innerShare[1] + 0.001, $share);
+    }
+
+    private static function processor(): float
+    {
+        $used = getrusage();
+        self::assertIsArray($used);
+
+        $seconds = 0.0;
+
+        foreach (['ru_utime.tv_sec' => 1, 'ru_stime.tv_sec' => 1, 'ru_utime.tv_usec' => 1e6, 'ru_stime.tv_usec' => 1e6] as $part => $of) {
+            $value = $used[$part] ?? null;
+            self::assertIsInt($value);
+            $seconds += $value / $of;
+        }
+
+        return $seconds;
     }
 }

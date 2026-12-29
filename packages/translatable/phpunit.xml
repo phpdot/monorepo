@@ -22,7 +22,7 @@
     <!-- Compose-stack defaults (docker-compose.yml shifts host ports off the local
          defaults); the env vars override for other environments. -->
     <php>
-        <env name="PG_PORT" value="5432"/>
+        <env name="PG_PORT" value="5433"/>
         <env name="PG_DB" value="phpdot_test"/>
         <env name="PG_USER" value="postgres"/>
         <env name="PG_PASS" value="postgres"/>

@@ -246,21 +246,18 @@
         }
     },
     "scripts": {
-        "test": "phpunit",
-        "analyse": "phpstan analyse --memory-limit=1G",
-        "cs-fix": "php-cs-fixer fix",
-        "cs-check": "php-cs-fixer fix --dry-run --diff",
-        "check": [
-            "@test",
-            "@analyse",
-            "@cs-check"
-        ]
+        "cs-fix": "php-cs-fixer fix"
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.8.x-dev"
+        }
     },
     "config": {
         "sort-packages": true,
         "platform": {
             "php": "8.5.0",
-            "ext-mongodb": "2.4.0"
+            "ext-mongodb": "2.6.0"
         },
         "allow-plugins": {
             "php-http/discovery": false

@@ -5,5 +5,9 @@ parameters:
     level: max
     paths:
         - src
+        - tests
     excludePaths:
         - src/Composer/ComposerScript.php
+        - tests/Fixtures/BridgeToAnAbsentPackage.php
+        - tests/Fixtures/SampleLoader.php
+        - tests/Fixtures/SampleService.php

@@ -27,12 +27,13 @@ content are.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-intl` | `*` |
-| `phpdot/console` | `^0.7` |
-| `phpdot/contracts` | `^0.7` |
-| `phpdot/database` | `^0.7` |
-| PostgreSQL | 18 (`uuidv7()`) |
+| `phpdot/console` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
+| `phpdot/database` | `^0.8` |
+| `psr/container` | `^2.0` |
+| `symfony/console` | `^8.0` |
 
-PostgreSQL only for now: the view, the triggers and `current_setting()` are PostgreSQL's.
+PostgreSQL 18 or newer, for `uuidv7()`. PostgreSQL only for now: the view, the triggers and `current_setting()` are PostgreSQL's.
 
 ## Installation
 

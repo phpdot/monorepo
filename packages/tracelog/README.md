@@ -29,8 +29,10 @@ It is a **peer** of [phpdot/psr3-bridge](https://github.com/phpdot/psr3-bridge) 
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| ext-openssl | `*` — record encryption |
-| `phpdot/contracts` | `^0.7` |
+| `ext-openssl` | `*` |
+| `phpdot/contracts` | `^0.8` |
+
+`ext-openssl` encrypts records.
 
 `phpdot/container`, `phpdot/console`, `phpdot/logs`, `psr/container`, and `symfony/console` are
 `require-dev` + `suggest` entries, never `require`: the container attributes stay inert until a

@@ -23,10 +23,10 @@ written first, always, and the queue only carries an id.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-mbstring` | `*` |
-| `phpdot/console` | `^0.7` |
-| `phpdot/contracts` | `^0.7` |
-| `phpdot/database` | `^0.7` |
-| `phpdot/event` | `^0.7` |
+| `phpdot/console` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
+| `phpdot/database` | `^0.8` |
+| `phpdot/event` | `^0.8` |
 | `psr/container` | `^2.0` |
 | `symfony/console` | `^8.0` |
 

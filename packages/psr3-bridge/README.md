@@ -26,9 +26,11 @@ A PSR-3 / Monolog writer for the PHPdot observability engine.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/contracts` | `^0.7` |
-| `phpdot/logs` | `^0.7` — `TracerLogger` renders `exception` context through the engine's `_e()` |
+| `phpdot/contracts` | `^0.8` |
+| `phpdot/logs` | `^0.8` |
 | `psr/log` | `^3.0` |
+
+`phpdot/logs` is required for its `_e()`: `TracerLogger` renders `exception` context through it.
 
 `phpdot/container` is `require-dev` only (and a `suggest` entry) — the `#[Singleton]` attributes in
 `src` stay inert until a phpdot application reflects them, so standalone consumers don't need it

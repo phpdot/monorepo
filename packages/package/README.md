@@ -38,13 +38,10 @@ Scans vendor packages for container attributes (`#[Singleton]`, `#[Scoped]`, `#[
 |---|---|
 | PHP | `>= 8.5` |
 | `composer-runtime-api` | `^2.2` |
-| `phpdot/config` | `^0.7` |
-| `phpdot/container` | `^0.7` |
+| `phpdot/config` | `^0.8` |
+| `phpdot/container` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
 | `symfony/console` | `^8.0` |
-
-> **For the next tag (after v0.7.3):** generated definitions call `PHPdot\Container\optional()` and pass `constructs:`,
-> which `phpdot/container` v0.7.3 and earlier do not have. Raise `phpdot/container` from `^0.7` to the tag that carries
-> them, here and in `composer.json`, in the same release.
 
 ## Installation
 

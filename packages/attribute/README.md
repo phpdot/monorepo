@@ -25,7 +25,8 @@ and query it through a typed registry.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| Composer dependencies | none — pure PHP |
+
+No Composer dependencies: pure PHP.
 
 ## Installation
 

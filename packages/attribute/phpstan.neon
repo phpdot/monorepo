@@ -5,3 +5,7 @@ parameters:
     level: max
     paths:
         - src
+        - tests
+    excludePaths:
+        - tests/Fixtures/Classes/AnnotatedTrait.php
+        - tests/Fixtures/Classes/VisibilityFixture.php

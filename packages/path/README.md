@@ -20,8 +20,8 @@ rather than being guessed.
 |---|---|
 | PHP | `>= 8.5` |
 | `composer-runtime-api` | `^2.2` |
-| `phpdot/config` | `^0.7` |
-| `phpdot/package` | `^0.7` |
+| `phpdot/config` | `^0.8` |
+| `phpdot/package` | `^0.8` |
 
 `phpdot/container` is a dev-only suggestion — the `#[Config('path')]` / binding attributes are inert
 until a phpdot application reflects them.

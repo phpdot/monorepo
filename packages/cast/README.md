@@ -18,6 +18,7 @@ interfaces (`psr/http-message`), for reading a request. It replaces inline
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
+| `psr/http-message` | `^2.0` |
 
 ## Installation
 

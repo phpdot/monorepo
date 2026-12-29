@@ -21,7 +21,7 @@ one client per worker, never pooled (see "Under Swoole: blocking").
 | PHP | `>= 8.5` |
 | `ext-mongodb` | `^1.19 \|\| ^2.1` |
 | `mongodb/mongodb` | `^1.19 \|\| ^2.1` |
-| `phpdot/contracts` | `^0.7` |
+| `phpdot/contracts` | `^0.8` |
 
 `phpdot/container` is a dev-only suggestion — the `#[Config('mongodb')]` attribute on `MongoConfig` is
 inert until a phpdot application reflects it.

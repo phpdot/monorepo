@@ -19,8 +19,8 @@ configuration holds one.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-sodium` | `*` |
-| `phpdot/console` | `^0.7` |
-| `phpdot/contracts` | `^0.7` |
+| `phpdot/console` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
 | `symfony/console` | `^8.0` |
 
 ## Installation

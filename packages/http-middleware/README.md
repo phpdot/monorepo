@@ -29,8 +29,8 @@ PSR-15 pipeline.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/contracts` | `^0.7` |
-| `phpdot/logs` | `^0.7` |
+| `phpdot/contracts` | `^0.8` |
+| `phpdot/logs` | `^0.8` |
 | `psr/container` | `^2.0` |
 | `psr/http-factory` | `^1.0` |
 | `psr/http-message` | `^2.0` |

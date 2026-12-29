@@ -30,7 +30,8 @@ lookup — no parsing, no casting, no I/O per request.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-mbstring` | `*` |
-| Composer dependencies | none — pure PHP |
+
+No Composer dependencies: pure PHP.
 
 ## Installation
 

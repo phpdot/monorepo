@@ -18,11 +18,13 @@ the listener set is resolved through a repository so it can be persisted and tog
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/attribute` | `^0.7` |
-| `phpdot/console` | `^0.7` |
-| `phpdot/contracts` | `^0.7` |
+| `phpdot/attribute` | `^0.8` |
+| `phpdot/console` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
+| `psr/clock` | `^1.0` |
 | `psr/container` | `^2.0` |
 | `psr/event-dispatcher` | `^1.0` |
+| `symfony/clock` | `^8.0` |
 | `symfony/console` | `^8.0` |
 
 ## Installation

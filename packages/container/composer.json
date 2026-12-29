@@ -21,8 +21,8 @@
         "php": ">=8.5",
         "composer-runtime-api": "^2.2",
         "php-di/php-di": "^7.0",
-        "phpdot/attribute": "^0.7",
-        "phpdot/contracts": "^0.7",
+        "phpdot/attribute": "^0.8",
+        "phpdot/contracts": "^0.8",
         "psr/container": "^2.0",
         "symfony/console": "^8.0"
     },
@@ -56,6 +56,11 @@
             "@analyse",
             "@cs-check"
         ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.8.x-dev"
+        }
     },
     "config": {
         "sort-packages": true

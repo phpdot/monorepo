@@ -19,8 +19,8 @@
     "require": {
         "php": ">=8.5",
         "ext-swoole": ">=6.2",
-        "phpdot/container": "^0.7",
-        "phpdot/contracts": "^0.7",
+        "phpdot/container": "^0.8",
+        "phpdot/contracts": "^0.8",
         "psr/container": "^2.0"
     },
     "require-dev": {
@@ -50,6 +50,11 @@
             "@analyse",
             "@cs-check"
         ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.8.x-dev"
+        }
     },
     "config": {
         "sort-packages": true

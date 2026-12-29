@@ -18,6 +18,7 @@ past the limit, and counting is one atomic step in the store, so two servers nev
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
+| `phpdot/contracts` | `^0.8` |
 | `psr/container` | `^2.0` |
 | `psr/http-message` | `^2.0` |
 | `psr/http-server-handler` | `^1.0` |

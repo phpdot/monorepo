@@ -180,10 +180,11 @@ runtime, never by a deploy.
 | PHP | `>= 8.5` |
 | `ext-mbstring` | `*` |
 | `dragonmantank/cron-expression` | `^3.0` |
-| `phpdot/console` | `^0.7` |
-| `phpdot/contracts` | `^0.7` |
-| `phpdot/database` | `^0.7` |
+| `phpdot/console` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
+| `phpdot/database` | `^0.8` |
 | `psr/clock` | `^1.0` |
+| `psr/container` | `^2.0` |
 | `symfony/clock` | `^8.0` |
 | `symfony/console` | `^8.0` |
 | `symfony/process` | `^8.0` |

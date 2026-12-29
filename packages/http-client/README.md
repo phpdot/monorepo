@@ -16,16 +16,17 @@ password's breach lookup, filesystem's S3) gets this one client through `Psr\Htt
 
 ## Requirements
 
-| Requirement | Version |
+| Requirement | Constraint |
 |---|---|
-| PHP | >= 8.5 |
-| psr/http-client | ^1.0 |
-| psr/http-factory | ^1.0 |
-| psr/http-message | ^2.0 |
-| symfony/http-client | ^8.0 |
-| phpdot/http | suggested: the PSR-7 messages and PSR-17 factories |
-| ext-swoole | suggested: under coroutines each coroutine gets its own client (see [Coroutines](#coroutines)) |
-| phpdot/container | suggested: binds the client and generates `config/http-client.php` |
+| PHP | `>= 8.5` |
+| `psr/http-client` | `^1.0` |
+| `psr/http-factory` | `^1.0` |
+| `psr/http-message` | `^2.0` |
+| `symfony/http-client` | `^8.0` |
+
+Suggested: `phpdot/http` for its PSR-7 messages and PSR-17 factories; `ext-swoole`, under whose coroutines each coroutine
+gets its own client (see [Coroutines](#coroutines)); `phpdot/container`, which binds the client and generates
+`config/http-client.php`.
 
 ## Installation
 

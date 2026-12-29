@@ -20,10 +20,11 @@ pattern. Standalone.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/contracts` | `^0.7` |
+| `phpdot/contracts` | `^0.8` |
+| `psr/container` | `^2.0` |
 | `psr/simple-cache` | `^3.0` |
-| ext-redis | for `RedisDriver` |
-| ext-apcu | for `ApcuDriver` |
+
+`ext-redis` is needed for `RedisDriver` and `ext-apcu` for `ApcuDriver`; both are suggestions.
 
 ## Installation
 

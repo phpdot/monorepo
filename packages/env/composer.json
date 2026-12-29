@@ -9,7 +9,14 @@
             "email": "omar@phpdot.com"
         }
     ],
-    "keywords": ["env", "dotenv", "configuration", "schema", "typed", "immutable"],
+    "keywords": [
+        "env",
+        "dotenv",
+        "configuration",
+        "schema",
+        "typed",
+        "immutable"
+    ],
     "require": {
         "php": ">=8.5",
         "ext-mbstring": "*"
@@ -43,6 +50,11 @@
             "@analyse",
             "@cs-check"
         ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.8.x-dev"
+        }
     },
     "config": {
         "sort-packages": true

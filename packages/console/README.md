@@ -18,9 +18,10 @@ discovery, and output helpers. Standalone.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `symfony/console` | `^8.0` |
+| `phpdot/attribute` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
 | `psr/container` | `^2.0` |
-| `phpdot/attribute` | `^0.7` |
+| `symfony/console` | `^8.0` |
 
 `phpdot/container` is a dev-only suggestion — it exposes `#[Config('console')]` to a phpdot
 framework boot. Standalone consumers do not need it; the attribute is inert until reflected.

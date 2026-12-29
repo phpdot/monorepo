@@ -31,9 +31,9 @@ you wrote.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-mbstring` | `*` |
-| `phpdot/attribute` | `^0.7` |
-| `phpdot/console` | `^0.7` |
-| `phpdot/contracts` | `^0.7` |
+| `phpdot/attribute` | `^0.8` |
+| `phpdot/console` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
 | `psr/clock` | `^1.0` |
 | `psr/container` | `^2.0` |
 | `psr/event-dispatcher` | `^1.0` |

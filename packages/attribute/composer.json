@@ -9,7 +9,14 @@
             "email": "omar@phpdot.com"
         }
     ],
-    "keywords": ["attribute", "scanning", "discovery", "reflection", "cache", "php8"],
+    "keywords": [
+        "attribute",
+        "scanning",
+        "discovery",
+        "reflection",
+        "cache",
+        "php8"
+    ],
     "require": {
         "php": ">=8.5"
     },
@@ -39,6 +46,11 @@
             "@analyse",
             "@cs-check"
         ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.8.x-dev"
+        }
     },
     "config": {
         "sort-packages": true

@@ -17,16 +17,17 @@
     ],
     "require": {
         "php": ">=8.5",
-        "phpdot/contracts": "^0.7",
+        "phpdot/contracts": "^0.8",
+        "phpdot/logs": "^0.8",
         "psr/log": "^3.0"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
-        "phpdot/container": "^0.7",
-        "phpdot/logs": "^0.7",
+        "phpdot/container": "^0.8",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
-        "phpunit/phpunit": "^13.0"
+        "phpunit/phpunit": "^13.0",
+        "swoole/ide-helper": "^6.0"
     },
     "suggest": {
         "ext-swoole": "TracerLogger keeps one re-entrancy guard per coroutine, so a write that yields never silences another request's lines.",
@@ -54,6 +55,11 @@
             "@analyse",
             "@cs-check"
         ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.8.x-dev"
+        }
     },
     "config": {
         "sort-packages": true

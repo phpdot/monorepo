@@ -5,6 +5,14 @@ parameters:
     level: max
     paths:
         - src
+        - tests
+    scanFiles:
+        - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine.php
+        - vendor/swoole/ide-helper/src/swoole/Swoole/Coroutine/Channel.php
+        - vendor/swoole/ide-helper/src/swoole/Swoole/Runtime.php
+        - vendor/swoole/ide-helper/src/swoole_library/src/core/Coroutine/functions.php
+    universalObjectCratesClasses:
+        - PHPdot\MongoDB\Document\Document
     # The 1.19 pairing — the last driver generation that speaks to MongoDB 3.6, and a
     # supported half of this package's `^1.19 || ^2.1` line — ships no MongoDB\Builder\Pipeline.
     # The union types naming it are written so the class is never loaded there (see

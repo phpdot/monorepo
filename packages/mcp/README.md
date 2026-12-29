@@ -26,11 +26,12 @@ including the host's own assistant — sees the same door.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-json` | `*` |
-| `mcp/sdk` | `^0.8 || ^0.9 || ^0.10` |
+| `mcp/sdk` | `^0.8 \|\| ^0.9 \|\| ^0.10` |
 | `php-http/discovery` | `^1.20` |
-| `phpdot/attribute` | `^0.7` |
-| `phpdot/cache` | `^0.7` |
-| `phpdot/http` | `^0.7` |
+| `phpdot/attribute` | `^0.8` |
+| `phpdot/cache` | `^0.8` |
+| `phpdot/contracts` | `^0.8` |
+| `phpdot/http` | `^0.8` |
 | `psr/container` | `^2.0` |
 | `psr/http-message` | `^2.0` |
 | `psr/http-server-handler` | `^1.0` |

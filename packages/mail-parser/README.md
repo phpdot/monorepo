@@ -8,9 +8,9 @@ Parses email messages into clean, structured DTOs with full MIME support, stream
 
 | Requirement | Constraint |
 |---|---|
-| PHP | `>=8.5` |
-| `ext-iconv` | `*` |
+| PHP | `>= 8.5` |
 | `ext-mbstring` | `*` |
+| `ext-iconv` | `*` |
 
 Development only:  `friendsofphp/php-cs-fixer` `^3.94`,  `phpstan/phpstan` `^2.0`,  `phpstan/phpstan-strict-rules` `^2.0`,  `phpunit/phpunit` `^13.0`.
 

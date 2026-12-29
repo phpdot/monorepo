@@ -20,8 +20,11 @@ while waiting for something else.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `ext-redis` | `~6.3.0` (`LentClient` overrides every method of this version's `\Redis`) |
-| `phpdot/contracts` | `^0.7` |
+| `ext-redis` | `~6.3.0` |
+| `phpdot/contracts` | `^0.8` |
+| `psr/container` | `^2.0` |
+
+`ext-redis` is held to one minor version because `LentClient` overrides every method of that version's `\Redis`.
 
 `phpdot/container` and `phpdot/pool` are suggestions: in a phpdot application the definitions provider
 pools every named connection, and without phpdot/pool the boot stops (a connection per request is never

@@ -158,8 +158,12 @@ final class CacheDefinitionsTest extends TestCase
      */
     private static function local(int $database): array
     {
-        $host = getenv('REDIS_HOST');
+        [$host, $port] = [getenv('REDIS_HOST'), getenv('REDIS_PORT')];
 
-        return ['host' => is_string($host) && $host !== '' ? $host : '127.0.0.1', 'port' => 6379, 'database' => $database];
+        return [
+            'host' => is_string($host) && $host !== '' ? $host : '127.0.0.1',
+            'port' => is_string($port) && $port !== '' ? (int) $port : 6379,
+            'database' => $database,
+        ];
     }
 }
