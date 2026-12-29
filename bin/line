@@ -54,7 +54,7 @@ foreach ([ROOT . '/composer.json', ...array_map(static fn(string $package): stri
 }
 
 passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../.github/scripts/readme-requirements-check.php') . ' --write', $tables);
-passthru('composer --working-dir=' . escapeshellarg(ROOT) . ' update --lock --no-install --no-interaction --quiet', $lock);
+passthru('composer --working-dir=' . escapeshellarg(ROOT) . ' update --lock --no-install --no-interaction --quiet --ignore-platform-req=' . escapeshellarg('ext-*'), $lock);
 
 if ($tables !== 0 || $lock !== 0) {
     exit(1);
