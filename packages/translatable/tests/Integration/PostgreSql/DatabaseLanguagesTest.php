@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace PHPdot\Translatable\Tests\Integration\PostgreSql;
 
+use Closure;
+use PHPdot\Contracts\Server\WorkerMemoryInterface;
 use PHPdot\Translatable\DatabaseLanguages;
 use PHPdot\Translatable\Exception\TranslatableException;
 use PHPUnit\Framework\Attributes\Test;
@@ -46,6 +48,34 @@ final class DatabaseLanguagesTest extends TranslatableTestCase
         $next = new DatabaseLanguages($this->db, $this->config);
         self::assertSame(['ar', 'en', 'fr'], $next->supported());
         self::assertSame('ar', $next->default());
+    }
+
+    #[Test]
+    public function aWorkerThatHoldsTheListReadsItAgainOnceItIsLetGoOf(): void
+    {
+        $memory = new class implements WorkerMemoryInterface {
+            /**
+             * @var array<string, mixed>
+             */
+            private array $held = [];
+
+            public function get(string $name, Closure $read): mixed
+            {
+                return $this->held[$name] ??= $read();
+            }
+
+            public function forget(string $name): void
+            {
+                unset($this->held[$name]);
+            }
+        };
+        $first = new DatabaseLanguages($this->db, $this->config, $memory)->supported();
+        $this->db->update("UPDATE {$this->schema}.languages SET is_enabled = true WHERE code = 'fr'");
+        $held = new DatabaseLanguages($this->db, $this->config, $memory)->supported();
+        self::assertSame($first, $held);
+
+        $memory->forget(DatabaseLanguages::HELD);
+        self::assertSame(['en', 'ar', 'fr'], new DatabaseLanguages($this->db, $this->config, $memory)->supported());
     }
 
     #[Test]

@@ -126,14 +126,22 @@ Every enabled language, the default first, `null` where the field has no text ye
 `phpdot/contracts` has `LanguagesInterface`: the languages a project speaks, and the default. `phpdot/i18n` reads its
 list through it; its own implementation reads config/i18n.php, so i18n runs with no database. This package ships
 `DatabaseLanguages`, the list the `languages` table owns. Neither package requires the other: a project that wants
-the table to own the list binds the interface to it, scoped (one read per request):
+the table to own the list binds the interface to it, scoped:
 
 ```php
 LanguagesInterface::class => scoped(DatabaseLanguages::class),
 ```
 
-There is no cache: reading the table costs well under a millisecond, and a language turned on is spoken by the next
-request.
+The list is the same for everybody and every request asks for it, so a worker holds it from one request to the next
+where the container binds `phpdot/contracts`' `WorkerMemoryInterface` (`phpdot/realtime` does, over its Redis adapter).
+The project tells when the table changed, from whatever hears its rows, and every worker of every server lets go of
+the list:
+
+```php
+$memory->forget(DatabaseLanguages::HELD);
+```
+
+Anywhere else it is read once per request.
 
 ## Testing
 

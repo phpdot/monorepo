@@ -18,6 +18,7 @@ use PHPdot\Contracts\Config\ConfigurationInterface;
 use PHPdot\Contracts\Package\Definitions;
 use PHPdot\Contracts\Package\DefinitionsProviderInterface;
 use PHPdot\Contracts\Package\ManifestInterface;
+use PHPdot\Contracts\Server\WorkerMemoryInterface;
 use PHPdot\Database\Config\DatabaseConfig;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Translatable\Config\TranslatableConfig;
@@ -34,8 +35,15 @@ final class TranslatableDefinitions implements DefinitionsProviderInterface
 
         return [
             Translations::class => scoped(static fn(ContainerInterface $c): Translations => new Translations(self::connection($c, $id), $translatable)),
-            DatabaseLanguages::class => scoped(static fn(ContainerInterface $c): DatabaseLanguages => new DatabaseLanguages(self::connection($c, $id), $translatable)),
+            DatabaseLanguages::class => scoped(static fn(ContainerInterface $c): DatabaseLanguages => new DatabaseLanguages(self::connection($c, $id), $translatable, self::memory($c))),
         ];
+    }
+
+    private static function memory(ContainerInterface $c): WorkerMemoryInterface|null
+    {
+        $memory = $c->has(WorkerMemoryInterface::class) ? $c->get(WorkerMemoryInterface::class) : null;
+
+        return $memory instanceof WorkerMemoryInterface ? $memory : null;
     }
 
     /**

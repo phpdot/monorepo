@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 /**
- * The language list the languages table owns: the enabled languages, the default first. Read once per request and
- * kept for that request only, so a language turned on is spoken by the next request; the read costs well under a
- * millisecond, which no cache would be worth.
+ * The language list the languages table owns: the enabled languages, the default first. It is the same for everybody
+ * and asked for by every request, so the worker holds it where it can be told of a change
+ * ({@see WorkerMemoryInterface}), and whoever hears that the table changed has it let go of under {@see self::HELD}.
+ * Anywhere else it is read once per request.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -14,12 +15,18 @@ declare(strict_types=1);
 namespace PHPdot\Translatable;
 
 use PHPdot\Contracts\I18n\LanguagesInterface;
+use PHPdot\Contracts\Server\WorkerMemoryInterface;
 use PHPdot\Database\DatabaseConnection;
 use PHPdot\Translatable\Config\TranslatableConfig;
 use PHPdot\Translatable\Exception\TranslatableException;
 
 final class DatabaseLanguages implements LanguagesInterface
 {
+    /**
+     * The name the list is held under.
+     */
+    public const string HELD = 'translatable.languages';
+
     /**
      * @var non-empty-list<string>|null
      */
@@ -28,6 +35,7 @@ final class DatabaseLanguages implements LanguagesInterface
     public function __construct(
         private readonly DatabaseConnection $db,
         private readonly TranslatableConfig $config,
+        private readonly WorkerMemoryInterface|null $memory = null,
     ) {}
 
     /**
@@ -35,7 +43,7 @@ final class DatabaseLanguages implements LanguagesInterface
      */
     public function supported(): array
     {
-        return $this->supported ??= $this->read();
+        return $this->supported ??= $this->memory === null ? $this->read() : $this->memory->get(self::HELD, $this->read(...));
     }
 
     /**
