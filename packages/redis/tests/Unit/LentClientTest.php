@@ -76,6 +76,32 @@ final class LentClientTest extends TestCase
         yield 'the writes before it' => ['wait', static fn(Redis $redis): mixed => $redis->wait(1, 1)];
     }
 
+    /**
+     * @param Closure(LentClient): mixed $call
+     */
+    #[Test]
+    #[DataProvider('livingOnOneConnection')]
+    public function whatWouldLiveOnAfterItsConnectionIsRefused(string $name, Closure $call): void
+    {
+        $lent = RedisConnection::lent(new RedisConfig(), static fn(): RedisConnection => new RedisConnection(new RedisConfig()), static function (): void {}, static fn(): null => null);
+        $client = $lent->getClient();
+        self::assertInstanceOf(LentClient::class, $client);
+
+        $this->expectException(LentConnectionException::class);
+        $this->expectExceptionMessage("Redis::{$name}() is about one connection");
+        $call($client);
+    }
+
+    /**
+     * @return iterable<string, array{string, Closure(LentClient): mixed}>
+     */
+    public static function livingOnOneConnection(): iterable
+    {
+        yield 'a new connection in its place' => ['reconnect', static fn(LentClient $redis): mixed => $redis->reconnect()];
+        yield 'a fieldset' => ['himport', static fn(LentClient $redis): mixed => $redis->himport('PREPARE', null, 'user', ['name'])];
+        yield 'an iterator' => ['bless', static fn(LentClient $redis): mixed => $redis->bless('scan', null, 'NO-EVICT')];
+    }
+
     #[Test]
     public function aMultiIsEndedOnceAndOpenedOnce(): void
     {

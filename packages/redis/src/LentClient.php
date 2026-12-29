@@ -15,8 +15,8 @@ declare(strict_types=1);
  * extension may break it: `pfadd()` and `sAddArray()` answer 0, `zRandMember()` '', `geosearch()` and the `sortAsc()`
  * family an empty list, and getLastError() says why.
  *
- * It overrides every public method of ext-redis 6.3, by its signatures: one left out would run on this object's own
- * client, which is never connected. A test compares the two.
+ * It overrides every public method of ext-redis 6.3 and 6.4, by their signatures: one left out would run on this
+ * object's own client, which is never connected. A test compares the two. A command only 6.4 has is refused on 6.3.
  *
  * @internal Type against `\Redis`.
  *
@@ -2358,6 +2358,187 @@ final class LentClient extends Redis
         return $answer instanceof Redis || is_int($answer) ? $answer : false;
     }
 
+    public function _digest(mixed $value): string
+    {
+        $answer = $this->now(__FUNCTION__, static fn(Redis $redis): mixed => self::named($redis, '_digest', [$value]));
+
+        return is_string($answer) ? $answer : '';
+    }
+
+    /**
+     * @param array<mixed>|null $options
+     *
+     * @return Redis|array<mixed>|false
+     */
+    public function bitrangeintarray(string $key, int $start, int $end, array|null $options = null): Redis|array|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'bitrangeintarray', $given));
+
+        return $answer instanceof Redis || is_array($answer) ? $answer : false;
+    }
+
+    /**
+     * SCAN answers an iterator that goes on asking the connection it was made on, which is another's by then.
+     *
+     * @param array<mixed>|null $options
+     */
+    public function bless(string $command, string|int|null $key = null, string|null $directive = null, array|null $options = null): mixed
+    {
+        if (strcasecmp($command, 'SCAN') === 0) {
+            throw LentConnectionException::refused(__FUNCTION__);
+        }
+
+        $given = func_get_args();
+
+        return $this->one(static fn(Redis $redis): mixed => self::named($redis, 'bless', $given));
+    }
+
+    /**
+     * @param array<mixed>|null $options
+     *
+     * @return Redis|array<mixed>|false
+     */
+    public function lmovem(string $src, string $dst, string $wherefrom, string $whereto, array|null $options = null): Redis|array|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'lmovem', $given));
+
+        return $answer instanceof Redis || is_array($answer) ? $answer : false;
+    }
+
+    /**
+     * @param array<mixed>|null $options
+     *
+     * @return Redis|array<mixed>|false
+     */
+    public function blmovem(string $src, string $dst, string $wherefrom, string $whereto, float $timeout, array|null $options = null): Redis|array|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'blmovem', $given));
+
+        return $answer instanceof Redis || is_array($answer) ? $answer : false;
+    }
+
+    /**
+     * @param array<mixed>|null $options
+     */
+    public function delex(string $key, array|null $options = null): Redis|int|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'delex', $given));
+
+        return $answer instanceof Redis || is_int($answer) ? $answer : false;
+    }
+
+    public function digest(string $key): Redis|string|false
+    {
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'digest', [$key]));
+
+        return $answer instanceof Redis || is_string($answer) ? $answer : false;
+    }
+
+    /**
+     * @return Redis|array<mixed>|false
+     */
+    public function gcra(string $key, int $maxBurst, int $requestsPerPeriod, int $period, int $tokens = 0): Redis|array|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'gcra', $given));
+
+        return $answer instanceof Redis || is_array($answer) ? $answer : false;
+    }
+
+    /**
+     * Its fieldsets live as long as the connection they were prepared on.
+     *
+     * @param array<mixed> $fields
+     */
+    public function himport(string $op, string|null $hash = null, string|null $fieldset = null, array $fields = []): Redis|bool|int
+    {
+        throw LentConnectionException::refused(__FUNCTION__);
+    }
+
+    /**
+     * @param array<mixed>|null $options
+     *
+     * @return Redis|array<mixed>|false
+     */
+    public function incrEx(string $key, int|float|null $value = null, array|null $options = null): Redis|array|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'incrEx', $given));
+
+        return $answer instanceof Redis || is_array($answer) ? $answer : false;
+    }
+
+    /**
+     * @param array<mixed> $key_vals
+     * @param array<mixed>|int|float|null $expiry
+     */
+    public function msetex(array $key_vals, int|float|array|null $expiry = null): Redis|int|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'msetex', $given));
+
+        return $answer instanceof Redis || is_int($answer) ? $answer : false;
+    }
+
+    public function reconnect(): bool
+    {
+        throw LentConnectionException::refused(__FUNCTION__);
+    }
+
+    /**
+     * @param array<mixed> $keys
+     * @param array<mixed>|null $options
+     */
+    public function sdiffcard(array $keys, array|null $options = null): Redis|int|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'sdiffcard', $given));
+
+        return $answer instanceof Redis || is_int($answer) ? $answer : false;
+    }
+
+    /**
+     * @param array<mixed> $keys
+     * @param array<mixed>|null $options
+     */
+    public function sunioncard(array $keys, array|null $options = null): Redis|int|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'sunioncard', $given));
+
+        return $answer instanceof Redis || is_int($answer) ? $answer : false;
+    }
+
+    /**
+     * @param array<mixed> $ids
+     *
+     * @return Redis|array<mixed>|false
+     */
+    public function xackdel(string $key, string $group, array $ids, string|null $mode = null): Redis|array|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'xackdel', $given));
+
+        return $answer instanceof Redis || is_array($answer) ? $answer : false;
+    }
+
+    /**
+     * @param array<mixed> $ids
+     *
+     * @return Redis|array<mixed>|false
+     */
+    public function xdelex(string $key, array $ids, string|null $mode = null): Redis|array|false
+    {
+        $given = func_get_args();
+        $answer = $this->one(static fn(Redis $redis): mixed => self::named($redis, 'xdelex', $given));
+
+        return $answer instanceof Redis || is_array($answer) ? $answer : false;
+    }
+
     /**
      * One command: sent and answered now, or put with those that wait for exec().
      *
@@ -2453,7 +2634,7 @@ final class LentClient extends Redis
     }
 
     /**
-     * A command whose signature the analyser's own map of ext-redis has otherwise than the extension: called by its
+     * A command that the analyser's own map of ext-redis lacks or has otherwise than the extension: called by its
      * name, and its answer narrowed where it is given back. Those with optional arguments too, with only what the
      * caller gave: ext-redis answers some of them otherwise when a default is written out.
      *
@@ -2463,7 +2644,7 @@ final class LentClient extends Redis
     {
         $call = [$redis, $command];
 
-        return is_callable($call) ? $call(...$arguments) : throw LentConnectionException::refused($command);
+        return is_callable($call) ? $call(...$arguments) : throw LentConnectionException::unknown($command);
     }
 
     private function isQueueing(): bool

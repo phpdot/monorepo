@@ -6,9 +6,11 @@ namespace PHPdot\Redis\Tests\Integration;
 
 use Closure;
 use PHPdot\Redis\Exception\LentConnectionException;
+use PHPdot\Redis\LentClient;
 use PHPdot\Redis\RedisConnection;
 use PHPdot\Redis\Tests\Fixtures\OnePool;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Redis;
@@ -403,6 +405,57 @@ final class LentConnectionTest extends TestCase
             }
 
             self::assertSame(1, $one->pool->stats()->createCount);
+        });
+    }
+
+    /**
+     * The commands ext-redis has from 6.4 on.
+     */
+    #[Test]
+    #[RequiresPhpExtension('redis', '>= 6.4.0')]
+    public function theCommandsOf64AnswerAndWaitForExecAsTheOthersDo(): void
+    {
+        $this->inside(static function (OnePool $one): void {
+            $client = $one->lent->getClient();
+            self::assertInstanceOf(LentClient::class, $client);
+            [$word, $list, $other, $many, $few, $stream, $number] = array_map(self::key(...), ['64:word', '64:list', '64:other', '64:many', '64:few', '64:stream', '64:number']);
+            $all = [$word, $list, $other, $many, $few, $stream, $number];
+            $client->del($all);
+
+            self::assertSame(1, $client->msetex([$word => 'abc', $other => 'gone'], ['EX' => 60]));
+            self::assertSame($client->_digest('abc'), $client->digest($word));
+            self::assertSame([1, 2, 7], $client->bitrangeintarray($word, 0, 0));
+            self::assertSame(0, $client->delex($word, ['IFEQ' => 'another']));
+            self::assertSame(1, $client->delex($other));
+            self::assertSame(1, $client->bless('SET', $word, 'NO-EVICT'));
+            self::assertNotSame([], $client->bless('GET', $word));
+            self::assertSame([5, 5], $client->incrEx($number, 5, ['UBOUND' => 7]));
+            self::assertSame([6, 1], $client->incrEx($number));
+
+            $client->rPush($list, '1', '2', '3');
+            self::assertSame(['1', '2'], $client->lmovem($list, $other, Redis::LEFT, Redis::RIGHT, ['COUNT' => [2, 'BULK']]));
+            self::assertSame(['3'], $client->blmovem($list, $other, Redis::LEFT, Redis::RIGHT, 0.1));
+            $client->sAdd($many, 'a', 'b', 'c');
+            $client->sAdd($few, 'a');
+            self::assertSame(2, $client->sdiffcard([$many, $few]));
+            self::assertSame(2, $client->sunioncard([$many, $few], ['LIMIT' => 2]));
+
+            $client->xadd($stream, '1-1', ['f' => 'v']);
+            $client->xadd($stream, '1-2', ['f' => 'v']);
+            $client->xgroup('CREATE', $stream, 'group', '0');
+            $client->xreadgroup('group', 'consumer', [$stream => '>']);
+            self::assertSame([1], $client->xackdel($stream, 'group', ['1-1'], 'DELREF'));
+            self::assertSame([1, -1], $client->xdelex($stream, ['1-2', '9-9']));
+
+            $client->multi();
+            self::assertSame($client, $client->digest($word));
+            self::assertSame($client, $client->sdiffcard([$many, $few]));
+            self::assertSame($client, $client->incrEx($number));
+            self::assertSame(0, $one->lentOut);
+            $answers = $client->exec();
+            self::assertSame([$client->_digest('abc'), 2, [7, 1]], $answers);
+            self::assertSame(1, $one->pool->stats()->createCount);
+            $client->del($all);
         });
     }
 

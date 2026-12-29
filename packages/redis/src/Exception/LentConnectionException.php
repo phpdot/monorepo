@@ -21,6 +21,11 @@ final class LentConnectionException extends RedisException
         return new self("Redis::{$command}() is about one connection, and a pooled one is taken for each command. Run it, with the commands that need it, inside RedisConnection::together().");
     }
 
+    public static function unknown(string $command): self
+    {
+        return new self("Redis::{$command}() is not in ext-redis " . phpversion('redis') . ', the version installed here.');
+    }
+
     public static function notQueued(string $command): self
     {
         return new self("Redis::{$command}() cannot wait in a MULTI or a pipeline of a pooled connection: ask it before, or inside RedisConnection::together().");
