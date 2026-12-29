@@ -123,6 +123,13 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
             return "[{$key}]";
         }
 
+        /**
+         * A message with nothing to fill in and nothing quoted is what it says: no formatter is built for it.
+         */
+        if (strpbrk($template, "{}'") === false) {
+            return $template;
+        }
+
         $params = array_map(static fn(mixed $value): mixed => is_bool($value) ? ($value ? 'true' : 'false') : $value, $params);
         $params = array_merge($params, [
             '_locale_' => $this->locale,
@@ -155,7 +162,9 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
     /**
      * Return translations matching the given patterns.
      *
-     * Loads current language translations merged on top of default language translations.
+     * Loads current language translations merged on top of default language translations. What some patterns pick is the
+     * same until the catalogue changes, so it is kept beside it: whoever asks for a page's words does not go through
+     * every key there is.
      *
      * Pattern syntax (dot-separated segments):
      * - `js.buttons`     — exact match + all children (`js.buttons`, `js.buttons.save`, ...)
@@ -172,6 +181,19 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
     {
         if ($patterns === []) {
             return [];
+        }
+
+        $name = implode(' ', $patterns);
+        $kept = $this->cache->get(self::exposedKey($this->language));
+        $kept = is_array($kept) ? $kept : [];
+
+        if (is_array($kept[$name] ?? null)) {
+            /**
+             * @var array<string, string> $picked
+             */
+            $picked = $kept[$name];
+
+            return $picked;
         }
 
         $current = $this->loadTranslations($this->language);
@@ -193,7 +215,14 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
             }
         }
 
+        $this->cache->set(self::exposedKey($this->language), [$name => $filtered] + $kept, $this->config->ttl);
+
         return $filtered;
+    }
+
+    private static function exposedKey(string $language): string
+    {
+        return 'i18n.exposed.' . $language;
     }
 
     /**
@@ -291,6 +320,13 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
      */
     public function clearCache(null|string $language = null): void
     {
+        /**
+         * What was picked for one language holds the default's words as well.
+         */
+        foreach ($this->languages->supported() as $lang) {
+            $this->cache->delete(self::exposedKey($lang));
+        }
+
         if ($language !== null) {
             $this->cache->delete('i18n.' . $language);
             unset($this->translations[$language]);

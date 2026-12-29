@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Stream Handler
  *
- * Writes formatted log records to a file stream using file_put_contents.
+ * Appends formatted log records to a file it keeps open.
  * Creates the target directory if it does not exist.
  * Silently fails on write errors to prevent logging from crashing the application.
  *
@@ -15,11 +15,24 @@ declare(strict_types=1);
 
 namespace PHPdot\TraceLog\Log\Handler;
 
+use Closure;
 use PHPdot\TraceLog\Log\Formatter\FormatterInterface;
+use Swoole\Coroutine;
+use Swoole\Runtime;
 use Throwable;
 
 final class StreamHandler implements HandlerInterface
 {
+    /**
+     * @var resource|null
+     */
+    private mixed $file = null;
+
+    /**
+     * Which file that is, whatever it is called by now.
+     */
+    private int|null $inode = null;
+
     /**
      * Create a stream handler.
      *
@@ -35,6 +48,9 @@ final class StreamHandler implements HandlerInterface
 
     /**
      * Handle a log record by formatting and writing it to the file.
+     *
+     * The file stays open from one record to the next. Each record is one write to a file opened to append, which no
+     * other process's write can come into the middle of, so nobody waits for a lock.
      *
      * Silently fails if the directory cannot be created or the file cannot be
      * written — logging must never crash the application, so a formatter throw
@@ -53,16 +69,67 @@ final class StreamHandler implements HandlerInterface
             return;
         }
 
+        try {
+            $formatted = $this->formatter->format($record);
+            self::unhooked(function () use ($formatted): void {
+                $file = $this->open();
+
+                if ($file !== null) {
+                    @fwrite($file, $formatted);
+                }
+            });
+        } catch (Throwable) {
+        }
+    }
+
+    /**
+     * The file that stands at the path now: one that was turned over or deleted meanwhile is left, and begun anew.
+     *
+     * @return resource|null
+     */
+    private function open(): mixed
+    {
+        clearstatcache(true, $this->path);
+        $stands = is_file($this->path) ? fileinode($this->path) : false;
+
+        if ($this->file !== null && $stands !== false && $stands === $this->inode) {
+            return $this->file;
+        }
+
         $directory = dirname($this->path);
 
         if (!is_dir($directory)) {
             @mkdir($directory, 0o755, true);
         }
 
+        $file = @fopen($this->path, 'ab');
+        $this->file = $file === false ? null : $file;
+        $this->inode = $this->file === null ? null : (fstat($this->file)['ino'] ?? null);
+
+        return $this->file;
+    }
+
+    /**
+     * Swoole hands what a coroutine does with a file to a thread of its own and lets others run meanwhile. A line in
+     * the log is written sooner than it is handed over, so for that long files are what they are outside a coroutine.
+     *
+     * @param Closure(): void $write
+     */
+    private static function unhooked(Closure $write): void
+    {
+        if (!class_exists(Runtime::class, false) || Coroutine::getCid() < 0) {
+            $write();
+
+            return;
+        }
+
+        $flags = Runtime::getHookFlags();
+        Runtime::setHookFlags($flags & ~(SWOOLE_HOOK_FILE | SWOOLE_HOOK_STDIO));
+
         try {
-            $formatted = $this->formatter->format($record);
-            @file_put_contents($this->path, $formatted, FILE_APPEND | LOCK_EX);
-        } catch (Throwable) {
+            $write();
+        } finally {
+            Runtime::setHookFlags($flags);
         }
     }
 

@@ -445,6 +445,46 @@ final class TranslatorTest extends TestCase
         self::assertArrayHasKey('messages.welcome', $exposed);
     }
 
+    #[Test]
+    public function whatPatternsPickIsWorkedOutOnceForEveryRequest(): void
+    {
+        $loader = new class implements LoaderInterface {
+            /**
+             * @var array<string, string>
+             */
+            public array $words = ['js.save' => 'Save', 'app.name' => 'net'];
+
+            public function loadAll(string $language): array
+            {
+                return $this->words;
+            }
+        };
+        self::assertSame(['js.save' => 'Save'], $this->createTranslator($loader)->exposed(['js']));
+        self::assertSame(['app.name' => 'net'], $this->createTranslator($loader)->exposed(['app']), 'each set of patterns has its own');
+
+        $loader->words = ['js.save' => 'Keep'];
+        $this->cache->delete('i18n.en');
+        self::assertSame(['js.save' => 'Save'], $this->createTranslator($loader)->exposed(['js']), 'the catalogue is not gone through again');
+
+        $this->createTranslator($loader)->clearCache('en');
+        self::assertSame(['js.save' => 'Keep'], $this->createTranslator($loader)->exposed(['js']));
+    }
+
+    #[Test]
+    public function aMessageWithNothingToFillInIsWhatItSaysAndAQuotedOneIsStillRead(): void
+    {
+        $loader = new class implements LoaderInterface {
+            public function loadAll(string $language): array
+            {
+                return ['plain' => "Two  spaces, 50% & a # \n", 'quoted' => "It''s '{'here'}'"];
+            }
+        };
+        $translator = $this->createTranslator($loader);
+
+        self::assertSame("Two  spaces, 50% & a # \n", $translator->translate('plain', ['unused' => 1]));
+        self::assertSame("It's {here}", $translator->translate('quoted'));
+    }
+
     // --- exposed: single-segment wildcard (*) ---
 
     #[Test]
