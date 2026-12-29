@@ -190,6 +190,30 @@ final class AssetPipelineTest extends TestCase
     }
 
     #[Test]
+    public function theManifestIsReadOnceUntilABuildWritesAnother(): void
+    {
+        $path = $this->root . '/public/build/manifest.json';
+        $write = static function (string $name, int $at) use ($path): void {
+            file_put_contents($path, (string) json_encode(['outputs' => ["js/{$name}.js" => ['entryPoint' => '/resources/app.ts']]]));
+            touch($path, $at);
+        };
+        $pipeline = $this->pipeline();
+
+        $write('app-AA', time() - 100);
+        $first = $pipeline->manifest();
+        self::assertSame('/build/js/app-AA.js', $first->js('/resources/app.ts'));
+        self::assertSame($first, $pipeline->manifest());
+
+        $write('app-BB', time() - 50);
+        self::assertSame('/build/js/app-BB.js', $pipeline->manifest()->js('/resources/app.ts'));
+
+        $write('app-CC', time());
+        self::assertSame('/build/js/app-CC.js', $pipeline->manifest()->js('/resources/app.ts'));
+        $write('app-DD', time());
+        self::assertSame('/build/js/app-DD.js', $pipeline->manifest()->js('/resources/app.ts'), 'written again within the second');
+    }
+
+    #[Test]
     public function aNullBaseUrlDerivesThePrefixFromTheOutputDirectory(): void
     {
         $config = new BunConfig(

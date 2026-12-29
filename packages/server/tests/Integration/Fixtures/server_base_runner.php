@@ -41,7 +41,7 @@ $handler = new class ($factory) implements RequestHandlerInterface {
     {
         return $this->factory->createResponse(200)
             ->withHeader('Content-Type', 'text/plain')
-            ->withBody($this->factory->createStream('BASE-OK'));
+            ->withBody($this->factory->createStream($request->getUri()->getPath() === '/kqueue' ? json_encode(\Swoole\Coroutine::getOptions()['enable_kqueue'] ?? null, JSON_THROW_ON_ERROR) : 'BASE-OK'));
     }
 };
 

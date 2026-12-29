@@ -41,6 +41,7 @@ use PHPdot\Server\Process\ProcessManager;
 use PHPdot\Server\Trace\BoundTracer;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Swoole\Coroutine;
 use Swoole\Http\Server as SwooleHttpServer;
 use Swoole\Server as SwooleServer;
 use Swoole\WebSocket\Server as SwooleWebSocketServer;
@@ -142,6 +143,7 @@ final class Server implements ServerInterface
         $isHttp = $primary instanceof HttpServer;
         $isWebSocket = $isHttp && $handler instanceof WebSocketHandlerInterface;
 
+        $this->waitThroughKqueue();
         $swoole = $this->createMaster($primary, $isHttp, $isWebSocket);
         $this->swoole = $swoole;
 
@@ -457,6 +459,20 @@ final class Server implements ServerInterface
         }
 
         return $this->transports[0];
+    }
+
+    /**
+     * Where there is no epoll, Swoole waits with `poll()`, which hands the kernel every connection a worker holds at
+     * every turn of its loop: with some hundreds of them that is most of what the worker does. With kqueue, as with
+     * epoll, only what has something to say is looked at. Swoole leaves it off because it takes away what goes through
+     * the pipes between processes: PROCESS mode, task workers and `sendMessage()`. A server that has the first two keeps
+     * `poll()`; nothing here uses the third, and an application on such a system cannot.
+     */
+    private function waitThroughKqueue(): void
+    {
+        if (in_array(PHP_OS_FAMILY, ['Darwin', 'BSD'], true) && $this->config->mode === SWOOLE_BASE && $this->config->taskWorkerNum === 0) {
+            Coroutine::set(['enable_kqueue' => true]);
+        }
     }
 
     /**

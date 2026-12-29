@@ -41,6 +41,13 @@ use Symfony\Component\Process\Process;
 #[Singleton]
 final class AssetPipeline
 {
+    private Manifest|null $manifest = null;
+
+    /**
+     * Which file that manifest was read from: its inode, its time and its size.
+     */
+    private string $written = '';
+
     /**
      * Wire the pipeline to the toolchain and its configuration.
      *
@@ -118,11 +125,24 @@ final class AssetPipeline
 
     /**
      * The manifest the last build wrote, resolving entries against the
-     * configured URL base.
+     * configured URL base. One and the same until a build writes another: a
+     * page asks for every address it prints, and none of them reads the file.
      */
     public function manifest(): Manifest
     {
-        return new Manifest($this->config->outputDir . '/manifest.json', $this->config->assetPrefix(), $this->config->resourcesDir);
+        $path = $this->config->outputDir . '/manifest.json';
+        clearstatcache(true, $path);
+        $written = is_file($path) ? fileinode($path) . ' ' . filemtime($path) . ' ' . filesize($path) : '';
+
+        /**
+         * A file is dated to the second: one this young may be written again without looking any different.
+         */
+        if ($this->manifest === null || $written === '' || $written !== $this->written || time() - (int) filemtime($path) < 2) {
+            $this->manifest = new Manifest($path, $this->config->assetPrefix(), $this->config->resourcesDir);
+            $this->written = $written;
+        }
+
+        return $this->manifest;
     }
 
     /**
