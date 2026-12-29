@@ -29,16 +29,18 @@ final class WorkerStartedTest extends TestCase
                 ++$others;
             });
             self::assertIsInt($other);
-            $read = static function (): void {
+            $read = static function () use (&$others, &$between): void {
+                $before = $others;
+
                 for ($until = microtime(true) + 0.05; microtime(true) < $until;) {
                     file_get_contents(__FILE__);
                 }
+
+                $between[] = $others - $before;
             };
 
             $this->started()->undisturbed($read);
-            $between[] = $others;
             $read();
-            $between[] = $others;
             Timer::clear($other);
         });
 
