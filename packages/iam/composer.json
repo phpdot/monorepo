@@ -48,6 +48,7 @@
         "phpdot/http": "^0.8",
         "phpdot/logs": "^0.8",
         "phpdot/package": "^0.8",
+        "phpdot/password": "^0.8",
         "phpdot/rate-limit": "^0.8",
         "phpdot/routing": "^0.8",
         "phpdot/server": "^0.8",
