@@ -8,9 +8,11 @@ declare(strict_types=1);
  *   php .github/scripts/freshness.php           prints the report
  *   php .github/scripts/freshness.php --issue   keeps it in the one issue "Dependencies behind"
  *
- * Covers the packages the root requires, majors included, the versions of .github/versions.env, and Dependabot's open
- * major updates of actions and images. A version still inside the cooldown of dependabot.yml is not behind: waiting is
- * the rule there. The issue is closed when nothing is behind.
+ * Covers the packages the root requires, majors included, the versions of .github/versions.env, the image the workflows
+ * run on, and every pull request Dependabot has open: one that is open is an update that has not entered, whatever its
+ * title. A version still inside the cooldown of dependabot.yml is not behind: waiting is the rule there. Neither are the
+ * versions MONGODB_LEGACY_*, which are frozen: nothing later speaks to MongoDB 3.6. The issue is closed when nothing is
+ * behind.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -144,6 +146,37 @@ function behind(string $ours, array $releases): ?array
 }
 
 /**
+ * The Ubuntu the workflows run on; the oldest, should they differ.
+ */
+function runnerImage(): string
+{
+    preg_match_all('/^\s*runs-on: ubuntu-(\d+\.\d+)$/m', implode("\n", array_map(file_get_contents(...), glob(ROOT . '/.github/workflows/*.yml') ?: [])), $found);
+    $images = $found[1];
+    usort($images, version_compare(...));
+
+    return $images[0] ?? throw new RuntimeException('No workflow says which Ubuntu it runs on.');
+}
+
+/**
+ * The newest Ubuntu GitHub offers as stable, from the table of images in its own repository, where an image that is not
+ * stable yet is marked as beta or preview.
+ */
+function newestImage(): string
+{
+    $images = [];
+
+    foreach (explode("\n", fetch('https://raw.githubusercontent.com/actions/runner-images/main/README.md')) as $line) {
+        if (preg_match('/^\|.*`ubuntu-(\d+\.\d+)`/', $line, $label) === 1 && preg_match('/\b(beta|preview)\b/i', $line) !== 1) {
+            $images[] = $label[1];
+        }
+    }
+
+    usort($images, version_compare(...));
+
+    return array_last($images) ?? throw new RuntimeException('The table of runner images could not be read.');
+}
+
+/**
  * What the pipeline said of a pull request's head.
  */
 function passed(string $head): bool
@@ -151,6 +184,27 @@ function passed(string $head): bool
     $runs = json_decode(output(['gh', 'api', "repos/phpdot/monorepo/commits/{$head}/check-runs?check_name=result&filter=latest"]), true, 512, JSON_THROW_ON_ERROR);
 
     return array_any($runs['check_runs'], static fn(array $run): bool => $run['conclusion'] === 'success');
+}
+
+/**
+ * Why a pull request is still open. The size of an update is what its commits say, as merge-dependencies.sh reads it:
+ * the title of a group with one update looks like that of a major.
+ *
+ * @param array{number: int, headRefOid: string, headRefName: string} $pull
+ */
+function stateOf(array $pull): string
+{
+    $said = output(['gh', 'api', '--paginate', "repos/phpdot/monorepo/pulls/{$pull['number']}/commits", '--jq', '.[].commit.message']);
+    $small = preg_match_all('/update-type: version-update:semver-(minor|patch)/', $said);
+    $size = match (true) {
+        str_contains($said, 'version-update:semver-major') => 'a major, merged by hand',
+        str_starts_with($pull['headRefName'], 'dependabot/composer/') => '',
+        $small === 0 || $small !== substr_count($said, 'dependency-name: ') => 'does not say that it is no major, merged by hand',
+        default => '',
+    };
+    $result = passed($pull['headRefOid']) ? 'passed, not merged yet' : 'its pipeline has not passed';
+
+    return $size === '' ? $result : "{$size}; " . ($result === 'passed, not merged yet' ? 'its pipeline passed' : $result);
 }
 
 /**
@@ -172,7 +226,7 @@ function heldBy(string $package, string $status, array $pulls): string
 }
 
 $pulls = json_decode(
-    output(['gh', 'pr', 'list', '--repo', 'phpdot/monorepo', '--state', 'open', '--base', 'next', '--author', 'app/dependabot', '--limit', '100', '--json', 'number,title,body,url,headRefOid,headRefName']),
+    output(['gh', 'pr', 'list', '--repo', 'phpdot/monorepo', '--state', 'open', '--base', 'next', '--author', 'app/dependabot', '--limit', '100', '--json', 'number,title,body,url,createdAt,headRefOid,headRefName']),
     true,
     512,
     JSON_THROW_ON_ERROR,
@@ -204,11 +258,16 @@ foreach (['swoole' => 'SWOOLE_VERSION', 'mongodb' => 'MONGODB_VERSION', 'redis' 
     $add("ext-{$extension}", $pins[$pin], behind($pins[$pin], extensionReleases($extension, $pins[$pin])), $byHand);
 }
 
-foreach ($pulls as $pull) {
-    $composer = str_starts_with($pull['headRefName'], 'dependabot/composer/');
+$image = runnerImage();
+$newest = newestImage();
 
-    if (!$composer && preg_match('/^Bump (\S+) from (\S+) to (\S+)/i', $pull['title'], $bump) === 1) {
-        $rows[] = "| {$bump[1]} | {$bump[2]} | {$bump[3]} | | a major, merged by hand: {$pull['url']} |";
+if (version_compare($newest, $image, '>')) {
+    $rows[] = "| Runner image | ubuntu-{$image} | ubuntu-{$newest} | | raised by hand in `.github/workflows` |";
+}
+
+foreach ($pulls as $pull) {
+    if (!str_contains(implode("\n", $rows) . "\n", "{$pull['url']} |\n")) {
+        $rows[] = "| {$pull['title']} | | | " . substr($pull['createdAt'], 0, 10) . ' | ' . stateOf($pull) . ": {$pull['url']} |";
     }
 }
 

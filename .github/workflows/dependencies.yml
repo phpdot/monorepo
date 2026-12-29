@@ -14,7 +14,7 @@ permissions:
 jobs:
   # The App's token, so that the push starts the pipeline: a push with the workflow's own token starts nothing.
   merge:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -43,7 +43,7 @@ jobs:
   report:
     needs: merge
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read

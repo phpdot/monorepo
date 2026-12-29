@@ -13,14 +13,16 @@ runs:
   steps:
     - id: versions
       shell: bash
-      run: cat .github/versions.env >> "$GITHUB_OUTPUT"
+      run: |
+        cat .github/versions.env >> "$GITHUB_OUTPUT"
+        (. /etc/os-release && echo "image=$ID-$VERSION_ID") >> "$GITHUB_OUTPUT"
 
+    # What was built on one image must not be loaded on another, so the image is in the key.
     - if: inputs.extensions == 'true'
-      id: built
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/php-extensions
-        key: php-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/versions.env', '.github/scripts/build-extensions.sh') }}
+        key: php-extensions-${{ steps.versions.outputs.image }}-${{ runner.arch }}-${{ hashFiles('.github/versions.env', '.github/scripts/build-extensions.sh') }}
 
     - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
       with:
@@ -34,7 +36,9 @@ runs:
 
     - if: inputs.extensions == 'true'
       shell: bash
-      run: .github/scripts/build-extensions.sh ~/php-extensions
+      run: |
+        .github/scripts/build-extensions.sh ~/php-extensions
+        echo "PHP_EXTENSIONS_DIR=$HOME/php-extensions" >> "$GITHUB_ENV"
 
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

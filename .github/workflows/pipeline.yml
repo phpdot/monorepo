@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   tree:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,7 +31,7 @@ jobs:
         run: .github/scripts/mirrors.sh exist
 
   packages:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -46,7 +46,7 @@ jobs:
   result:
     needs: [tree, packages]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - run: test "$TREE $PACKAGES" = "success success"
@@ -58,7 +58,7 @@ jobs:
   promote:
     needs: result
     if: github.event_name == 'push' && github.ref == 'refs/heads/next'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,7 +86,7 @@ jobs:
 
   split:
     needs: promote
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       # A shallow clone changes every split commit and would try to rewrite the mirrors.
