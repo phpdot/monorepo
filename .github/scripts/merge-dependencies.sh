@@ -9,6 +9,9 @@
 #
 # An action or an image has no constraint to stop a major, so each of its updates has to say that it is a minor or a
 # patch. Composer updates stay within the constraints of composer.json.
+#
+# The branch of a merged pull request is deleted, unless Dependabot has written to it since: GitHub closes the pull
+# request as merged once its head is on `next`, and the branch is kept until it has.
 set -euo pipefail
 
 export GH_REPO=${GH_REPO:-phpdot/monorepo}
@@ -17,7 +20,7 @@ dry=${1:-}
 export GIT_AUTHOR_NAME="Omar Hamdan" GIT_AUTHOR_EMAIL="omar@phpdot.com"
 export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
 
-merged=0
+merged=()
 
 # Whether every commit was written by Dependabot and signed by GitHub, and the last one is the head that passed.
 readonly ITS_OWN='add | length > 0 and .[-1].sha == $head and all(
@@ -53,7 +56,7 @@ while IFS=$'\t' read -r number head branch title; do
     git fetch --quiet origin "refs/pull/$number/head"
     if git merge --quiet --no-ff -m "$title (#$number)" "$head"; then
       echo "#$number: merged"
-      merged=$((merged + 1))
+      merged+=("$number $branch $head")
     else
       git merge --abort
       echo "#$number: left open, it conflicts with next; Dependabot rebases it"
@@ -62,6 +65,21 @@ while IFS=$'\t' read -r number head branch title; do
 done < <(gh pr list --state open --base next --author app/dependabot --limit 100 --json number,headRefOid,headRefName,title \
   --jq '.[] | [.number, .headRefOid, .headRefName, .title] | @tsv')
 
-if [ "$merged" -gt 0 ]; then
-  git push origin HEAD:refs/heads/next
-fi
+[ "${#merged[@]}" -gt 0 ] || exit 0
+git push origin HEAD:refs/heads/next
+
+for pull in "${merged[@]}"; do
+  read -r number branch head <<< "$pull"
+  for _ in {1..12}; do
+    state=$(gh pr view "$number" --json state --jq .state)
+    [ "$state" != MERGED ] || break
+    sleep 5
+  done
+  if [ "$state" != MERGED ]; then
+    echo "::warning::#$number: GitHub does not say that it is merged; its branch is kept"
+  elif git push --quiet --force-with-lease="refs/heads/$branch:$head" origin ":refs/heads/$branch"; then
+    echo "#$number: $branch deleted"
+  else
+    echo "::warning::#$number: $branch was not deleted; it is gone already, or has a commit since"
+  fi
+done
