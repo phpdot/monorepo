@@ -195,16 +195,38 @@ function passed(string $head): bool
 function stateOf(array $pull): string
 {
     $said = output(['gh', 'api', '--paginate', "repos/phpdot/monorepo/pulls/{$pull['number']}/commits", '--jq', '.[].commit.message']);
-    $small = preg_match_all('/update-type: version-update:semver-(minor|patch)/', $said);
     $size = match (true) {
         str_contains($said, 'version-update:semver-major') => 'a major, merged by hand',
         str_starts_with($pull['headRefName'], 'dependabot/composer/') => '',
-        $small === 0 || $small !== substr_count($said, 'dependency-name: ') => 'does not say that it is no major, merged by hand',
+        !eachIsSmall($said) => 'does not say that it is no major, merged by hand',
         default => '',
     };
     $result = passed($pull['headRefOid']) ? 'passed, not merged yet' : 'its pipeline has not passed';
 
     return $size === '' ? $result : "{$size}; " . ($result === 'passed, not merged yet' ? 'its pipeline passed' : $result);
+}
+
+/**
+ * Whether each update says that it is a minor or a patch, by the size Dependabot names or, where it names none, as for
+ * a tag such as v1.35.1, by the two versions. merge-dependencies.sh merges by the same rule.
+ */
+function eachIsSmall(string $said): bool
+{
+    $updates = array_slice(explode('- dependency-name: ', $said), 1);
+
+    foreach ($updates as $update) {
+        $name = preg_quote(strtok($update, "\n"), '/');
+        $versions = "/^(?:Updates `{$name}`|Bumps {$name}|Bumps \\[{$name}\\]\\(\\S*\\)) from v?(\\d+)\\.\\S* to v?(\\d+)\\./m";
+        $small = str_contains($update, 'update-type: ')
+            ? preg_match('/update-type: version-update:semver-(minor|patch)/', $update) === 1
+            : preg_match($versions, $said, $found) === 1 && $found[1] === $found[2];
+
+        if (!$small) {
+            return false;
+        }
+    }
+
+    return $updates !== [];
 }
 
 /**

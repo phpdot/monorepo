@@ -23,10 +23,16 @@ merged=0
 readonly ITS_OWN='add | length > 0 and .[-1].sha == $head and all(
   .author.login == "dependabot[bot]" and .committer.login == "web-flow" and .commit.verification.verified)'
 
-# Whether no update is a major; outside Composer, whether each one also says what it is.
-readonly NO_MAJOR='[add[].commit.message] | join("\n") | [scan("dependency-name: ")] as $updates
-  | [scan("update-type: version-update:semver-(minor|patch)")] as $small
-  | (contains("version-update:semver-major") | not) and ($composer or (($updates | length) > 0 and ($updates | length) == ($small | length)))'
+# Whether no update is a major; outside Composer, whether each one also says what it is. Dependabot names no size for
+# a tag such as v1.35.1: there the two versions it names say it, and an update that names neither is not merged.
+readonly NO_MAJOR='
+  def same_major($name): [split("\n")[]
+    | select(startswith("Updates `\($name)` from ") or startswith("Bumps \($name) from ") or startswith("Bumps [\($name)]("))
+    | capture(" from v?(?<old>[0-9]+)\\.[^ ]* to v?(?<new>[0-9]+)\\.")] | length > 0 and all(.old == .new);
+  [add[].commit.message | . as $message | split("- dependency-name: ")[1:][]
+    | split("\n")[0] as $name
+    | if contains("update-type: ") then test("update-type: version-update:semver-(minor|patch)") else $message | same_major($name) end] as $small
+  | (any(add[]; .commit.message | contains("version-update:semver-major")) | not) and ($composer or (($small | length) > 0 and ($small | all)))'
 
 while IFS=$'\t' read -r number head branch title; do
   [ -n "$number" ] || continue
