@@ -22,11 +22,22 @@ final class LoadedDrainTest extends ServerTestCase
         return __DIR__ . '/Fixtures/server_loaded_runner.php';
     }
 
+    protected function runnerArguments(): array
+    {
+        return [(string) $this->redisPort()];
+    }
+
+    private function redisPort(): int
+    {
+        $asked = getenv('REDIS_PORT');
+
+        return $asked === false || $asked === '' ? 6380 : (int) $asked;
+    }
+
     #[Test]
     public function sigtermUnderLoadCompletesWorkAndExitsFast(): void
     {
-        $redisPortEnv = getenv('REDIS_PORT');
-        $redisPort = $redisPortEnv === false || $redisPortEnv === '' ? 6380 : (int) $redisPortEnv;
+        $redisPort = $this->redisPort();
         $probe = @fsockopen('127.0.0.1', $redisPort, $errno, $errstr, 0.5);
 
         if ($probe === false) {
@@ -45,9 +56,18 @@ final class LoadedDrainTest extends ServerTestCase
         self::assertIsResource($stream, "sse connect failed: {$s1}");
         stream_set_timeout($stream, 10);
         fwrite($stream, "GET /stream HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\nConnection: close\r\n\r\n");
-        usleep(400_000);
+        $first = '';
 
-        $first = (string) fread($stream, 4096);
+        while (!str_contains($first, 'event: hello')) {
+            $read = fread($stream, 4096);
+
+            if ($read === false || $read === '') {
+                break;
+            }
+
+            $first .= $read;
+        }
+
         self::assertStringContainsString('event: hello', $first, 'the SSE stream never opened');
 
         /*
@@ -61,7 +81,7 @@ final class LoadedDrainTest extends ServerTestCase
             fwrite($slow[$i], "GET /slow{$i} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
         }
 
-        usleep(300_000);
+        self::assertTrue($this->waitForLog('SLOW-BEGAN', 2), 'the slow requests never reached the handler');
 
         $pid = proc_get_status($this->process)['pid'];
         posix_kill($pid, SIGTERM);
@@ -106,7 +126,7 @@ final class LoadedDrainTest extends ServerTestCase
                 return;
             }
 
-            usleep(50_000);
+            usleep(10_000);
         }
 
         self::fail($message);

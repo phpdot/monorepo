@@ -47,7 +47,7 @@ final class OrphanWatchdogTest extends ServerTestCase
             if ($this->allDead($tree)) {
                 return;
             }
-            usleep(200_000);
+            usleep(20_000);
         }
 
         $alive = array_filter($tree, static fn(int $pid): bool => posix_kill($pid, 0));

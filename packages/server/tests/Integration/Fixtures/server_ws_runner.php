@@ -95,6 +95,8 @@ $handler = new class ($factory) implements RequestHandlerInterface, WebSocketHan
         unset($this->senders[$fd], $this->binarySenders[$fd]);
 
         if ($this->failing[$fd] ?? false) {
+            echo "CLOSE-FAILS\n";
+
             throw new RuntimeException('The close failed.');
         }
     }

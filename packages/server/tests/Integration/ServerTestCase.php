@@ -29,6 +29,16 @@ abstract class ServerTestCase extends TestCase
      */
     abstract protected function runnerScript(): string;
 
+    /**
+     * What the runner is given after the port.
+     *
+     * @return list<string>
+     */
+    protected function runnerArguments(): array
+    {
+        return [];
+    }
+
     protected function setUp(): void
     {
         $this->port = $this->findFreePort();
@@ -40,7 +50,7 @@ abstract class ServerTestCase extends TestCase
         // proc_get_status()'s pid would be the shell — signals aimed at "the
         // master" would hit the shell and never reach Swoole (macOS's shell
         // exec-replaces the single command, which is why that platform was immune).
-        $cmd = [PHP_BINARY, $this->runnerScript(), (string) $this->port];
+        $cmd = [PHP_BINARY, $this->runnerScript(), (string) $this->port, ...$this->runnerArguments()];
 
         // Descriptors go to FILES, never to unread pipes (a full pipe buffer would hang the server).
         $descriptors = [
@@ -76,7 +86,7 @@ abstract class ServerTestCase extends TestCase
                 if (proc_get_status($process)['running'] === false) {
                     break;
                 }
-                usleep(50_000);
+                usleep(10_000);
             }
 
             // Backstop: if graceful SIGTERM didn't stop it (e.g. a worker stuck mid-stream),
@@ -95,7 +105,7 @@ abstract class ServerTestCase extends TestCase
 
             foreach (array_slice($tree, 1) as $treePid) {
                 while (microtime(true) < $sweepDeadline && posix_kill($treePid, 0)) {
-                    usleep(100_000);
+                    usleep(10_000);
                 }
 
                 if (posix_kill($treePid, 0)) {
@@ -183,7 +193,7 @@ abstract class ServerTestCase extends TestCase
                 self::fail("server exited before becoming ready:\n" . (string) @file_get_contents($this->logFile));
             }
 
-            usleep(100_000);
+            usleep(20_000);
         }
 
         self::fail("server did not become ready in time:\n" . (string) @file_get_contents($this->logFile));
@@ -245,6 +255,34 @@ abstract class ServerTestCase extends TestCase
         fclose($fp);
 
         return trim($line);
+    }
+
+    /**
+     * What the runner has printed so far.
+     */
+    protected function log(): string
+    {
+        return (string) @file_get_contents($this->logFile);
+    }
+
+    /**
+     * Wait until the runner has printed the needle, and say whether it did in time.
+     *
+     * @param int $times How often it must have been printed
+     */
+    protected function waitForLog(string $needle, int $times = 1, float $timeout = 3.0): bool
+    {
+        $deadline = microtime(true) + $timeout;
+
+        while (substr_count($this->log(), $needle) < $times) {
+            if (microtime(true) >= $deadline) {
+                return false;
+            }
+
+            usleep(10_000);
+        }
+
+        return true;
     }
 
     protected function rawRequest(string $raw): string

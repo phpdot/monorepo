@@ -44,6 +44,7 @@ $handler = new class ($factory) implements RequestHandlerInterface {
     {
         if ($request->getUri()->getPath() === '/late-cookie') {
             Coroutine::sleep(0.5);
+            echo "ANSWERED-LATE\n";
 
             return $this->text('late')->withHeader('Set-Cookie', 'session=abc123; Path=/; HttpOnly');
         }

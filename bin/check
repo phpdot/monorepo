@@ -96,24 +96,23 @@ const SERVICES = [
  * Seconds a package takes, for the ones far from the usual few: the shards are balanced and the longest start first.
  */
 const SECONDS = [
-    'server' => 100,
-    'database' => 60,
-    'scheduler' => 50,
-    'iam' => 45,
-    'bun' => 40,
-    'ai' => 30,
+    'server' => 32,
+    'database' => 30,
+    'scheduler' => 30,
     'pool' => 25,
-    'mongodb' => 25,
-    LEGACY => 25,
-    'routing-rt' => 25,
-    'realtime' => 20,
-    'imap' => 20,
+    'iam' => 22,
     'rabbitmq' => 20,
-    'filesystem' => 20,
-    'http' => 20,
+    'bun' => 17,
+    'ai' => 17,
+    'mongodb' => 12,
+    'routing-rt' => 12,
+    'realtime' => 12,
+    'cache' => 12,
+    'filesystem' => 12,
+    'oauth2-client' => 11,
 ];
 
-const USUAL_SECONDS = 12;
+const USUAL_SECONDS = 7;
 
 const STEPS = [
     'install' => 'composer update --no-interaction --no-progress',

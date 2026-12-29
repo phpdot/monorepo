@@ -23,28 +23,15 @@ final class HttpAndTcpTest extends ServerTestCase
         return __DIR__ . '/Fixtures/http_and_tcp_runner.php';
     }
 
+    protected function runnerArguments(): array
+    {
+        return [(string) $this->tcpPort];
+    }
+
     protected function setUp(): void
     {
-        $this->port = $this->findFreePort();
         $this->tcpPort = $this->findFreePort();
-        $this->logFile = sys_get_temp_dir() . '/phpdot_server_it_' . getmypid() . '_' . $this->port . '.log';
-
-        $cmd = escapeshellarg(PHP_BINARY)
-            . ' ' . escapeshellarg($this->runnerScript())
-            . ' ' . $this->port
-            . ' ' . $this->tcpPort;
-
-        $descriptors = [
-            0 => ['file', '/dev/null', 'r'],
-            1 => ['file', $this->logFile, 'w'],
-            2 => ['file', $this->logFile, 'w'],
-        ];
-
-        $process = proc_open($cmd, $descriptors, $pipes);
-        self::assertIsResource($process, 'failed to launch server runner');
-        $this->process = $process;
-
-        $this->waitForServer();
+        parent::setUp();
     }
 
     #[Test]

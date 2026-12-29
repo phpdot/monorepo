@@ -86,7 +86,7 @@ final class NumbersTest extends ServerTestCase
             $this->rawRequest("GET {$path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
         }
 
-        usleep(900_000);
+        $this->waitForTwoMoreRounds();
         $kept = NumbersKept::between($this->redis, $began, time() + 1);
         fclose($socket);
 
@@ -130,7 +130,7 @@ final class NumbersTest extends ServerTestCase
         $began = time();
         $secret = 'Zn_MTPNV1j5RGf9Woccc95s6YRTGXHo6NzddiwuwJgE';
         $this->rawRequest("GET /reset-password/{$secret}?code={$secret} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
-        usleep(700_000);
+        $this->waitForTwoMoreRounds();
         $said = [];
 
         foreach (NumbersKept::between($this->redis, $began, time() + 1) as ['node' => $node, 'rounds' => $rounds]) {
@@ -152,6 +152,31 @@ final class NumbersTest extends ServerTestCase
         self::assertIsNumeric($of[$name] ?? null);
 
         return (float) $of[$name];
+    }
+
+    /**
+     * The round under way may have been counted before the last request ended; the one after it was not.
+     */
+    private function waitForTwoMoreRounds(): void
+    {
+        $kept = function (): array {
+            $rounds = [0, 0];
+
+            foreach (NumbersKept::between($this->redis, time() - 60, time() + 1) as ['node' => $node, 'worker' => $worker, 'rounds' => $all]) {
+                if ($node === $this->node()) {
+                    $rounds[$worker] = count($all);
+                }
+            }
+
+            return $rounds;
+        };
+        $before = $kept();
+        $deadline = microtime(true) + 5.0;
+
+        do {
+            usleep(20_000);
+            [$first, $second] = $kept();
+        } while (($first < $before[0] + 2 || $second < $before[1] + 2) && microtime(true) < $deadline);
     }
 
     private function node(): string
@@ -178,7 +203,9 @@ final class NumbersTest extends ServerTestCase
     #[Test]
     public function aRedisThatNeverAnswersIsNoticedByNoRequestAndHoldsNoExit(): void
     {
-        usleep(700_000);
+        self::assertIsResource($this->silent);
+        $unanswered = [stream_socket_accept($this->silent, 5.0), stream_socket_accept($this->silent, 5.0)];
+        self::assertNotContains(false, $unanswered, 'a worker never began its round');
         $began = microtime(true);
         self::assertStringContainsString('200', $this->statusLine($this->rawRequest("GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")));
         self::assertLessThan(0.2, microtime(true) - $began);

@@ -62,7 +62,7 @@ final class ReloadAppliesCodeChangesTest extends ServerTestCase
                 break;
             }
 
-            usleep(200_000);
+            usleep(20_000);
         }
 
         self::assertSame(

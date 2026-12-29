@@ -28,7 +28,7 @@ final class Http2AbandonedStreamTest extends ServerTestCase
         self::assertMatchesRegularExpression('/^\d+$/', $before);
 
         $this->h2('/late-cookie', 100);
-        usleep(1_000_000);
+        self::assertTrue($this->waitForLog('ANSWERED-LATE'), 'the abandoned request was never answered');
 
         self::assertSame($before, $this->h2('/pid', 3000));
     }

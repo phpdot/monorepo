@@ -87,7 +87,7 @@ final class WebSocketTest extends ServerTestCase
         self::assertSame('echo:again', $this->readTextFrame($asked), 'a message that failed leaves its socket');
         fclose($asked);
 
-        usleep(200_000);
+        self::assertTrue($this->waitForLog('CLOSE-FAILS'), 'the close that fails never ran');
         fwrite($other, $this->encodeMaskedTextFrame('still here'));
         self::assertSame('echo:still here', $this->readTextFrame($other));
         fclose($other);

@@ -39,7 +39,7 @@ final class BaseModeSignalTest extends ServerTestCase
             if (proc_get_status($this->process)['running'] === false) {
                 return;
             }
-            usleep(50_000);
+            usleep(10_000);
         }
 
         self::fail('BASE-mode server still running 4s after SIGINT — Ctrl+C would be ignored');

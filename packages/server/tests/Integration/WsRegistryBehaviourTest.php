@@ -41,28 +41,15 @@ final class WsRegistryBehaviourTest extends ServerTestCase
         return $inflated;
     }
 
+    protected function runnerArguments(): array
+    {
+        return [(string) $this->tcpPort];
+    }
+
     protected function setUp(): void
     {
-        $this->port = $this->findFreePort();
         $this->tcpPort = $this->findFreePort();
-        $this->logFile = sys_get_temp_dir() . '/phpdot_server_it_' . getmypid() . '_' . $this->port . '.log';
-
-        $cmd = escapeshellarg(PHP_BINARY)
-            . ' ' . escapeshellarg($this->runnerScript())
-            . ' ' . $this->port
-            . ' ' . $this->tcpPort;
-
-        $descriptors = [
-            0 => ['file', '/dev/null', 'r'],
-            1 => ['file', $this->logFile, 'w'],
-            2 => ['file', $this->logFile, 'w'],
-        ];
-
-        $process = proc_open($cmd, $descriptors, $pipes);
-        self::assertIsResource($process, 'failed to launch server runner');
-        $this->process = $process;
-
-        $this->waitForServer();
+        parent::setUp();
     }
 
     #[Test]
@@ -233,11 +220,6 @@ final class WsRegistryBehaviourTest extends ServerTestCase
         return rtrim($reply, "\n");
     }
 
-    private function log(): string
-    {
-        return (string) @file_get_contents($this->logFile);
-    }
-
     /** The fd of the most recent WSOPEN line (polls: the log write is async). */
     private function lastOpenedFd(): int
     {
@@ -246,22 +228,9 @@ final class WsRegistryBehaviourTest extends ServerTestCase
             if (preg_match_all('/^WSOPEN (\d+)$/m', $this->log(), $m) > 0) {
                 return (int) end($m[1]);
             }
-            usleep(50_000);
+            usleep(10_000);
         }
 
         self::fail('no WSOPEN line appeared in the runner log');
-    }
-
-    private function waitForLog(string $needle, float $timeout = 3.0): bool
-    {
-        $deadline = microtime(true) + $timeout;
-        while (microtime(true) < $deadline) {
-            if (str_contains($this->log(), $needle)) {
-                return true;
-            }
-            usleep(50_000);
-        }
-
-        return false;
     }
 }

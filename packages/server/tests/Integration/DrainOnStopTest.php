@@ -32,7 +32,7 @@ final class DrainOnStopTest extends ServerTestCase
         stream_set_timeout($socket, 5);
 
         fwrite($socket, "GET /slow HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
-        usleep(300_000);
+        self::assertTrue($this->waitForLog('SLOW-BEGAN'), 'the request never reached the handler');
 
         $pid = proc_get_status($this->process)['pid'];
         posix_kill($pid, SIGTERM);
@@ -82,7 +82,7 @@ final class DrainOnStopTest extends ServerTestCase
                 return;
             }
 
-            usleep(50_000);
+            usleep(10_000);
         }
 
         self::fail($message);

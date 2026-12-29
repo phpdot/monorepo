@@ -9,8 +9,9 @@ declare(strict_types=1);
  * max_request to 0 and only override() can restore recycling (which also
  * proves the escape hatch outranks the auto-guard). WorkerRecycleTest proves
  * recycling under sustained requests drops nothing and that an open SSE
- * stream (/sse ticks forever) survives a SIGUSR1 worker reload; /settings
- * exposes the master's effective Swoole settings for direct assertions.
+ * stream (/sse ticks for two seconds) survives a SIGUSR1 worker reload;
+ * /settings exposes the master's effective Swoole settings for direct
+ * assertions.
  * PHPDOT_TEST_PID_FILE enables the pid file and therefore the control
  * socket beside it. Launched as a child process; argv[1] = port.
  */
@@ -65,7 +66,7 @@ $handler = new class ($factory) implements RequestHandlerInterface, SseHandlerIn
 
     public function handleSse(ServerRequestInterface $request, Closure $write, Closure $close): bool
     {
-        for ($i = 1; $i <= 100; $i++) {
+        for ($i = 1; $i <= 20; $i++) {
             $write("id: {$i}\ndata: tick-{$i}\n\n");
             usleep(100000);
         }

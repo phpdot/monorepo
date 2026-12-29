@@ -38,6 +38,7 @@ $handler = new class ($factory) implements RequestHandlerInterface {
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         if (str_contains($request->getUri()->getPath(), 'slow')) {
+            echo "SLOW-BEGAN\n";
             sleep(1);
         }
 
