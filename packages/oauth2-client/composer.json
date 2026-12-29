@@ -20,9 +20,9 @@
     "require": {
         "php": ">=8.5",
         "ext-mbstring": "*",
-        "phpdot/console": "^0.8",
-        "phpdot/contracts": "^0.8",
-        "phpdot/jwt": "^0.8",
+        "phpdot/console": "^0.9",
+        "phpdot/contracts": "^0.9",
+        "phpdot/jwt": "^0.9",
         "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0",
         "psr/http-client": "^1.0",
@@ -34,10 +34,10 @@
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
         "nyholm/psr7": "^1.8",
-        "phpdot/container": "^0.8",
-        "phpdot/crypto": "^0.8",
-        "phpdot/database": "^0.8",
-        "phpdot/session": "^0.8",
+        "phpdot/container": "^0.9",
+        "phpdot/crypto": "^0.9",
+        "phpdot/database": "^0.9",
+        "phpdot/session": "^0.9",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0"
@@ -70,7 +70,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.8.x-dev"
+            "dev-main": "0.9.x-dev"
         }
     },
     "config": {

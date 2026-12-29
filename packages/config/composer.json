@@ -18,7 +18,7 @@
     ],
     "require": {
         "php": ">=8.5",
-        "phpdot/contracts": "^0.8"
+        "phpdot/contracts": "^0.9"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
@@ -49,7 +49,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.8.x-dev"
+            "dev-main": "0.9.x-dev"
         }
     },
     "config": {

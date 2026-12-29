@@ -26,8 +26,8 @@ A PSR-3 / Monolog writer for the PHPdot observability engine.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/contracts` | `^0.8` |
-| `phpdot/logs` | `^0.8` |
+| `phpdot/contracts` | `^0.9` |
+| `phpdot/logs` | `^0.9` |
 | `psr/log` | `^3.0` |
 
 `phpdot/logs` is required for its `_e()`: `TracerLogger` renders `exception` context through it.

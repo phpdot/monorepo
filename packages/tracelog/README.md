@@ -30,7 +30,7 @@ It is a **peer** of [phpdot/psr3-bridge](https://github.com/phpdot/psr3-bridge) 
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-openssl` | `*` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/contracts` | `^0.9` |
 
 `ext-openssl` encrypts records.
 

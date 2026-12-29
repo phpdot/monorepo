@@ -20,7 +20,7 @@ pattern. Standalone.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/contracts` | `^0.9` |
 | `psr/container` | `^2.0` |
 | `psr/simple-cache` | `^3.0` |
 

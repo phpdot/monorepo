@@ -21,7 +21,7 @@ while waiting for something else.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-redis` | `~6.3.0 \|\| ~6.4.0` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/contracts` | `^0.9` |
 | `psr/container` | `^2.0` |
 
 `ext-redis` is held to these two minor versions because `LentClient` overrides every method their `\Redis` has.

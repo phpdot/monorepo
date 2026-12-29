@@ -23,10 +23,10 @@ lost — an email, a payment, revoking access — belongs in
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/attribute` | `^0.8` |
-| `phpdot/cast` | `^0.8` |
-| `phpdot/console` | `^0.8` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/attribute` | `^0.9` |
+| `phpdot/cast` | `^0.9` |
+| `phpdot/console` | `^0.9` |
+| `phpdot/contracts` | `^0.9` |
 | `psr/container` | `^2.0` |
 | `symfony/console` | `^8.0` |
 

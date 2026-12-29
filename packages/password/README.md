@@ -19,7 +19,7 @@ finding out whether it is known from a breach — without the password ever leav
 | PHP | `>= 8.5` |
 | `ext-intl` | `*` |
 | `ext-mbstring` | `*` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/contracts` | `^0.9` |
 | `psr/container` | `^2.0` |
 | `psr/http-client` | `^1.0` |
 | `psr/http-factory` | `^1.0` |

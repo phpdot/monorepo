@@ -38,9 +38,9 @@ Scans vendor packages for container attributes (`#[Singleton]`, `#[Scoped]`, `#[
 |---|---|
 | PHP | `>= 8.5` |
 | `composer-runtime-api` | `^2.2` |
-| `phpdot/config` | `^0.8` |
-| `phpdot/container` | `^0.8` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/config` | `^0.9` |
+| `phpdot/container` | `^0.9` |
+| `phpdot/contracts` | `^0.9` |
 | `symfony/console` | `^8.0` |
 
 ## Installation

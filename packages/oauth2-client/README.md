@@ -20,9 +20,9 @@ data; there is no code per provider.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-mbstring` | `*` |
-| `phpdot/console` | `^0.8` |
-| `phpdot/contracts` | `^0.8` |
-| `phpdot/jwt` | `^0.8` |
+| `phpdot/console` | `^0.9` |
+| `phpdot/contracts` | `^0.9` |
+| `phpdot/jwt` | `^0.9` |
 | `psr/container` | `^2.0` |
 | `psr/event-dispatcher` | `^1.0` |
 | `psr/http-client` | `^1.0` |

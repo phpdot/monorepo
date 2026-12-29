@@ -19,8 +19,8 @@ URL generation.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/attribute` | `^0.8` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/attribute` | `^0.9` |
+| `phpdot/contracts` | `^0.9` |
 | `psr/container` | `^2.0` |
 | `psr/http-factory` | `^1.0` |
 | `psr/http-message` | `^2.0` |

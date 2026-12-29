@@ -22,7 +22,7 @@
         "ext-json": "*",
         "ext-openssl": "*",
         "paragonie/constant_time_encoding": "^2.6 || ^3.0",
-        "phpdot/contracts": "^0.8",
+        "phpdot/contracts": "^0.9",
         "psr/clock": "^1.0",
         "symfony/clock": "^8.0",
         "symfony/serializer": "^8.0",
@@ -31,8 +31,8 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.94",
-        "phpdot/container": "^0.8",
-        "phpdot/iam": "^0.8",
+        "phpdot/container": "^0.9",
+        "phpdot/iam": "^0.9",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.0"
@@ -64,7 +64,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.8.x-dev"
+            "dev-main": "0.9.x-dev"
         }
     },
     "config": {

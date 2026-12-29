@@ -24,7 +24,7 @@ Configuration management for PHP: load, merge, resolve, cache. Zero dependencies
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/contracts` | `^0.9` |
 
 ## Installation
 

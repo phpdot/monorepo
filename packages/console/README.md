@@ -18,8 +18,8 @@ discovery, and output helpers. Standalone.
 | Requirement | Constraint |
 |---|---|
 | PHP | `>= 8.5` |
-| `phpdot/attribute` | `^0.8` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/attribute` | `^0.9` |
+| `phpdot/contracts` | `^0.9` |
 | `psr/container` | `^2.0` |
 | `symfony/console` | `^8.0` |
 

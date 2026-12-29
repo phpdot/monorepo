@@ -27,9 +27,9 @@ content are.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-intl` | `*` |
-| `phpdot/console` | `^0.8` |
-| `phpdot/contracts` | `^0.8` |
-| `phpdot/database` | `^0.8` |
+| `phpdot/console` | `^0.9` |
+| `phpdot/contracts` | `^0.9` |
+| `phpdot/database` | `^0.9` |
 | `psr/container` | `^2.0` |
 | `symfony/console` | `^8.0` |
 

@@ -46,9 +46,9 @@ with a unix control socket for CLI introspection — operational endpoints are t
 | PHP | `>= 8.5` |
 | `composer-runtime-api` | `^2.2` |
 | `ext-swoole` | `>= 6.2` |
-| `phpdot/console` | `^0.8` |
-| `phpdot/contracts` | `^0.8` |
-| `phpdot/http` | `^0.8` |
+| `phpdot/console` | `^0.9` |
+| `phpdot/contracts` | `^0.9` |
+| `phpdot/http` | `^0.9` |
 | `psr/container` | `^2.0` |
 | `psr/http-factory` | `^1.0` |
 | `psr/http-message` | `^2.0` |

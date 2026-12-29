@@ -21,7 +21,7 @@ contract.
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-intl` | `*` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/contracts` | `^0.9` |
 | `psr/container` | `^2.0` |
 | `psr/http-factory` | `^1.0` |
 | `psr/http-message` | `^2.0` |

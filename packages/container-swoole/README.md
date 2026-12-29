@@ -21,8 +21,8 @@ Each Swoole coroutine gets its own isolated service scope via `Coroutine::getCon
 |---|---|
 | PHP | `>= 8.5` |
 | `ext-swoole` | `>= 6.2` |
-| `phpdot/container` | `^0.8` |
-| `phpdot/contracts` | `^0.8` |
+| `phpdot/container` | `^0.9` |
+| `phpdot/contracts` | `^0.9` |
 | `psr/container` | `^2.0` |
 
 ## Installation
