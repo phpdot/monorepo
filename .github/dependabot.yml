@@ -1,6 +1,9 @@
 # Every update waits three days, arrives as a pull request on `next`, and is merged by dependencies.yml once its
 # pipeline passed. Composer only moves the lock: a version outside a constraint is raised by a person.
 #
+# A security update waits for nothing and arrives on `main`, where GitHub opens it whatever stands here; dependencies.yml
+# merges it into `next` like the others.
+#
 # Only `next` is served. A released line keeps the versions it was locked with, and the daily report says when one of
 # them has a security advisory.
 version: 2

@@ -188,17 +188,31 @@ function passed(string $head): bool
 }
 
 /**
+ * Whether `next` holds a commit. A security update is opened on `main`, and stays open until `main` has it from `next`.
+ */
+function onNext(string $head): bool
+{
+    exec('git -C ' . escapeshellarg(ROOT) . ' merge-base --is-ancestor ' . escapeshellarg($head) . ' origin/next 2>/dev/null', $said, $not);
+
+    return $not === 0;
+}
+
+/**
  * Why a pull request is still open. The size of an update is what its commits say, as merge-dependencies.sh reads it:
  * the title of a group with one update looks like that of a major.
  *
- * @param array{number: int, headRefOid: string, headRefName: string} $pull
+ * @param array{number: int, headRefOid: string, baseRefName: string} $pull
  */
 function stateOf(array $pull): string
 {
+    if (onNext($pull['headRefOid'])) {
+        return "on `next`, reaches `{$pull['baseRefName']}` with it";
+    }
+
     $said = output(['gh', 'api', '--paginate', "repos/phpdot/monorepo/pulls/{$pull['number']}/commits", '--jq', '.[].commit.message']);
     $size = match (true) {
         str_contains($said, 'version-update:semver-major') => 'a major, merged by hand',
-        str_starts_with($pull['headRefName'], 'dependabot/composer/') => '',
+        output(['gh', 'api', '--paginate', "repos/phpdot/monorepo/pulls/{$pull['number']}/files", '--jq', '.[].filename']) === 'composer.lock' => '',
         !eachIsSmall($said) => 'does not say that it is no major, merged by hand',
         default => '',
     };
@@ -231,7 +245,7 @@ function eachIsSmall(string $said): bool
 }
 
 /**
- * @param list<array{number: int, title: string, body: string, url: string, headRefOid: string, headRefName: string}> $pulls
+ * @param list<array{number: int, title: string, body: string, url: string, headRefOid: string, baseRefName: string}> $pulls
  */
 function heldBy(string $package, string $status, array $pulls): string
 {
@@ -241,7 +255,7 @@ function heldBy(string $package, string $status, array $pulls): string
 
     foreach ($pulls as $pull) {
         if (str_contains($pull['title'] . ' ' . $pull['body'], $package)) {
-            return (passed($pull['headRefOid']) ? 'passed, not merged yet: ' : 'its pull request has not passed: ') . $pull['url'];
+            return stateOf($pull) . ": {$pull['url']}";
         }
     }
 
@@ -266,17 +280,18 @@ function notMergedUpwards(string $line, string|null $above): string|null
 }
 
 /**
- * The locked versions of a line that have a security advisory. What a line locks does not move by itself.
+ * The locked versions of `next` or of a released line that have a security advisory. What a released line locks does not
+ * move by itself.
  *
  * @return list<string> A row for each package
  */
-function advisoriesOn(string $line): array
+function advisoriesOn(string $branch): array
 {
     $dir = sys_get_temp_dir() . '/phpdot-line-' . bin2hex(random_bytes(6));
     mkdir($dir, 0o700);
 
     foreach (['composer.json', 'composer.lock'] as $file) {
-        file_put_contents("{$dir}/{$file}", output(['git', '-C', ROOT, 'show', "origin/{$line}:{$file}"]) . "\n");
+        file_put_contents("{$dir}/{$file}", output(['git', '-C', ROOT, 'show', "origin/{$branch}:{$file}"]) . "\n");
     }
 
     exec('composer audit --locked --abandoned=ignore --format=json --no-plugins --no-interaction --working-dir=' . escapeshellarg($dir) . ' 2>/dev/null', $said);
@@ -287,7 +302,7 @@ function advisoriesOn(string $line): array
     $rows = [];
 
     foreach (json_decode(implode("\n", $said), true, 512, JSON_THROW_ON_ERROR)['advisories'] as $package => $advisories) {
-        $rows[] = "| {$package} on the line {$line} | " . ltrim($locked[$package] ?? '', 'v') . ' | | ' . substr(min(array_column($advisories, 'reportedAt')), 0, 10)
+        $rows[] = "| {$package} on `{$branch}` | " . ltrim($locked[$package] ?? '', 'v') . ' | | ' . substr(min(array_column($advisories, 'reportedAt')), 0, 10)
             . ' | security advisories: ' . count($advisories) . ", see https://packagist.org/packages/{$package}/advisories |";
     }
 
@@ -295,11 +310,12 @@ function advisoriesOn(string $line): array
 }
 
 $pulls = json_decode(
-    output(['gh', 'pr', 'list', '--repo', 'phpdot/monorepo', '--state', 'open', '--base', 'next', '--author', 'app/dependabot', '--limit', '100', '--json', 'number,title,body,url,createdAt,headRefOid,headRefName']),
+    output(['gh', 'pr', 'list', '--repo', 'phpdot/monorepo', '--state', 'open', '--author', 'app/dependabot', '--limit', '100', '--json', 'number,title,body,url,createdAt,headRefOid,baseRefName']),
     true,
     512,
     JSON_THROW_ON_ERROR,
 );
+$pulls = array_values(array_filter($pulls, static fn(array $pull): bool => in_array($pull['baseRefName'], ['next', 'main'], true)));
 $rows = [];
 $add = static function (string $name, string $ours, ?array $found, string $why) use (&$rows): void {
     if ($found !== null) {
@@ -340,6 +356,7 @@ foreach ($pulls as $pull) {
     }
 }
 
+$rows = [...$rows, ...advisoriesOn('next')];
 $lines = array_values(array_filter(explode("\n", output([__DIR__ . '/supported-lines.sh']))));
 
 foreach ($lines as $position => $line) {
