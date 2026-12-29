@@ -8399,16 +8399,16 @@
         },
         {
             "name": "swoole/ide-helper",
-            "version": "6.3.2",
+            "version": "6.3.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/swoole/ide-helper.git",
-                "reference": "6f6c37b102242cbb46fed364291b7e28328f616e"
+                "reference": "3d703996de27616b5ab9b5a829eba8decc10abda"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/swoole/ide-helper/zipball/6f6c37b102242cbb46fed364291b7e28328f616e",
-                "reference": "6f6c37b102242cbb46fed364291b7e28328f616e",
+                "url": "https://api.github.com/repos/swoole/ide-helper/zipball/3d703996de27616b5ab9b5a829eba8decc10abda",
+                "reference": "3d703996de27616b5ab9b5a829eba8decc10abda",
                 "shasum": ""
             },
             "type": "library",
@@ -8425,10 +8425,10 @@
             "description": "IDE help files for Swoole.",
             "support": {
                 "issues": "https://github.com/swoole/ide-helper/issues",
-                "source": "https://github.com/swoole/ide-helper/tree/6.3.2"
+                "source": "https://github.com/swoole/ide-helper/tree/6.3.3"
             },
-            "time": "2026-12-18T20:02:33+00:00",
-            "published-time": "2026-12-18T20:05:04+00:00"
+            "time": "2026-12-27T04:23:04+00:00",
+            "published-time": "2026-12-27T04:30:03+00:00"
         },
         {
             "name": "symfony/filesystem",

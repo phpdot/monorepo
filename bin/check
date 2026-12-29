@@ -23,9 +23,9 @@ declare(strict_types=1);
  * package is therefore checked twice, the second time as `mongodb-legacy`: extension, library and server of that
  * generation, at the versions .github/versions.env freezes.
  *
- * What is particular to a machine stands in the untracked file .check.local, one NAME=value a line: PHP_INI_SCAN_DIR and
- * PHP_EXTENSIONS_DIR when its own PHP has other versions of the extensions, and the port of a service whose usual one is
- * taken. A variable of the environment wins over the file.
+ * What is particular to a machine stands in the untracked file .check.local, one NAME=value a line: PHPRC,
+ * PHP_INI_SCAN_DIR and PHP_EXTENSIONS_DIR when its own PHP has other versions of the extensions, and the port of a
+ * service whose usual one is taken. A variable of the environment wins over the file.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
@@ -67,6 +67,11 @@ const ADDRESSES = [
 ];
 
 const LOCAL_SETTINGS = ROOT . '/.check.local';
+
+/**
+ * Which PHP configuration a machine checks with, when its own keeps other extensions.
+ */
+const LOCAL_PHP = ['PHPRC', 'PHP_INI_SCAN_DIR', 'PHP_EXTENSIONS_DIR'];
 
 /**
  * The compose services each package's tests talk to. A package not listed needs none.
@@ -146,8 +151,8 @@ function readLocalSettings(): void
     }
 
     foreach ($settings as $name => $value) {
-        if (!isset(ADDRESSES[$name]) && !in_array($name, ['PHP_INI_SCAN_DIR', 'PHP_EXTENSIONS_DIR'], true)) {
-            stop(".check.local sets {$name}, which is not one of PHP_INI_SCAN_DIR, PHP_EXTENSIONS_DIR, " . implode(', ', array_keys(ADDRESSES)) . '.');
+        if (!isset(ADDRESSES[$name]) && !in_array($name, LOCAL_PHP, true)) {
+            stop(".check.local sets {$name}, which is not one of " . implode(', ', [...LOCAL_PHP, ...array_keys(ADDRESSES)]) . '.');
         }
 
         if (getenv($name) === false) {
@@ -366,7 +371,8 @@ function compose(array $arguments): bool
 }
 
 /**
- * Start what the packages need and wait until it answers.
+ * Start what the packages need and wait until it answers. A container made anew, as for another version of its image,
+ * gets empty volumes: what an earlier version of a server wrote, the next one may refuse to read.
  *
  * @param list<string> $packages
  */
@@ -380,7 +386,7 @@ function startServices(array $packages): void
 
     download($services);
 
-    if (!compose(['up', '--detach', '--pull', 'never', '--wait', '--wait-timeout', '180', ...$services])) {
+    if (!compose(['up', '--detach', '--renew-anon-volumes', '--pull', 'never', '--wait', '--wait-timeout', '180', ...$services])) {
         compose(['ps', '--all']);
         stop('the services did not start: ' . implode(', ', $services) . '. A port that is taken is moved with its variable in .check.local, for example REDIS_PORT=16380.');
     }
