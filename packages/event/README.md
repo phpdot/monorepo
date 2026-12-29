@@ -173,7 +173,8 @@ for it. The listener set comes from attribute discovery over `config/event.php`'
 packages' `#[Listener]` classes (from the manifest), loaded once per worker. The folder scan is a discovery
 (`ListenerClasses`, kept as `event.listeners`): after `php dot optimize` the listeners are read from the kept
 classes, still checked one by one, without scanning; `optimize:clear` scans again. The kept list holds the folders
-it came from: when config names others (optimize ran under another environment), the boot stops.
+it came from: when config names others (optimize ran under another environment), the boot stops. Under `phpdot/server`
+`Bridge\ListenersAtStart` has them loaded as the worker starts, so no request waits for the scan.
 
 ```mermaid
 graph TD

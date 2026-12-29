@@ -50,6 +50,7 @@
         "phpdot/package": "^0.7",
         "phpdot/rate-limit": "^0.7",
         "phpdot/routing": "^0.7",
+        "phpdot/server": "^0.7",
         "phpdot/session": "^0.7",
         "phpdot/totp": "^0.7",
         "phpdot/webauthn": "^0.7",
@@ -66,6 +67,7 @@
         "phpdot/password": "The password hasher the password stage asks for (PasswordHasherInterface of phpdot/contracts); any implementation of the contract works.",
         "phpdot/rate-limit": "Counts sign-in attempts for the standard throttle (config/iam.php throttle); without it the boot stops unless the throttle is named none. The second step's door counts on its atomic limiter too.",
         "phpdot/routing": "The router the route guards run in and ask for the sign-in and home addresses (Http\\RouteGuards, Http\\PermissionMiddleware, Http\\RequireGuest, Http\\RememberMeMiddleware).",
+        "phpdot/server": "Bridge\\DeclarationsAtStart finds the permissions and policies as the worker starts, before its first request; phpdot/package finds it and the server subscribes it.",
         "phpdot/session": "Session-backed authenticator and pending-auth store (SessionAuthenticator, SessionPendingAuthStore) over any SessionInterface implementation.",
         "phpdot/totp": "The authenticator-app codes of the second step (SecondStep\\AuthenticatorApp).",
         "phpdot/webauthn": "Passkeys as a sign-in and as a second step (Passkeys\\Passkeys, Stages\\PasskeyStage)."

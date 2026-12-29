@@ -314,7 +314,7 @@ In a phpdot application the package's provider (`IamDefinitions`) builds the eng
 | `policy` | `new-device` | What is asked after the identifying step: `new-device` asks a device iam does not know for a mailed code (`Devices\NewDevicePolicy`); `none` asks nothing |
 | `throttle` | `standard` | `standard` is `SignInThrottle` (phpdot/rate-limit, or the boot stops); `none` only by name |
 | `cutoffStore` | `null` | The phpdot/cache store cut-offs are kept in; `null` is the cache's default. Never `array`: every worker must see a mark |
-| `discoveryPaths` | `[]` | The folders scanned for each app's `Permissions.php`, by the permission catalog and by `iam:permission:sync`; after `php dot optimize` the catalog is built from what was kept (`iam.declarations`) without scanning, held to the same key and policy laws and refused when config names other folders, while `iam:permission:sync` always scans |
+| `discoveryPaths` | `[]` | The folders scanned for each app's `Permissions.php`, by the permission catalog and by `iam:permission:sync`; after `php dot optimize` the catalog is built from what was kept (`iam.declarations`) without scanning, held to the same key and policy laws and refused when config names other folders, while `iam:permission:sync` always scans; under `phpdot/server` `Bridge\DeclarationsAtStart` has both catalogs built as the worker starts, so no request waits for the scan |
 
 The application binds who its people are (`CredentialsProviderInterface`, `IdentityReconstructorInterface`), how a
 code is mailed (`CodeDeliveryInterface`), whether an account still stands

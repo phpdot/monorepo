@@ -243,10 +243,15 @@ final class WarmCache
 
     public function __invoke(WorkerStarted $event): void
     {
-        $this->warmer->warm();   // DI-built, in-worker, post-fork
+        $event->undisturbed($this->warmer->warm(...));   // DI-built, in-worker, post-fork
     }
 }
 ```
+
+A worker takes requests as soon as its start waits for anything, a file read included: the hooks make every read yield.
+What must be there before the first request is done inside `WorkerStarted::undisturbed()`, which turns the hooks off for
+that moment. It is for reading files and working out alone; waiting there for a database or another server stops the
+whole worker.
 
 Events: `ServerStarted`, `WorkerStarted`, `WorkerExiting`, `ServerShutdown`
 (`PHPdot\Server\Event\`). The `ListenerBridge` fixes the class list pre-fork (the boot scan)
