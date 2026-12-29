@@ -101,7 +101,7 @@ bin/link ~/www/project --rollback   # and back to the versions of its composer.l
 ```
 
 `bin/check` starts the services the packages need from `docker-compose.yml`. They listen on 127.0.0.1, on ports shifted
-off the usual ones (mysql 3307, postgres 5433, redis 6380, rabbitmq 5673, mongodb 27018 and 27019, mailpit 1026, minio 9002); the
+off the usual ones (mysql 3307, postgres 5433, redis 6380, rabbitmq 5673, mongodb 27018 and 27019, mailpit 1026, s3 9002); the
 variable of a service moves it. A test that skips because its service is missing is a failure. PHP, the extensions and
 Composer have to be at the versions in `.github/versions.env`.
 

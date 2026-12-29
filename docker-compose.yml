@@ -107,27 +107,17 @@ services:
       timeout: 3s
       retries: 30
 
-  minio:
-    # Docker Hub deleted the minio/* repositories; quay.io is MinIO's official mirror
-    image: quay.io/minio/minio
-    command: ["server", "/data", "--console-address", ":9001"]
+  # S3 over a directory: each folder of it is a bucket, so the one the tests use is made before the server starts.
+  s3:
+    image: versity/versitygw:v1.12.0
+    entrypoint: ["/bin/sh", "-c", "mkdir -p /data/phpdot-test && exec versitygw --health /health posix /data"]
     ports:
-      - "127.0.0.1:${MINIO_PORT:-9002}:9000"
-      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9003}:9001"
+      - "127.0.0.1:${S3_PORT:-9002}:7070"
     environment:
-      MINIO_ROOT_USER: phpdot
-      MINIO_ROOT_PASSWORD: phpdot-secret
+      ROOT_ACCESS_KEY: phpdot
+      ROOT_SECRET_KEY: phpdot-secret
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/minio/health/live"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--output-document=/dev/null", "http://127.0.0.1:7070/health"]
       interval: 5s
       timeout: 3s
       retries: 30
-
-  minio-init:
-    # Docker Hub deleted the minio/mc repository; quay.io is MinIO's official mirror
-    image: quay.io/minio/mc
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: ["/bin/sh", "-c", "mc alias set local http://minio:9000 phpdot phpdot-secret && mc mb -p local/phpdot-test"]
-    restart: "no"

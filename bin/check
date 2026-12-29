@@ -63,8 +63,7 @@ const ADDRESSES = [
     'MAILPIT_HOST' => '127.0.0.1',
     'MAILPIT_SMTP_PORT' => '1026',
     'MAILPIT_HTTP_PORT' => '8026',
-    'MINIO_PORT' => '9002',
-    'MINIO_CONSOLE_PORT' => '9003',
+    'S3_PORT' => '9002',
 ];
 
 const LOCAL_SETTINGS = ROOT . '/.check.local';
@@ -76,7 +75,7 @@ const SERVICES = [
     'cache' => ['redis'],
     'database' => ['mysql', 'postgres'],
     'event-outbox' => ['mysql', 'postgres'],
-    'filesystem' => ['minio'],
+    'filesystem' => ['s3'],
     'iam' => ['mysql', 'postgres'],
     'mail' => ['mailpit'],
     'mongodb' => ['mongodb'],
@@ -344,7 +343,7 @@ function serviceEnvironment(): array
         'AWS_SECRET_ACCESS_KEY' => 'phpdot-secret',
         'AWS_DEFAULT_REGION' => 'us-east-1',
         'PHPDOT_S3_TEST_BUCKET' => 'phpdot-test',
-        'PHPDOT_S3_TEST_ENDPOINT' => "http://127.0.0.1:{$addresses['MINIO_PORT']}",
+        'PHPDOT_S3_TEST_ENDPOINT' => "http://127.0.0.1:{$addresses['S3_PORT']}",
         'PHPDOT_S3_TEST_PATH_STYLE' => '1',
     ];
 }
@@ -370,14 +369,11 @@ function compose(array $arguments): bool
 /**
  * Start what the packages need and wait until it answers.
  *
- * MinIO stays out of the pipeline, which leaves out the group `s3` with it.
- *
  * @param list<string> $packages
  */
 function startServices(array $packages): void
 {
     $services = array_values(array_unique(array_merge(...array_map(static fn(string $package): array => SERVICES[$package] ?? [], $packages))));
-    $services = inPipeline() ? array_values(array_diff($services, ['minio'])) : $services;
 
     if ($services === []) {
         return;
@@ -388,10 +384,6 @@ function startServices(array $packages): void
     if (!compose(['up', '--detach', '--pull', 'never', '--wait', '--wait-timeout', '180', ...$services])) {
         compose(['ps', '--all']);
         stop('the services did not start: ' . implode(', ', $services) . '. A port that is taken is moved with its variable in .check.local, for example REDIS_PORT=16380.');
-    }
-
-    if (in_array('minio', $services, true) && !compose(['run', '--rm', '--no-deps', '--pull', 'never', 'minio-init'])) {
-        stop('the test bucket could not be created.');
     }
 
     foreach ($packages as $package) {
@@ -407,7 +399,6 @@ function startServices(array $packages): void
  */
 function download(array $services): void
 {
-    $services = in_array('minio', $services, true) ? [...$services, 'minio-init'] : $services;
     $process = proc_open(['docker', 'compose', '--profile', '*', 'config', '--format', 'json'], [1 => ['pipe', 'w']], $pipes, ROOT, serviceEnvironment() + getenv());
     $config = json_decode($process === false ? '' : (string) stream_get_contents($pipes[1]), true, 64, JSON_THROW_ON_ERROR);
     $missing = array_values(array_filter($services, static function (string $service) use ($config): bool {
@@ -531,7 +522,6 @@ function commandsOf(string $check, string $dir): string
     $lines = ["cd {$dir}/package || exit 1", 'failed=0'];
 
     foreach ($check === LEGACY ? array_diff_key(STEPS, ['style' => true]) : STEPS as $step => $command) {
-        $command .= $step === 'test' && inPipeline() ? ' --exclude-group s3' : '';
         $command .= $step === 'test' && $check === LEGACY ? ' --exclude-group ' . implode(' --exclude-group ', LEGACY_LEAVES_OUT) : '';
         $lines[] = "started=\$(date +%s); {$command} > ../{$step}.log 2>&1; code=\$?; echo \"{$step} \$code \$((\$(date +%s) - started))\" >> ../steps";
         $lines[] = $step === 'install' ? '[ $code = 0 ] || exit 1' : '[ $code = 0 ] || failed=1';
