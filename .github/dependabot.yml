@@ -1,5 +1,8 @@
 # Every update waits three days, arrives as a pull request on `next`, and is merged by dependencies.yml once its
 # pipeline passed. Composer only moves the lock: a version outside a constraint is raised by a person.
+#
+# Only `next` is served. A released line keeps the versions it was locked with, and the daily report says when one of
+# them has a security advisory.
 version: 2
 updates:
   - package-ecosystem: composer

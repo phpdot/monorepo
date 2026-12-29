@@ -1,10 +1,10 @@
 name: Pipeline
 
-# A commit is checked here once, on `next` or on its pull request. `main` only moves to a commit that passed, so
-# nothing runs on `main` or on a tag.
+# A commit is checked here once, on `next`, on the `next-X.Y` of a released line, or on its pull request. `main` and
+# `X.Y` only move to a commit that passed, so nothing runs on them or on a tag.
 on:
   push:
-    branches: [next]
+    branches: [next, 'next-[0-9]*.[0-9]*']
   pull_request:
 
 # A running pipeline is never cancelled and a newer push waits. A waiting run that a third push replaces loses nothing:
@@ -54,12 +54,14 @@ jobs:
           TREE: ${{ needs.tree.result }}
           PACKAGES: ${{ needs.packages.result }}
 
-  # The App's token, not the workflow's: only the App may move `main`.
+  # The App's token, not the workflow's: only the App may move a line.
   promote:
     needs: result
-    if: github.event_name == 'push' && github.ref == 'refs/heads/next'
+    if: github.event_name == 'push'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    outputs:
+      line: ${{ steps.promote.outputs.line }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,15 +76,11 @@ jobs:
           repositories: monorepo
           permission-contents: write
           permission-workflows: write
-      - name: Fast-forward main to this commit
+      - name: Fast-forward the line to this commit
+        id: promote
+        run: .github/scripts/promote.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
         env:
           TOKEN: ${{ steps.app.outputs.token }}
-        run: |
-          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "main already holds $GITHUB_SHA"
-          else
-            git push "https://x-access-token:${TOKEN}@github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA:refs/heads/main"
-          fi
 
   split:
     needs: promote
@@ -101,6 +99,7 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: phpdot
           permission-contents: write
-      - run: .github/scripts/mirrors.sh split "$GITHUB_SHA"
+      - run: .github/scripts/mirrors.sh split "$GITHUB_SHA" "$LINE"
         env:
+          LINE: ${{ needs.promote.outputs.line }}
           TOKEN: ${{ steps.app.outputs.token }}

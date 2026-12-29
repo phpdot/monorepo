@@ -38,7 +38,8 @@ function packageManifest(string $package): array
 }
 
 /**
- * The line in development, `0.8`, as the root's branch alias says it.
+ * The line this tree is on, `0.8`, as the root's branch alias says it: the coming minor on `main`, its own on a
+ * released line.
  */
 function currentLine(): string
 {

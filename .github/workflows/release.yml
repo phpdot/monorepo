@@ -2,12 +2,13 @@ name: Release
 
 run-name: Release ${{ inputs.version }}
 
-# Runs no tests: the commit passed on its way to `main`. Running it again for the same version finishes what is left.
+# Runs no tests: the commit passed on its way to its line. Running it again for the same version finishes what is left.
+# Started on `main` whatever the line is, so every line is released by the same script.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "X.Y.Z, on the line in development"
+        description: "X.Y.0 from main, or the next X.Y.Z of a supported line"
         required: true
         type: string
       projects:

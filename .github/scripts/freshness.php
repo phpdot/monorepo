@@ -10,7 +10,8 @@ declare(strict_types=1);
  *
  * Covers the packages the root requires, majors included, the versions of .github/versions.env, the image the workflows
  * run on, and every pull request Dependabot has open: one that is open is an update that has not entered, whatever its
- * title. A version still inside the cooldown of dependabot.yml is not behind: waiting is the rule there. Neither are the
+ * title. Covers the supported lines too: one that holds commits the line above it lacks, which a person merges upwards,
+ * and a locked version with a security advisory. A version still inside the cooldown of dependabot.yml is not behind: waiting is the rule there. Neither are the
  * versions MONGODB_LEGACY_*, which are frozen: nothing later speaks to MongoDB 3.6. The issue is closed when nothing is
  * behind.
  *
@@ -247,6 +248,52 @@ function heldBy(string $package, string $status, array $pulls): string
     return 'no pull request is open for it';
 }
 
+/**
+ * The commits of a line that the line above it does not have yet: a fix is made on the oldest line with the bug and
+ * merged upwards, first into `next-X.Y` of the line above, or into `next` from the newest. Where somebody deleted
+ * `next-X.Y`, the line itself says what it has.
+ *
+ * @return string|null The row, null when nothing is left to merge
+ */
+function notMergedUpwards(string $line, string|null $above): string|null
+{
+    $into = $above === null ? 'next' : "next-{$above}";
+    exec('git -C ' . escapeshellarg(ROOT) . " rev-parse --verify --quiet refs/remotes/origin/{$into}", $found, $absent);
+    $into = $absent === 0 ? $into : (string) $above;
+    $days = array_filter(explode("\n", output(['git', '-C', ROOT, 'log', '--format=%cs', "origin/{$into}..origin/{$line}"])));
+
+    return $days === [] ? null : "| The line {$line} | | | " . min($days) . " | `{$into}` lacks " . count($days) . " of its commits: merge `origin/{$line}` into it |";
+}
+
+/**
+ * The locked versions of a line that have a security advisory. What a line locks does not move by itself.
+ *
+ * @return list<string> A row for each package
+ */
+function advisoriesOn(string $line): array
+{
+    $dir = sys_get_temp_dir() . '/phpdot-line-' . bin2hex(random_bytes(6));
+    mkdir($dir, 0o700);
+
+    foreach (['composer.json', 'composer.lock'] as $file) {
+        file_put_contents("{$dir}/{$file}", output(['git', '-C', ROOT, 'show', "origin/{$line}:{$file}"]) . "\n");
+    }
+
+    exec('composer audit --locked --abandoned=ignore --format=json --no-plugins --no-interaction --working-dir=' . escapeshellarg($dir) . ' 2>/dev/null', $said);
+    $lock = manifest("{$dir}/composer.lock");
+    $locked = array_column([...$lock['packages'], ...$lock['packages-dev']], 'version', 'name');
+    array_map(unlink(...), ["{$dir}/composer.json", "{$dir}/composer.lock"]);
+    rmdir($dir);
+    $rows = [];
+
+    foreach (json_decode(implode("\n", $said), true, 512, JSON_THROW_ON_ERROR)['advisories'] as $package => $advisories) {
+        $rows[] = "| {$package} on the line {$line} | " . ltrim($locked[$package] ?? '', 'v') . ' | | ' . substr(min(array_column($advisories, 'reportedAt')), 0, 10)
+            . ' | security advisories: ' . count($advisories) . ", see https://packagist.org/packages/{$package}/advisories |";
+    }
+
+    return $rows;
+}
+
 $pulls = json_decode(
     output(['gh', 'pr', 'list', '--repo', 'phpdot/monorepo', '--state', 'open', '--base', 'next', '--author', 'app/dependabot', '--limit', '100', '--json', 'number,title,body,url,createdAt,headRefOid,headRefName']),
     true,
@@ -291,6 +338,12 @@ foreach ($pulls as $pull) {
     if (!str_contains(implode("\n", $rows) . "\n", "{$pull['url']} |\n")) {
         $rows[] = "| {$pull['title']} | | | " . substr($pull['createdAt'], 0, 10) . ' | ' . stateOf($pull) . ": {$pull['url']} |";
     }
+}
+
+$lines = array_values(array_filter(explode("\n", output([__DIR__ . '/supported-lines.sh']))));
+
+foreach ($lines as $position => $line) {
+    $rows = [...$rows, ...array_filter([notMergedUpwards($line, $lines[$position + 1] ?? null)]), ...advisoriesOn($line)];
 }
 
 $report = $rows === [] ? '' : "| | Ours | Latest | Behind since | Held by |\n|---|---|---|---|---|\n" . implode("\n", $rows) . "\n";

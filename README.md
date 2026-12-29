@@ -71,6 +71,7 @@ Every package in this monorepo is published as a read-only mirror at `github.com
   one out of the tree, installs it by itself and runs its tests, static analysis and code style.
 - Work is pushed to `next`. The pipeline checks the commit once, then moves `main` to it, so `main` only ever holds
   commits that passed. It is the development version of every package, `dev-main`, under the alias of the coming minor.
+  A released line is a branch of its own, `0.8`, reached the same way through `next-0.8`.
 - Each package's history is then split (`git subtree split`) and fast-forwarded to `phpdot/<name>`, with the original
   authors, dates and messages. No push to a mirror is ever forced: a refused one means the mirror has diverged.
 - Every tool, library, extension and service has an exact version here, and updates come as their own commits. A new
