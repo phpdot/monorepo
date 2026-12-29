@@ -65,4 +65,31 @@ final class WebSocketTest extends ServerTestCase
 
         fclose($socket);
     }
+
+    /**
+     * An exception nobody caught would end the worker, and with it every socket it holds: another page's stands here
+     * through one of each.
+     */
+    #[Test]
+    public function aSocketThatFailsTakesNobodyElseWithIt(): void
+    {
+        $other = $this->openWebSocket($this->port);
+        $opened = $this->openWebSocket($this->port, '/ws?fail=open');
+        [$opcode, $payload] = $this->readFrame($opened);
+
+        self::assertSame(0x88, $opcode, 'the one that failed to open is closed');
+        self::assertSame(1011, unpack('n', $payload)[1] ?? null, 'as a failure, which a page may try again');
+        fclose($opened);
+
+        $asked = $this->openWebSocket($this->port, '/ws?fail=close');
+        fwrite($asked, $this->encodeMaskedTextFrame('fail'));
+        fwrite($asked, $this->encodeMaskedTextFrame('again'));
+        self::assertSame('echo:again', $this->readTextFrame($asked), 'a message that failed leaves its socket');
+        fclose($asked);
+
+        usleep(200_000);
+        fwrite($other, $this->encodeMaskedTextFrame('still here'));
+        self::assertSame('echo:still here', $this->readTextFrame($other));
+        fclose($other);
+    }
 }

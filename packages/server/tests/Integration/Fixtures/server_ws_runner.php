@@ -7,6 +7,8 @@ declare(strict_types=1);
  * handler speaks PSR-15 + WebSocketHandlerInterface. Text frames echo back as
  * "echo:<data>"; binary frames (opcode 0x2) echo back raw as a binary frame.
  * Proves the WS upgrade + message round-trips on the WebSocket\Server master.
+ * What is asked to fail fails: an open on /ws?fail=open, a message "fail", the
+ * close of a socket opened on /ws?fail=close.
  * Launched as a child process by WebSocketTest; argv[1] = port.
  */
 
@@ -41,6 +43,9 @@ $handler = new class ($factory) implements RequestHandlerInterface, WebSocketHan
     /** @var array<int, Closure(string): bool> */
     private array $binarySenders = [];
 
+    /** @var array<int, bool> */
+    private array $failing = [];
+
     public function __construct(private readonly ResponseFactory $factory) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -57,6 +62,13 @@ $handler = new class ($factory) implements RequestHandlerInterface, WebSocketHan
         Closure $sendBinary,
         Closure $close,
     ): bool {
+        $fails = $request->getQueryParams()['fail'] ?? null;
+
+        if ($fails === 'open') {
+            throw new RuntimeException('The open failed.');
+        }
+
+        $this->failing[$fd] = $fails === 'close';
         $this->senders[$fd] = $send;
         $this->binarySenders[$fd] = $sendBinary;
 
@@ -71,12 +83,20 @@ $handler = new class ($factory) implements RequestHandlerInterface, WebSocketHan
             return;
         }
 
+        if ($data === 'fail') {
+            throw new RuntimeException('The message failed.');
+        }
+
         ($this->senders[$fd])('echo:' . $data);
     }
 
     public function handleWsClose(int $fd, int $code, string $reason): void
     {
         unset($this->senders[$fd], $this->binarySenders[$fd]);
+
+        if ($this->failing[$fd] ?? false) {
+            throw new RuntimeException('The close failed.');
+        }
     }
 };
 

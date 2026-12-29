@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Server\Http;
 
+use Closure;
 use PHPdot\Contracts\Server\SseHandlerInterface;
 use PHPdot\Contracts\Server\WebSocketHandlerInterface;
 use PHPdot\Contracts\Server\WorkerNumbersInterface;
@@ -171,19 +172,28 @@ final class HttpServer implements Transport, OnWorkerStartInterface, OnWorkerExi
             $ws = $master;
 
             $ws->on('open', function (WebSocketServer $server, SwooleRequest $req) use ($wsHandler, $requestConverter): void {
-                $psr = $requestConverter->toServerRequest($req);
                 $fd = $req->fd;
+                $accepted = false;
+                $code = WEBSOCKET_CLOSE_SERVER_ERROR;
 
-                $accepted = $wsHandler->handleWsOpen(
-                    $fd,
-                    $psr,
-                    static fn(string $data): bool => $server->push($fd, $data),
-                    static fn(string $data): bool => $server->push($fd, $data, WEBSOCKET_OPCODE_BINARY),
-                    static fn(int $code, string $reason): bool => $server->disconnect($fd, $code, $reason),
-                );
+                $this->guarded(static function () use ($server, $req, $fd, $wsHandler, $requestConverter, &$accepted, &$code): void {
+                    $accepted = $wsHandler->handleWsOpen(
+                        $fd,
+                        $requestConverter->toServerRequest($req),
+                        static fn(string $data): bool => $server->push($fd, $data),
+                        static fn(string $data): bool => $server->push($fd, $data, WEBSOCKET_OPCODE_BINARY),
+                        static fn(int $code, string $reason): bool => $server->disconnect($fd, $code, $reason),
+                    );
+                    $code = WEBSOCKET_CLOSE_NORMAL;
+                });
 
                 if (!$accepted) {
-                    $server->disconnect($fd);
+                    /**
+                     * A handler that refused may have closed it already, with a code of its own.
+                     */
+                    if ($server->isEstablished($fd)) {
+                        $server->disconnect($fd, $code);
+                    }
 
                     return;
                 }
@@ -191,7 +201,7 @@ final class HttpServer implements Transport, OnWorkerStartInterface, OnWorkerExi
                 $this->wsAcceptedFds[$fd] = true;
             });
 
-            $ws->on('message', static function (WebSocketServer $server, SwooleFrame $frame) use ($wsHandler): void {
+            $ws->on('message', function (WebSocketServer $server, SwooleFrame $frame) use ($wsHandler): void {
                 $fd = $frame->fd;
                 $data = $frame->data;
                 $opcode = $frame->opcode;
@@ -200,7 +210,7 @@ final class HttpServer implements Transport, OnWorkerStartInterface, OnWorkerExi
                     return;
                 }
 
-                $wsHandler->handleWsMessage($fd, $data, $opcode);
+                $this->guarded(static fn() => $wsHandler->handleWsMessage($fd, $data, $opcode));
             });
 
             $wsCloseHandler = function (SwooleServer $server, int $fd) use ($wsHandler): void {
@@ -214,7 +224,7 @@ final class HttpServer implements Transport, OnWorkerStartInterface, OnWorkerExi
                 }
 
                 if ($established) {
-                    $wsHandler->handleWsClose($fd, 1000, '');
+                    $this->guarded(static fn() => $wsHandler->handleWsClose($fd, 1000, ''));
                 }
             };
         }
@@ -333,6 +343,21 @@ final class HttpServer implements Transport, OnWorkerStartInterface, OnWorkerExi
             }
         });
 
+    }
+
+    /**
+     * Work of one socket. What escapes it is recorded and ends there: Swoole ends the whole worker for an exception
+     * nobody caught, and every other page it holds with it.
+     *
+     * @param Closure(): void $work
+     */
+    private function guarded(Closure $work): void
+    {
+        try {
+            $work();
+        } catch (Throwable $failure) {
+            new LastResort($this->container)->record($failure);
+        }
     }
 
     /**
