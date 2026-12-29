@@ -35,7 +35,7 @@ final class TranslatableDefinitions implements DefinitionsProviderInterface
 
         return [
             Translations::class => scoped(static fn(ContainerInterface $c): Translations => new Translations(self::connection($c, $id), $translatable)),
-            DatabaseLanguages::class => scoped(static fn(ContainerInterface $c): DatabaseLanguages => new DatabaseLanguages(self::connection($c, $id), $translatable, self::memory($c))),
+            DatabaseLanguages::class => scoped(static fn(ContainerInterface $c): DatabaseLanguages => new DatabaseLanguages(static fn(): DatabaseConnection => self::connection($c, $id), $translatable, self::memory($c))),
         ];
     }
 

@@ -105,6 +105,24 @@ final class StackTraceTest extends TestCase
     }
 
     #[Test]
+    public function noSourceIsReadUntilAFrameIsAskedForItsCode(): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'test_');
+
+        try {
+            file_put_contents($file, "<?php\nbefore();\n");
+            $frame = StackTrace::fromException(new \ErrorException('test', 0, E_ERROR, $file, 2))->frames[0];
+            file_put_contents($file, "<?php\nafter();\n");
+
+            self::assertSame('after();', $frame->codeSnippet[1]->code, 'the file is read when it is asked for');
+            file_put_contents($file, "<?php\nlater();\n");
+            self::assertSame('after();', $frame->codeSnippet[1]->code, 'and once');
+        } finally {
+            unlink($file);
+        }
+    }
+
+    #[Test]
     public function handlesUnknownFileInTrace(): void
     {
         $exception = new \RuntimeException('test');

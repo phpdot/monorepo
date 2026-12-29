@@ -23,7 +23,7 @@ final readonly class StackTrace
     ) {}
 
     /**
-     * Build a StackTrace from a Throwable, extracting code snippets.
+     * Build a StackTrace from a Throwable. The code around each frame is read only when somebody asks the frame for it.
      *
      * @param \Throwable $exception The exception to parse
      * @param int $contextLines Number of lines to show above and below the error line
@@ -63,7 +63,7 @@ final readonly class StackTrace
     }
 
     /**
-     * Build a single Frame with its surrounding code snippet.
+     * Build a single Frame, which reads its surrounding code when asked for it.
      *
      * @param string $file Absolute path of the frame's file
      * @param int $line Line number within that file
@@ -80,7 +80,6 @@ final readonly class StackTrace
         null|string $function,
         int $contextLines,
     ): Frame {
-        $snippet = self::extractCodeSnippet($file, $line, $contextLines);
         $isApplication = !str_contains($file, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR);
 
         return new Frame(
@@ -88,7 +87,7 @@ final readonly class StackTrace
             line: $line,
             class: $class,
             function: $function,
-            codeSnippet: $snippet,
+            codeSnippet: static fn(): array => self::extractCodeSnippet($file, $line, $contextLines),
             isApplication: $isApplication,
         );
     }

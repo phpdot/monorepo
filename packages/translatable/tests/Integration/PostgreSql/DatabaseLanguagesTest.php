@@ -14,6 +14,7 @@ namespace PHPdot\Translatable\Tests\Integration\PostgreSql;
 
 use Closure;
 use PHPdot\Contracts\Server\WorkerMemoryInterface;
+use PHPdot\Database\DatabaseConnection;
 use PHPdot\Translatable\DatabaseLanguages;
 use PHPdot\Translatable\Exception\TranslatableException;
 use PHPUnit\Framework\Attributes\Test;
@@ -71,11 +72,11 @@ final class DatabaseLanguagesTest extends TranslatableTestCase
         };
         $first = new DatabaseLanguages($this->db, $this->config, $memory)->supported();
         $this->db->update("UPDATE {$this->schema}.languages SET is_enabled = true WHERE code = 'fr'");
-        $held = new DatabaseLanguages($this->db, $this->config, $memory)->supported();
+        $held = new DatabaseLanguages(static fn(): never => self::fail('a held list asks for no connection'), $this->config, $memory)->supported();
         self::assertSame($first, $held);
 
         $memory->forget(DatabaseLanguages::HELD);
-        self::assertSame(['en', 'ar', 'fr'], new DatabaseLanguages($this->db, $this->config, $memory)->supported());
+        self::assertSame(['en', 'ar', 'fr'], new DatabaseLanguages(fn(): DatabaseConnection => $this->db, $this->config, $memory)->supported());
     }
 
     #[Test]

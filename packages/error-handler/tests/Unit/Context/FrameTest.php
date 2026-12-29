@@ -97,12 +97,18 @@ final class FrameTest extends TestCase
     }
 
     #[Test]
-    public function isReadonly(): void
+    public function nothingOfItCanBeChanged(): void
     {
         $frame = $this->makeFrame();
-        $ref = new \ReflectionClass($frame);
 
-        self::assertTrue($ref->isReadOnly());
+        foreach (new \ReflectionClass(Frame::class)->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            try {
+                $property->setValue($frame, $property->getValue($frame));
+                self::fail($property->getName() . ' was written');
+            } catch (\Error $refused) {
+                self::assertStringContainsString($property->getName(), $refused->getMessage());
+            }
+        }
     }
 
     #[Test]
