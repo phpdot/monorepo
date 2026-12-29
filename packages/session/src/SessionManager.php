@@ -58,8 +58,14 @@ final class SessionManager
                 return $this->createNew();
             }
 
-            if ($this->handler->exists($id->toString())) {
-                return $this->resume($id);
+            /**
+             * Asked for once: no serializer writes an empty text, so nothing read is no session, one that ran out as
+             * the question was asked included.
+             */
+            $raw = $this->handler->read($id->toString());
+
+            if ($raw !== '') {
+                return $this->resume($id, $raw);
             }
         }
 
@@ -192,17 +198,17 @@ final class SessionManager
     }
 
     /**
-     * Resume an existing session from the handler.
+     * Resume an existing session from what the handler has of it.
      *
      * @param SessionId $id
+     * @param string $raw
      *
      * @throws SessionExpiredException If the session has exceeded the idle timeout.
      *
      * @return Session
      */
-    private function resume(SessionId $id): Session
+    private function resume(SessionId $id, string $raw): Session
     {
-        $raw = $this->handler->read($id->toString());
         $payload = $this->serializer->decode($raw);
 
         $createdAt = \is_int($payload['created_at'] ?? null) ? $payload['created_at'] : time();

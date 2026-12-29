@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPdot\Session\Tests\Unit;
 
+use PHPdot\Contracts\Session\SessionHandlerInterface;
 use PHPdot\Session\Exception\SessionExpiredException;
 use PHPdot\Session\Handler\ArrayHandler;
 use PHPdot\Session\SessionConfig;
@@ -71,6 +72,40 @@ final class SessionManagerTest extends TestCase
 
         self::assertTrue($session->isStarted());
         self::assertNotSame($id, $session->id());
+    }
+
+    /**
+     * Two questions are two trips to the store for every request, and a session may run out between them.
+     */
+    #[Test]
+    public function aSessionIsAskedForOnce(): void
+    {
+        $kept = $this->manager->start(null);
+        $kept->set('user_id', 42);
+        $this->manager->save($kept);
+        $handler = $this->createMock(SessionHandlerInterface::class);
+        $handler->expects(self::once())->method('read')->with($kept->id())->willReturn($this->handler->read($kept->id()));
+        $handler->expects(self::never())->method('exists');
+
+        self::assertSame(42, new SessionManager($handler, $this->config)->start($kept->id())->get('user_id'));
+    }
+
+    #[Test]
+    public function anIdTheStoreHasNothingUnderIsNeverCarriedOn(): void
+    {
+        $id = SessionId::generate()->toString();
+        $this->handler->write($id, '', 60);
+
+        self::assertNotSame($id, $this->manager->start($id)->id());
+    }
+
+    #[Test]
+    public function aSessionWithNothingInItIsCarriedOn(): void
+    {
+        $empty = $this->manager->start(null);
+        $this->manager->save($empty);
+
+        self::assertSame($empty->id(), $this->manager->start($empty->id())->id());
     }
 
     #[Test]
