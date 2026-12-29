@@ -184,7 +184,7 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
         }
 
         $name = implode(' ', $patterns);
-        $kept = $this->cache->get(self::exposedKey($this->language));
+        $kept = $this->cache->get($this->exposedKey($this->language));
         $kept = is_array($kept) ? $kept : [];
 
         if (is_array($kept[$name] ?? null)) {
@@ -215,14 +215,17 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
             }
         }
 
-        $this->cache->set(self::exposedKey($this->language), [$name => $filtered] + $kept, $this->config->ttl);
+        $this->cache->set($this->exposedKey($this->language), [$name => $filtered] + $kept, $this->config->ttl);
 
         return $filtered;
     }
 
-    private static function exposedKey(string $language): string
+    /**
+     * The default language's words fill what the language itself lacks, so they are another answer when it is another.
+     */
+    private function exposedKey(string $language): string
     {
-        return 'i18n.exposed.' . $language;
+        return 'i18n.exposed.' . $this->languages->default() . '.' . $language;
     }
 
     /**
@@ -324,7 +327,7 @@ final class Translator implements MessageTranslatorInterface, LocaleAwareInterfa
          * What was picked for one language holds the default's words as well.
          */
         foreach ($this->languages->supported() as $lang) {
-            $this->cache->delete(self::exposedKey($lang));
+            $this->cache->delete($this->exposedKey($lang));
         }
 
         if ($language !== null) {

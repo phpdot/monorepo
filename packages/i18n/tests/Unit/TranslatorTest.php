@@ -364,6 +364,21 @@ final class TranslatorTest extends TestCase
     // --- exposed: prefix matching (no wildcards) ---
 
     #[Test]
+    public function exposedFillsFromTheDefaultLanguageOfNow(): void
+    {
+        $words = new ArrayLoader(['en' => ['js.a' => 'English'], 'ar' => ['js.a' => 'Arabic'], 'fr' => ['js.b' => 'French']]);
+        $asked = fn(string $default): array => (function () use ($words, $default): array {
+            $translator = $this->createTranslator($words, null, new I18nConfig(default: $default, supported: ['en', 'ar', 'fr']));
+            $translator->setLocale('fr');
+
+            return $translator->exposed(['js']);
+        })();
+
+        self::assertSame('English', $asked('en')['js.a'] ?? null);
+        self::assertSame('Arabic', $asked('ar')['js.a'] ?? null, 'over the same cache');
+    }
+
+    #[Test]
     public function exposedPrefixMatchesChildrenAndExact(): void
     {
         $translator = $this->createTranslator();
