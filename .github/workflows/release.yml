@@ -34,7 +34,15 @@ jobs:
         run: test "$PROJECTS" = true || { echo "::error::Tick the box once net5, inboxf and chat pass on this commit"; exit 1; }
         env:
           PROJECTS: ${{ inputs.projects }}
-      - uses: actions/create-github-app-token@v3.5.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          extensions: "false"
+      # Last, so that no other action runs with the token in reach.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app
         with:
           client-id: Iv23lidsuRaVOOikT8m8
@@ -42,13 +50,6 @@ jobs:
           owner: phpdot
           permission-contents: write
           permission-workflows: write
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-          token: ${{ steps.app.outputs.token }}
-      - uses: ./.github/actions/setup
-        with:
-          extensions: "false"
       - run: .github/scripts/release.sh "$VERSION"
         env:
           VERSION: ${{ inputs.version }}

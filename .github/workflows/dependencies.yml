@@ -21,7 +21,7 @@ jobs:
       pull-requests: read
       checks: read
     steps:
-      - uses: actions/create-github-app-token@v3.5.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app
         with:
           client-id: Iv23lidsuRaVOOikT8m8
@@ -30,7 +30,7 @@ jobs:
           repositories: monorepo
           permission-contents: write
           permission-workflows: write
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: next
           fetch-depth: 0
@@ -51,7 +51,7 @@ jobs:
       checks: read
       issues: write
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: next
       - uses: ./.github/actions/setup

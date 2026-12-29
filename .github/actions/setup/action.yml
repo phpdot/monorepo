@@ -17,12 +17,12 @@ runs:
 
     - if: inputs.extensions == 'true'
       id: built
-      uses: actions/cache@v6.1.0
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/php-extensions
         key: php-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/versions.env', '.github/scripts/build-extensions.sh') }}
 
-    - uses: shivammathur/setup-php@2.41.0
+    - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
       with:
         php-version: ${{ steps.versions.outputs.PHP_VERSION }}
         tools: composer:${{ steps.versions.outputs.COMPOSER_VERSION }}
@@ -36,7 +36,7 @@ runs:
       shell: bash
       run: .github/scripts/build-extensions.sh ~/php-extensions
 
-    - uses: actions/cache@v6.1.0
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/composer
         key: composer-${{ hashFiles('composer.lock') }}

@@ -511,8 +511,8 @@ $packages = match (true) {
     $asked['packages'] !== [] => array_values(array_unique($asked['packages'])),
     default => packages(),
 };
-$base = (string) realpath('/tmp') . '/phpdot-check';
-$lock = fopen("{$base}.lock", 'c');
+$base = (string) realpath('/tmp') . '/phpdot-check-' . posix_geteuid();
+$lock = fopen(sys_get_temp_dir() . '/phpdot-check.lock', 'c');
 
 if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
     stop('another bin/check is running; the two would share the databases.');
@@ -521,6 +521,13 @@ if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
 sameVersions();
 startServices($packages);
 passthru('rm -rf ' . escapeshellarg($base));
+
+/**
+ * Made here, for this user alone: /tmp is open to all, and a directory somebody else left under the name is refused.
+ */
+if (!mkdir($base, 0o700)) {
+    stop("{$base} could not be made.");
+}
 
 echo "\nthe packages, {$asked['jobs']} side by side\n";
 $failures = checkPackages(longestFirst($packages), $asked['jobs'], $base);

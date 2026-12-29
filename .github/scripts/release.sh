@@ -14,7 +14,11 @@ version=$1
 dry=${2:-}
 tag=v$version
 export GH_REPO=phpdot/monorepo
-if [ -n "${TOKEN:-}" ]; then export GH_TOKEN=$TOKEN; fi
+origin=origin
+if [ -n "${TOKEN:-}" ]; then
+  export GH_TOKEN=$TOKEN
+  origin=https://x-access-token:$TOKEN@github.com/$GH_REPO.git
+fi
 export GIT_AUTHOR_NAME="Omar Hamdan" GIT_AUTHOR_EMAIL="omar@phpdot.com"
 export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
 
@@ -72,7 +76,7 @@ fi
 .github/scripts/mirrors.sh tag "$commit" "$tag" "$previous"
 
 if ! git rev-parse --verify --quiet "refs/tags/$tag" > /dev/null; then
-  git push origin "$commit:refs/tags/$tag"
+  git push --quiet "$origin" "$commit:refs/tags/$tag"
 fi
 
 gh release edit "$tag" --draft=false --latest
@@ -83,6 +87,6 @@ if [ "$patch" = 0 ]; then
     git checkout --quiet --detach origin/next
     bin/line "$next"
     git commit --quiet --all -m "Open the $next line: dev-main is $next.x-dev and every phpdot constraint follows"
-    git push origin HEAD:refs/heads/next
+    git push --quiet "$origin" HEAD:refs/heads/next
   fi
 fi
