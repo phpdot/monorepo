@@ -1,10 +1,51 @@
+# Every update waits three days, arrives as a pull request on `next`, and is merged by dependencies.yml once its
+# pipeline passed. Composer only moves the lock: a version outside a constraint is raised by a person.
 version: 2
 updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
   - package-ecosystem: composer
     directory: /
+    target-branch: next
     schedule:
-      interval: weekly
+      interval: daily
+    cooldown:
+      default-days: 3
+    versioning-strategy: lockfile-only
+    groups:
+      tools:
+        patterns:
+          - phpstan/*
+          - friendsofphp/php-cs-fixer
+          - phpunit/*
+          - swoole/ide-helper
+      libraries:
+        patterns: ["*"]
+        exclude-patterns:
+          - phpstan/*
+          - friendsofphp/php-cs-fixer
+          - phpunit/*
+          - swoole/ide-helper
+
+  # A major is left out of the groups below, so it comes as a pull request of its own, which is never merged by itself.
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/setup]
+    target-branch: next
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: next
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 3
+    groups:
+      services:
+        patterns: ["*"]
+        update-types: [minor, patch]

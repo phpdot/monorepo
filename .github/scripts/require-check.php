@@ -14,7 +14,7 @@ declare(strict_types=1);
  * What it checks (deliberately one-directional — only the mirror-fatal
  * direction):
  *  - every `use` import in packages/<name>/src resolving to a phpdot package or
- *    an installed vendor package must be declared in that package's require;
+ *    a package of the root lock must be declared in that package's require;
  *  - `Swoole\*` imports require ext-swoole, `MongoDB\Driver\*` ext-mongodb,
  *    `Composer\*` composer-runtime-api (or composer/composer);
  *  - a curated set of extension function families (mb_*, curl_*, openssl_*,
@@ -34,6 +34,8 @@ declare(strict_types=1);
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
  */
+
+require __DIR__ . '/lib.php';
 
 $root = dirname(__DIR__, 2);
 
@@ -57,13 +59,8 @@ function buildPrefixMap(string $root): array
         }
     }
 
-    $installed = json_decode(
-        (string) file_get_contents("$root/vendor/composer/installed.json"),
-        true,
-        512,
-        JSON_THROW_ON_ERROR,
-    );
-    foreach ($installed['packages'] ?? [] as $pkg) {
+    $lock = manifest("$root/composer.lock");
+    foreach ([...$lock['packages'], ...$lock['packages-dev']] as $pkg) {
         foreach ($pkg['autoload']['psr-4'] ?? [] as $prefix => $dir) {
             $map[$prefix][] = $pkg['name'];
         }
@@ -223,4 +220,3 @@ if ($failures !== []) {
     exit(1);
 }
 
-echo "dependency hygiene: every package's src imports are covered by its own require block\n";

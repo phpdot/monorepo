@@ -1,0 +1,56 @@
+name: Release
+
+run-name: Release ${{ inputs.version }}
+
+# Runs no tests: the commit passed on its way to `main`. Running it again for the same version finishes what is left.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "X.Y.Z, on the line in development"
+        required: true
+        type: string
+      projects:
+        description: "net5, inboxf and chat pass on this commit"
+        required: true
+        type: boolean
+
+concurrency:
+  group: release
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: The projects pass on this commit
+        run: test "$PROJECTS" = true || { echo "::error::Tick the box once net5, inboxf and chat pass on this commit"; exit 1; }
+        env:
+          PROJECTS: ${{ inputs.projects }}
+      - uses: actions/create-github-app-token@v3.5.0
+        id: app
+        with:
+          client-id: Iv23lidsuRaVOOikT8m8
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: phpdot
+          permission-contents: write
+          permission-workflows: write
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - uses: ./.github/actions/setup
+        with:
+          extensions: "false"
+      - run: .github/scripts/release.sh "$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}
+          TOKEN: ${{ steps.app.outputs.token }}
+          CHECKS_TOKEN: ${{ github.token }}

@@ -1,0 +1,63 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Put the whole tree on a line: every branch alias, every phpdot constraint and every README table.
+ *
+ *   bin/line 0.9
+ *
+ * `main` is always the line after the last release. Its alias, `dev-main` as `0.9.x-dev`, is what lets a `^0.9`
+ * constraint find the packages in development before 0.9.0 exists.
+ *
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
+require __DIR__ . '/../.github/scripts/lib.php';
+
+$line = $argv[1] ?? '';
+
+if ($argc !== 2 || preg_match('/^(0|[1-9]\d*)\.(0|[1-9]\d*)$/', $line) !== 1) {
+    fwrite(STDERR, "Usage: bin/line 0.9\n");
+    exit(2);
+}
+
+$expected = constraintOf($line);
+
+foreach ([ROOT . '/composer.json', ...array_map(static fn(string $package): string => ROOT . "/packages/{$package}/composer.json", packages())] as $file) {
+    $before = (string) file_get_contents($file);
+    $manifest = json_decode($before, false, 512, JSON_THROW_ON_ERROR);
+
+    if (!isset($manifest->extra)) {
+        $entries = (array) $manifest;
+        $at = (int) array_search('config', array_keys($entries), true) ?: count($entries);
+        $manifest = (object) [...array_slice($entries, 0, $at), 'extra' => new stdClass(), ...array_slice($entries, $at)];
+    }
+
+    $manifest->extra->{'branch-alias'} = (object) ['dev-main' => "{$line}.x-dev"];
+
+    foreach (['require', 'require-dev'] as $block) {
+        foreach ((array) ($manifest->{$block} ?? []) as $name => $constraint) {
+            if (str_starts_with($name, 'phpdot/')) {
+                $manifest->{$block}->{$name} = $expected;
+            }
+        }
+    }
+
+    $after = json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+
+    if ($after !== $before) {
+        file_put_contents($file, $after);
+    }
+}
+
+passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../.github/scripts/readme-requirements-check.php') . ' --write', $tables);
+passthru('composer --working-dir=' . escapeshellarg(ROOT) . ' update --lock --no-install --no-interaction --quiet', $lock);
+
+if ($tables !== 0 || $lock !== 0) {
+    exit(1);
+}
+
+echo "everything is on {$line}: dev-main is {$line}.x-dev, phpdot packages require {$expected}\n";

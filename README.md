@@ -5,7 +5,7 @@ read-only per-package mirrors.
 
 ## Packages
 
-The 53 packages in this monorepo, each published as a read-only mirror at `github.com/phpdot/<name>`:
+Every package in this monorepo is published as a read-only mirror at `github.com/phpdot/<name>`:
 
 | Package | Description |
 |---|---|
@@ -29,6 +29,7 @@ The 53 packages in this monorepo, each published as a read-only mirror at `githu
 | [`phpdot/event-outbox`](packages/event-outbox) | Reliable background listeners for phpdot/event: publications recorded in the caller's transaction, relayed, and run once with retries. |
 | [`phpdot/filesystem`](packages/filesystem) | Coroutine-safe, PSR-native file storage for the PHPdot ecosystem: local and S3-compatible (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces) over a PSR-18 + SigV4 client, with typed streams, resumable chunked uploads and first-class progress. |
 | [`phpdot/http`](packages/http) | PSR-7 HTTP messages, responses, and uploads for modern PHP. |
+| [`phpdot/http-client`](packages/http-client) | The application's outbound PSR-18 HTTP client for the PHPdot ecosystem: symfony/http-client with a connect, an idle and a total timeout from config. |
 | [`phpdot/http-middleware`](packages/http-middleware) | PSR-15 middlewares for PHPdot. |
 | [`phpdot/iam`](packages/iam) | Identity and access management for the PHPdot ecosystem — staged policy-driven authentication, typed permissions, and policy-class authorization. No policy engine, no DSL. |
 | [`phpdot/i18n`](packages/i18n) | Internationalization with ICU MessageFormat, pluggable loaders, PSR-16 caching. |
@@ -66,37 +67,43 @@ The 53 packages in this monorepo, each published as a read-only mirror at `githu
 
 ## How it works
 
-- Packages live in `packages/<name>/`, each a complete Composer package.
-- One vendor, one PHPStan (level 10 + strict), one code style, one test run for the whole tree.
-- On every green push to `main`, CI splits each package's history (`git subtree split`) and
-  fast-forwards it to `phpdot/<name>` — original authors, dates, and messages intact. Mirror pushes
-  are never forced: a rejected push means divergence and fails loudly instead of overwriting.
-- Minors stamp every package, patches tag only what changed, and published tags are immutable.
-  Publishing is impossible unless all gates pass.
-- The split matrix is derived from the tree on every run — a package cannot be silently left out.
+- Packages live in `packages/<name>/`, each a complete Composer package that also stands alone: `bin/check` copies each
+  one out of the tree, installs it by itself and runs its tests, static analysis and code style.
+- Work is pushed to `next`. The pipeline checks the commit once, then moves `main` to it, so `main` only ever holds
+  commits that passed. It is the development version of every package, `dev-main`, under the alias of the coming minor.
+- Each package's history is then split (`git subtree split`) and fast-forwarded to `phpdot/<name>`, with the original
+  authors, dates and messages. No push to a mirror is ever forced: a refused one means the mirror has diverged.
+- Every tool, library, extension and service has an exact version here, and updates come as their own commits. A new
+  version somewhere else never changes the result of a commit.
 
 ## Adding a package
 
-1. Create the empty mirror repo `phpdot/<name>` — the phpdot-splitter GitHub App's org-wide
-   install covers it automatically; add the sole-pusher ruleset so only the App can push.
-2. Add `packages/<name>/` (with `composer.json`, `src/`, `tests/`, `LICENSE`, `README.md`) and map
-   it in the root `composer.json` (`autoload`, `autoload-dev`, `replace`) — the manifest gate fails
-   otherwise.
-3. Merge to `main` — CI populates the mirror on the next push.
+1. Create the empty mirror repository `phpdot/<name>`: public, no README, no license, with the two rulesets every mirror
+   has (`immutable-tags`, `sole-pusher-main`). The pipeline names a mirror that is missing.
+2. Add `packages/<name>/` with the files `bin/check --fast` asks for, and map it in the root `composer.json`
+   (`autoload`, `autoload-dev`, `replace`). A dependency new to the tree goes into the root `composer.json` too, which
+   is what locks its version.
+3. Run `bin/check <name>`, then push to `next`. The mirror is filled by the first pipeline that passes.
+4. Submit the mirror to Packagist, once.
 
 ## Development
 
 ```bash
-docker compose up -d   # mysql, postgres, mongodb, redis, rabbitmq, minio — the integration suites
 composer install
-composer check         # phpunit + phpstan + php-cs-fixer, whole tree
+git config core.hooksPath .githooks   # once per clone: bin/check --fast before every push
+
+bin/check redis iam    # these packages
+bin/check              # every package, exactly as the pipeline does
+bin/check --fast       # only the tree: manifests, README tables, declared dependencies
+
+bin/link ~/www/project              # the project's vendor/phpdot/* become links to this tree
+bin/link ~/www/project --rollback   # and back to the versions of its composer.lock
 ```
 
-The compose stack is required for a full `composer check`: the root phpunit.xml sets
-`failOnSkipped`, so an unreachable service fails the run instead of silently skipping its
-integration suite. Host ports are shifted off the local defaults, except postgres (mysql 3307, postgres 5432,
-redis 6380, rabbitmq 5673, mongodb 27018, minio 9002) and the root phpunit.xml points the
-suites at them; override per service with the `*_PORT`/`*_HOST` env vars.
+`bin/check` starts the services the packages need from `docker-compose.yml`. They listen on 127.0.0.1, on ports shifted
+off the usual ones (mysql 3307, postgres 5433, redis 6380, rabbitmq 5673, mongodb 27018, mailpit 1026, minio 9002); the
+variable of a service moves it, as in `REDIS_PORT=16380 bin/check`. A test that skips because its service is missing is
+a failure. PHP, the extensions and Composer have to be at the versions in `.github/versions.env`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the conventions and for how releases are cut.
 

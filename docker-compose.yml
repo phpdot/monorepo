@@ -1,11 +1,17 @@
-# Test services. Host ports avoid the usual local defaults.
-# Run: docker compose up -d && composer test
+# Test services for bin/check, which starts the ones its packages need.
+#
+# Host ports avoid the usual local defaults and bind to the loopback address only: a port another
+# program holds then fails the start, instead of that program answering the suites in place of the
+# container. A port that is taken is moved with its variable, which bin/check reads as well:
+# REDIS_PORT=16380 bin/check
+#
+# Versions are exact, so that a new image never changes the result of a commit; Dependabot raises them.
 
 services:
   mysql:
-    image: mysql:9
+    image: mysql:9.7.1
     ports:
-      - "3307:3306"
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: phpdot_test
@@ -16,24 +22,24 @@ services:
       retries: 30
 
   postgres:
-    image: postgres:17
+    image: postgres:18.7
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${PG_PORT:-5433}:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: phpdot_test
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d phpdot_test"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d phpdot_test"]
       interval: 5s
       timeout: 3s
       retries: 30
 
   rabbitmq:
-    image: rabbitmq:4-management
+    image: rabbitmq:4.3.2-management
     ports:
-      - "5673:5672"
-      - "15673:15672"
+      - "127.0.0.1:${RABBITMQ_PORT:-5673}:5672"
+      - "127.0.0.1:${RABBITMQ_HTTP_PORT:-15673}:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
@@ -41,13 +47,13 @@ services:
       retries: 30
 
   mongodb:
-    image: mongo:8.2
+    image: mongo:8.2.12
     # single-node replica set so transaction tests work
     command: ["mongod", "--replSet", "rs0", "--port", "27018", "--bind_ip_all"]
     ports:
-      - "27018:27018"
+      - "127.0.0.1:${MONGO_PORT:-27018}:27018"
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --port 27018 --quiet --eval \"try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27018'}]}).ok }\""]
+      test: ["CMD-SHELL", "mongosh --port 27018 --quiet --eval \"try { rs.status() } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27018'}]}) } quit(db.hello().isWritablePrimary ? 0 : 1)\""]
       interval: 5s
       timeout: 10s
       retries: 30
@@ -55,10 +61,10 @@ services:
   # SMTP catcher for the mail package's delivery tests: messages are sent to
   # the SMTP port and asserted back through the REST API.
   mailpit:
-    image: axllent/mailpit:v1.31
+    image: axllent/mailpit:v1.31.0
     ports:
-      - "1026:1025"
-      - "8026:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1026}:1025"
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:-8026}:8025"
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8025/readyz"]
       interval: 5s
@@ -66,9 +72,9 @@ services:
       retries: 30
 
   redis:
-    image: redis:8
+    image: redis:8.8.0
     ports:
-      - "6380:6379"
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -78,10 +84,10 @@ services:
   # Passworded twin for the redis package's authentication tests — the main
   # redis stays open so every other suite connects without credentials.
   redis-auth:
-    image: redis:8
+    image: redis:8.8.0
     command: ["redis-server", "--requirepass", "phpdot-secret"]
     ports:
-      - "6381:6379"
+      - "127.0.0.1:${REDIS_AUTH_PORT:-6381}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "phpdot-secret", "ping"]
       interval: 5s
@@ -93,8 +99,8 @@ services:
     image: quay.io/minio/minio
     command: ["server", "/data", "--console-address", ":9001"]
     ports:
-      - "9002:9000"
-      - "9003:9001"
+      - "127.0.0.1:${MINIO_PORT:-9002}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9003}:9001"
     environment:
       MINIO_ROOT_USER: phpdot
       MINIO_ROOT_PASSWORD: phpdot-secret

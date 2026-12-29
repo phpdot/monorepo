@@ -1,0 +1,62 @@
+name: Dependencies
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: dependencies
+
+permissions:
+  contents: read
+
+jobs:
+  # The App's token, so that the push starts the pipeline: a push with the workflow's own token starts nothing.
+  merge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    steps:
+      - uses: actions/create-github-app-token@v3.5.0
+        id: app
+        with:
+          client-id: Iv23lidsuRaVOOikT8m8
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: phpdot
+          repositories: monorepo
+          permission-contents: write
+          permission-workflows: write
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: next
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - run: .github/scripts/merge-dependencies.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Reported whatever happened to the merge: a broken job is one more way to fall behind without noticing.
+  report:
+    needs: merge
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: next
+      - uses: ./.github/actions/setup
+        with:
+          extensions: "false"
+      - run: php .github/scripts/freshness.php --issue
+        env:
+          GH_TOKEN: ${{ github.token }}

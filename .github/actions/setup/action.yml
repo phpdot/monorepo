@@ -1,0 +1,43 @@
+name: PHP and its extensions
+description: >-
+  Installs PHP, Composer and the extensions at the versions of .github/versions.env, the same ones bin/check asks for
+  on a developer's machine.
+
+inputs:
+  extensions:
+    description: Whether to install the extensions the packages are tested with
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - id: versions
+      shell: bash
+      run: cat .github/versions.env >> "$GITHUB_OUTPUT"
+
+    - if: inputs.extensions == 'true'
+      id: built
+      uses: actions/cache@v6.1.0
+      with:
+        path: ~/php-extensions
+        key: php-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/versions.env', '.github/scripts/build-extensions.sh') }}
+
+    - uses: shivammathur/setup-php@2.41.0
+      with:
+        php-version: ${{ steps.versions.outputs.PHP_VERSION }}
+        tools: composer:${{ steps.versions.outputs.COMPOSER_VERSION }}
+        extensions: ${{ inputs.extensions == 'true' && 'apcu, pdo_mysql, pdo_pgsql, pdo_sqlite, msgpack, sockets, intl, gd, tidy, zip, :mongodb, :redis, :swoole' || 'mbstring' }}
+        ini-values: apc.enable_cli=1
+        coverage: none
+      env:
+        COMPOSER_TOKEN: ${{ github.token }}
+
+    - if: inputs.extensions == 'true'
+      shell: bash
+      run: .github/scripts/build-extensions.sh ~/php-extensions
+
+    - uses: actions/cache@v6.1.0
+      with:
+        path: ~/.cache/composer
+        key: composer-${{ hashFiles('composer.lock') }}
+        restore-keys: composer-

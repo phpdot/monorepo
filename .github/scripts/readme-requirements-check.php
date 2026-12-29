@@ -3,104 +3,64 @@
 declare(strict_types=1);
 
 /**
- * README Requirements-table drift gate.
+ * The Requirements table of every package README, generated from the package's composer.json.
  *
- * Every package README carries a Requirements table that mirrors its
- * composer.json require block — the table is what a mirror consumer reads
- * before installing, so a stale row misdocuments the package's real
- * platform contract. This script parses each table and fails when a row's
- * constraint disagrees with composer.json, when a require entry is missing
- * from the table, or when the table names a dependency the manifest no
- * longer requires.
+ *   php .github/scripts/readme-requirements-check.php           fails when a table is not what the manifest says
+ *   php .github/scripts/readme-requirements-check.php --write   writes the tables
  *
- * Prose rows that name no real package (e.g. env's "Composer dependencies —
- * none") are ignored, as is the "PHP" row's spelling; constraints compare
- * after normalizing backticks, escaped pipes, and surrounding whitespace.
+ * The table is what a reader of the mirror sees before installing. Only the first table under `## Requirements` is
+ * generated; a reason or a note about a requirement goes in the text under it, which is never touched.
  *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
  */
 
-$root = dirname(__DIR__, 2);
-$failures = [];
+require __DIR__ . '/lib.php';
 
 /**
- * Normalize a table cell or constraint for comparison.
- *
- * @param string $value
- *
- * @return string
+ * @param array<string, string> $require
  */
-function normalize(string $value): string
+function table(array $require): string
 {
-    $value = str_replace(['`', '\\|\\|', '\\|'], ['', '||', '|'], $value);
-    $value = (string) preg_replace('/\s+—.*$/u', '', $value);
-    $value = (string) preg_replace('/\s+/', ' ', $value);
+    $rows = ['| Requirement | Constraint |', '|---|---|'];
 
-    return trim($value);
+    foreach (['php' => $require['php'] ?? ''] + $require as $name => $constraint) {
+        $shown = str_replace(['>=', '|'], ['>= ', '\\|'], $constraint);
+        $rows[] = $name === 'php' ? "| PHP | `{$shown}` |" : "| `{$name}` | `{$shown}` |";
+    }
+
+    return implode("\n", $rows) . "\n";
 }
 
-foreach (glob("$root/packages/*/composer.json") ?: [] as $manifest) {
-    $dir = dirname($manifest);
-    $package = basename($dir);
-    $readme = "$dir/README.md";
+$write = ($argv[1] ?? '') === '--write';
+$problems = [];
 
-    if (!is_file($readme)) {
-        $failures[] = "$package: README.md missing";
+foreach (packages() as $package) {
+    $file = ROOT . "/packages/{$package}/README.md";
+    $readme = is_file($file) ? (string) file_get_contents($file) : '';
+    $section = '/^(## Requirements\n(?:(?!## |\|).*\n)*)((?:\|.*\n)+)/m';
+
+    if (preg_match($section, $readme, $found, PREG_OFFSET_CAPTURE) !== 1) {
+        $problems[] = "{$package}: README.md has no table under '## Requirements'";
         continue;
     }
 
-    $data = json_decode((string) file_get_contents($manifest), true, 8, JSON_THROW_ON_ERROR);
-    $require = $data['require'] ?? [];
-    $suggest = $data['suggest'] ?? [];
-    $contents = (string) file_get_contents($readme);
+    [$present, $at] = $found[2];
+    $generated = table(packageManifest($package)['require'] ?? []);
 
-    if (preg_match('/## Requirements\n(.*?)(\n## |\z)/s', $contents, $m) !== 1) {
-        $failures[] = "$package: README has no Requirements section";
+    if ($present === $generated) {
         continue;
     }
 
-    $documented = [];
-    foreach (explode("\n", $m[1]) as $line) {
-        if (preg_match('/^\|\s*(.+?)\s*\|\s*(.+?)\s*\|$/', $line, $row) !== 1) {
-            continue;
-        }
-        $name = normalize($row[1]);
-        if ($name === 'Requirement' || str_starts_with($name, '--')) {
-            continue;
-        }
-        if (strcasecmp($name, 'php') === 0) {
-            $name = 'php';
-        }
-        if (!str_contains($name, '/') && !str_starts_with($name, 'ext-') && !str_starts_with($name, 'composer-') && $name !== 'php') {
-            continue;
-        }
-        $documented[$name] = normalize($row[2]);
+    if ($write) {
+        file_put_contents($file, substr_replace($readme, $generated, $at, strlen($present)));
+        continue;
     }
 
-    foreach ($require as $dep => $constraint) {
-        if (!isset($documented[$dep])) {
-            $failures[] = "$package: require has $dep \"$constraint\" but the README table lacks it";
-            continue;
-        }
-        if (str_replace(' ', '', normalize($documented[$dep])) !== str_replace(' ', '', normalize($constraint))) {
-            $failures[] = "$package: README documents $dep \"{$documented[$dep]}\" but composer.json requires \"$constraint\"";
-        }
-    }
-
-    foreach (array_keys($documented) as $dep) {
-        if (!array_key_exists($dep, $require) && !array_key_exists($dep, $suggest)) {
-            $failures[] = "$package: README table documents $dep, which is in neither require nor suggest";
-        }
-    }
+    $problems[] = "{$package}: the Requirements table is not what composer.json says";
 }
 
-if ($failures !== []) {
-    fwrite(STDERR, "README Requirements tables out of sync with composer.json:\n");
-    foreach ($failures as $failure) {
-        fwrite(STDERR, "  $failure\n");
-    }
+if ($problems !== []) {
+    echo implode("\n", $problems), "\nwrite the tables with: php .github/scripts/readme-requirements-check.php --write\n";
     exit(1);
 }
-
-echo "README Requirements tables match every package's composer.json require block\n";

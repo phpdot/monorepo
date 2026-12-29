@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#
+# The checks that need no install and no services, before a push. Enabled once per clone:
+#
+#   git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/bin/check" --fast

@@ -1,0 +1,84 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Work on the packages from inside a project: its `vendor/phpdot/*` become links to this tree.
+ *
+ *   bin/link ~/www/net5              link every phpdot package the project has installed
+ *   bin/link ~/www/net5 --rollback   put the versions of its composer.lock back
+ *
+ * Only `vendor/` changes, never the project's composer.json or composer.lock, so nothing of it can be committed. A
+ * `composer install` or `update` in the project may put a locked version back in place of a link; link again after it.
+ *
+ * @author Omar Hamdan <omar@phpdot.com>
+ * @license MIT
+ */
+
+require __DIR__ . '/../.github/scripts/lib.php';
+
+/**
+ * Remove an installed package; of a link only the link itself, never what it points to.
+ */
+function remove(string $path): void
+{
+    if (is_link($path)) {
+        unlink($path);
+
+        return;
+    }
+
+    foreach (new FilesystemIterator($path, FilesystemIterator::SKIP_DOTS) as $entry) {
+        $entry->isDir() || $entry->isLink() ? remove($entry->getPathname()) : unlink($entry->getPathname());
+    }
+
+    rmdir($path);
+}
+
+function composer(string $project, string ...$arguments): void
+{
+    passthru(implode(' ', array_map(escapeshellarg(...), ['composer', "--working-dir={$project}", '--no-interaction', ...$arguments])), $code);
+
+    if ($code !== 0) {
+        exit($code);
+    }
+}
+
+$arguments = array_slice($argv, 1);
+$rollback = in_array('--rollback', $arguments, true);
+$given = array_values(array_diff($arguments, ['--rollback']));
+$project = count($given) === 1 ? realpath($given[0]) : false;
+
+if ($project === false || !is_file("{$project}/composer.lock")) {
+    fwrite(STDERR, "Usage: bin/link <project with a composer.lock> [--rollback]\n");
+    exit(2);
+}
+
+$changed = 0;
+
+foreach (packages() as $package) {
+    $installed = "{$project}/vendor/phpdot/{$package}";
+    $source = (string) realpath(ROOT . "/packages/{$package}");
+    $linked = is_link($installed) && realpath($installed) === $source;
+
+    if ($linked !== $rollback || !file_exists($installed) && !is_link($installed)) {
+        continue;
+    }
+
+    remove($installed);
+    $changed++;
+
+    if (!$rollback) {
+        symlink($source, $installed);
+    }
+}
+
+if ($rollback) {
+    composer($project, 'install');
+    echo "{$changed} packages are back at the versions of composer.lock\n";
+    exit(0);
+}
+
+composer($project, 'dump-autoload');
+echo "{$changed} packages are linked to ", realpath(ROOT), "\n";
