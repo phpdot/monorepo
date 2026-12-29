@@ -11,8 +11,8 @@ on:
         description: "X.Y.0 from main, or the next X.Y.Z of a supported line"
         required: true
         type: string
-      projects:
-        description: "net5, inboxf and chat pass on this commit"
+      decided:
+        description: "I decided to release this commit"
         required: true
         type: boolean
 
@@ -31,10 +31,10 @@ jobs:
       contents: read
       checks: read
     steps:
-      - name: The projects pass on this commit
-        run: test "$PROJECTS" = true || { echo "::error::Tick the box once net5, inboxf and chat pass on this commit"; exit 1; }
+      - name: Somebody decided to release this commit
+        run: test "$DECIDED" = true || { echo "::error::Nothing is released before somebody decided it; tick the box"; exit 1; }
         env:
-          PROJECTS: ${{ inputs.projects }}
+          DECIDED: ${{ inputs.decided }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

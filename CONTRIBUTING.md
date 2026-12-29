@@ -34,6 +34,8 @@ REDIS_PORT=16380
 - **`PHP_INI_SCAN_DIR`** is needed only when your own PHP has another version of an extension and must keep it. Build the
   pinned one with the same script (`mongodb`, `redis`, `swoole`), copy the ini files of your PHP into a directory of
   their own, and name the built file there: `extension=/home/you/.local/share/phpdot-check/mongodb-2.6.0.so`.
+- **`PHPRC`** is needed when it is your `php.ini` itself that loads that extension, because PHP keeps the first one it
+  meets. It names a directory with a copy of the `php.ini` that leaves the line out.
 
 The versions `MONGODB_LEGACY_*` are frozen. They are the last extension, library and server of the generation that
 speaks to MongoDB 3.6, so neither Dependabot nor the report of what is behind says anything of them.
@@ -102,7 +104,8 @@ One version number spans the whole framework: there are no per-package versions.
 ### Cutting a release
 
 A release is the workflow **Release** (`.github/workflows/release.yml`), started by hand on `main` with the version and
-with the box that says the projects pass on this commit. The version says the line: `0.9.0` is the head of `main`,
+with the box that says you decided to release this commit. Try the projects that use the packages on it first: a break
+they show costs a commit before the release, and another release after it. The version says the line: `0.9.0` is the head of `main`,
 `0.8.1` the head of `0.8`. It runs no tests, because the commit passed before it reached its line. It refuses a version
 that is not the next one on its line, a line that is not supported any more, a commit without a successful `result`, and
 mirrors that are not at that commit yet. Then it tags the mirrors, the monorepo last, and publishes the GitHub release.
@@ -139,8 +142,8 @@ then on every line works as `main` does, with the same pipeline and the same com
   downwards; the pipeline refuses a commit whose manifests are on another line.
 - **Supported** are the two newest released lines. An older one keeps its branch and its tags, and gets no release.
 - **Its dependencies** stay as they were locked. Dependabot serves `next` only.
-- **The daily report** lists a supported line with commits the line above lacks, and a locked version with a security
-  advisory.
+- **The daily report** lists a supported line with commits the line above lacks, and a version that `next` or a
+  supported line has locked and that has a security advisory.
 
 Only a release opens a line. One that stopped while it did so is finished by running it again, and the line has no patch
 before that.
@@ -154,7 +157,8 @@ following line after a minor, and `bin/check --fast` fails when one manifest is 
 
 Versions are exact: Composer packages in `composer.lock`, service images in `docker-compose.yml`, actions in the
 workflows, and PHP, Composer and the extensions in `.github/versions.env`. Dependabot proposes updates on `next` once
-they are three days old, and `.github/workflows/dependencies.yml` merges each day the ones that passed. An update that
+they are three days old, and `.github/workflows/dependencies.yml` merges each day the ones that passed. A security
+update does not wait three days. GitHub opens it on `main`, and the same workflow merges it into `next`. An update that
 fails stays open and stops nobody. A major never enters by itself. What is behind, and why, is in the issue
 "Dependencies behind"; `.github/versions.env` and the image the workflows run on are raised by hand.
 
