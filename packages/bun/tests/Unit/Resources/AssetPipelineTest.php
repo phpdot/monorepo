@@ -211,6 +211,16 @@ final class AssetPipelineTest extends TestCase
         self::assertSame('/build/js/app-CC.js', $pipeline->manifest()->js('/resources/app.ts'));
         $write('app-DD', time());
         self::assertSame('/build/js/app-DD.js', $pipeline->manifest()->js('/resources/app.ts'), 'written again within the second');
+
+        /**
+         * Nobody asks again before the file is old enough to be known by its time.
+         */
+        $at = time() - 1;
+        $write('app-EE', $at);
+        self::assertSame('/build/js/app-EE.js', $pipeline->manifest()->js('/resources/app.ts'));
+        $write('app-FF', $at);
+        sleep(1);
+        self::assertSame('/build/js/app-FF.js', $pipeline->manifest()->js('/resources/app.ts'), 'written within the second it was read in');
     }
 
     #[Test]

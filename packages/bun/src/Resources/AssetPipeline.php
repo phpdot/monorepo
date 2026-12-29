@@ -134,12 +134,14 @@ final class AssetPipeline
         clearstatcache(true, $path);
         $written = is_file($path) ? fileinode($path) . ' ' . filemtime($path) . ' ' . filesize($path) : '';
 
-        /**
-         * A file is dated to the second: one this young may be written again without looking any different.
-         */
-        if ($this->manifest === null || $written === '' || $written !== $this->written || time() - (int) filemtime($path) < 2) {
+        if ($this->manifest === null || $written === '' || $written !== $this->written) {
+            /**
+             * A file is dated to the second: one read this young may be written again without looking any different, so
+             * what was read of it is not taken for it at the next asking.
+             */
+            $isYoung = $written !== '' && time() - (int) filemtime($path) < 2;
             $this->manifest = new Manifest($path, $this->config->assetPrefix(), $this->config->resourcesDir);
-            $this->written = $written;
+            $this->written = $isYoung ? '' : $written;
         }
 
         return $this->manifest;
