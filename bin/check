@@ -44,6 +44,7 @@ const SERVICES = [
     'routing-rt' => ['redis'],
     'scheduler' => ['mysql', 'postgres'],
     'server' => ['redis'],
+    'session' => ['redis'],
     'translatable' => ['postgres'],
 ];
 

@@ -98,9 +98,14 @@ final class SessionDefinitionsTest extends TestCase
     #[Test]
     public function theRedisHandlerWritesOnTheConnectionItNamesUnderThePrefix(): void
     {
+        [$host, $port] = [getenv('REDIS_HOST'), getenv('REDIS_PORT')];
+        $server = [
+            'host' => is_string($host) && $host !== '' ? $host : '127.0.0.1',
+            'port' => is_string($port) && $port !== '' ? (int) $port : 6379,
+        ];
         $container = $this->container(
             ['handler' => 'redis', 'connection' => 'sessions', 'prefix' => 'phpdot-session-it:'],
-            ['default' => 'main', 'connections' => ['main' => ['database' => 0], 'sessions' => ['database' => 4]]],
+            ['default' => 'main', 'connections' => ['main' => [...$server, 'database' => 0], 'sessions' => [...$server, 'database' => 4]]],
         );
         $seen = [];
 
