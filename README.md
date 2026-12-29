@@ -101,9 +101,12 @@ bin/link ~/www/project --rollback   # and back to the versions of its composer.l
 ```
 
 `bin/check` starts the services the packages need from `docker-compose.yml`. They listen on 127.0.0.1, on ports shifted
-off the usual ones (mysql 3307, postgres 5433, redis 6380, rabbitmq 5673, mongodb 27018, mailpit 1026, minio 9002); the
-variable of a service moves it, as in `REDIS_PORT=16380 bin/check`. A test that skips because its service is missing is
-a failure. PHP, the extensions and Composer have to be at the versions in `.github/versions.env`.
+off the usual ones (mysql 3307, postgres 5433, redis 6380, rabbitmq 5673, mongodb 27018 and 27019, mailpit 1026, minio 9002); the
+variable of a service moves it. A test that skips because its service is missing is a failure. PHP, the extensions and
+Composer have to be at the versions in `.github/versions.env`.
+
+What is particular to your machine goes in `.check.local`, which git ignores: a port that is taken, or the extensions
+built beside the ones your own PHP keeps. [CONTRIBUTING.md](CONTRIBUTING.md#the-check-on-your-machine) says how.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the conventions and for how releases are cut.
 

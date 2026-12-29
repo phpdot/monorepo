@@ -28,9 +28,22 @@ inert until a phpdot application reflects it.
 
 The `^1.19` pairing is deliberate, not legacy drift: ext-mongodb 1.19.x is the last driver
 generation that speaks wire protocol 6 (MongoDB 3.6), so it is the only way to reach 3.6
-servers from modern PHP. Every API here works on both pairings, with one nuance:
-`Collection::aggregate()` accepts `MongoDB\Builder\Pipeline` objects only on the 2.x
-pairing — array pipelines work on both. The monorepo develops and tests against 2.x.
+servers from modern PHP. Every API here works on both pairings, with three exceptions:
+
+- `Collection::aggregate()` accepts `MongoDB\Builder\Pipeline` objects only on the 2.x
+  pairing — array pipelines work on both.
+- `Database::transaction()` needs a replica set of MongoDB 4.0 or later. The driver refuses to
+  start a transaction on an older server.
+- `find()->allowDiskUse()` needs a server of MongoDB 4.4 or later. An older one does not know
+  the option on a find and refuses the query.
+
+The package is tested on both: 2.x against MongoDB 8, and 1.19 against MongoDB 3.6.
+
+Composer refuses the 1.19 library because of two security advisories that no release able to
+reach MongoDB 3.6 fixes: `PKSA-61k5-cqr9-b8b4` (names of databases and collections) and
+`PKSA-y93m-jgy6-r9ns` (GridFS file ids). A project that needs that server accepts them in its
+own `composer.json`, under `config.policy.advisories.ignore-id`, and never builds such a name
+or id from unchecked input.
 
 ## Installation
 

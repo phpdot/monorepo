@@ -295,6 +295,7 @@ final class CollectionCrudTest extends TestCase
     }
 
     #[Test]
+    #[Group('mongodb-4.4')]
     public function it_finds_with_allow_disk_use(): void
     {
         $this->seedUsers();

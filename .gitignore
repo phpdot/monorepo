@@ -4,6 +4,9 @@
 packages/*/vendor/
 packages/*/composer.lock
 
+# what is particular to this machine, read by bin/check
+/.check.local
+
 # tool caches — regenerated locally, never committed (per-package + root)
 .phpunit.cache/
 .phpunit.result.cache

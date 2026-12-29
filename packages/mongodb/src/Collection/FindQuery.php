@@ -191,6 +191,8 @@ final class FindQuery
     /**
      * Allow disk use for large sorts.
      *
+     * Needs MongoDB 4.4 or later: an older server does not know the option on a find and refuses the whole query.
+     *
      * @param bool $allow
      *
      * @return FindQuery

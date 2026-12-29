@@ -45,6 +45,8 @@ final class Database
     /**
      * Execute a callback within a transaction.
      *
+     * Needs a replica set of MongoDB 4.0 or later: the driver refuses to start a transaction on an older server.
+     *
      * @template T
      *
      * @param callable(self, \MongoDB\Driver\Session): T $callback

@@ -19,11 +19,61 @@ declare(strict_types=1);
  * The services the packages need are started from docker-compose.yml, and a test that skips is a failure: a suite that
  * never reached its service has not passed. Every failure is collected and printed at the end.
  *
+ * phpdot/mongodb supports two generations of the driver, and the older is the last that speaks to MongoDB 3.6. The
+ * package is therefore checked twice, the second time as `mongodb-legacy`: extension, library and server of that
+ * generation, at the versions .github/versions.env freezes.
+ *
+ * What is particular to a machine stands in the untracked file .check.local, one NAME=value a line: PHP_INI_SCAN_DIR and
+ * PHP_EXTENSIONS_DIR when its own PHP has other versions of the extensions, and the port of a service whose usual one is
+ * taken. A variable of the environment wins over the file.
+ *
  * @author Omar Hamdan <omar@phpdot.com>
  * @license MIT
  */
 
 require __DIR__ . '/../.github/scripts/lib.php';
+
+/**
+ * The second check of phpdot/mongodb, on the generation that speaks to MongoDB 3.6.
+ */
+const LEGACY = 'mongodb-legacy';
+
+/**
+ * The advisories Composer refuses the legacy library for. No later release of it speaks to MongoDB 3.6, so they are
+ * ignored in the copy that is checked and nowhere else: accepting them is for each project that needs that server.
+ */
+const LEGACY_ADVISORIES = ['PKSA-61k5-cqr9-b8b4', 'PKSA-y93m-jgy6-r9ns'];
+
+/**
+ * The groups of tests of what MongoDB 3.6 cannot do, each named after the version that can.
+ */
+const LEGACY_LEAVES_OUT = ['mongodb-4.0', 'mongodb-4.4'];
+
+/**
+ * Where the services answer unless a variable says otherwise.
+ */
+const ADDRESSES = [
+    'MYSQL_HOST' => '127.0.0.1',
+    'MYSQL_PORT' => '3307',
+    'PG_HOST' => '127.0.0.1',
+    'PG_PORT' => '5433',
+    'REDIS_HOST' => '127.0.0.1',
+    'REDIS_PORT' => '6380',
+    'REDIS_AUTH_PORT' => '6381',
+    'RABBITMQ_HOST' => '127.0.0.1',
+    'RABBITMQ_PORT' => '5673',
+    'RABBITMQ_HTTP_PORT' => '15673',
+    'MONGO_HOST' => '127.0.0.1',
+    'MONGO_PORT' => '27018',
+    'MONGO_LEGACY_PORT' => '27019',
+    'MAILPIT_HOST' => '127.0.0.1',
+    'MAILPIT_SMTP_PORT' => '1026',
+    'MAILPIT_HTTP_PORT' => '8026',
+    'MINIO_PORT' => '9002',
+    'MINIO_CONSOLE_PORT' => '9003',
+];
+
+const LOCAL_SETTINGS = ROOT . '/.check.local';
 
 /**
  * The compose services each package's tests talk to. A package not listed needs none.
@@ -36,6 +86,7 @@ const SERVICES = [
     'iam' => ['mysql', 'postgres'],
     'mail' => ['mailpit'],
     'mongodb' => ['mongodb'],
+    LEGACY => ['mongodb-legacy'],
     'oauth2-client' => ['mysql', 'postgres'],
     'rabbitmq' => ['rabbitmq'],
     'rate-limit' => ['redis'],
@@ -60,6 +111,7 @@ const SECONDS = [
     'ai' => 30,
     'pool' => 25,
     'mongodb' => 25,
+    LEGACY => 25,
     'routing-rt' => 25,
     'realtime' => 20,
     'imap' => 20,
@@ -84,6 +136,32 @@ function stop(string $message): never
 {
     fwrite(STDERR, "bin/check: {$message}\n");
     exit(2);
+}
+
+/**
+ * Take the settings of this machine into the environment, where docker compose and every child find them too.
+ */
+function readLocalSettings(): void
+{
+    if (!is_file(LOCAL_SETTINGS)) {
+        return;
+    }
+
+    $settings = parse_ini_file(LOCAL_SETTINGS, false, INI_SCANNER_RAW);
+
+    if ($settings === false) {
+        stop('.check.local cannot be read: it holds one NAME=value a line.');
+    }
+
+    foreach ($settings as $name => $value) {
+        if (!isset(ADDRESSES[$name]) && !in_array($name, ['PHP_INI_SCAN_DIR', 'PHP_EXTENSIONS_DIR'], true)) {
+            stop(".check.local sets {$name}, which is not one of PHP_INI_SCAN_DIR, PHP_EXTENSIONS_DIR, " . implode(', ', array_keys(ADDRESSES)) . '.');
+        }
+
+        if (getenv($name) === false) {
+            putenv("{$name}={$value}");
+        }
+    }
 }
 
 /**
@@ -134,8 +212,25 @@ function longestFirst(array $packages): array
 }
 
 /**
- * One share of the packages: each goes to the share with the least to do, so every share takes about as long and
- * every package is in exactly one.
+ * The checks the packages take: one each, and the legacy one with mongodb.
+ *
+ * @param list<string> $packages
+ *
+ * @return list<string>
+ */
+function checksOf(array $packages): array
+{
+    return in_array('mongodb', $packages, true) ? [...$packages, LEGACY] : $packages;
+}
+
+function packageOf(string $check): string
+{
+    return $check === LEGACY ? 'mongodb' : $check;
+}
+
+/**
+ * One share of the checks: each goes to the share with the least to do, so every share takes about as long and
+ * every check is in exactly one.
  *
  * @return list<string>
  */
@@ -144,7 +239,7 @@ function share(int $number, int $of): array
     $shares = array_fill(1, $of, []);
     $loads = array_fill(1, $of, 0);
 
-    foreach (longestFirst(packages()) as $package) {
+    foreach (longestFirst(checksOf(packages())) as $package) {
         $least = (int) array_search(min($loads), $loads, true);
         $shares[$least][] = $package;
         $loads[$least] += secondsOf($package);
@@ -159,23 +254,74 @@ function inPipeline(): bool
 }
 
 /**
+ * The versions of the extensions a PHP of the check loads, which are not always the ones of the PHP running this file.
+ *
+ * @return array<string, string>
+ */
+function loadedVersions(string $scanned): array
+{
+    $code = 'foreach (["mongodb", "swoole", "redis"] as $name) { echo $name, "=", phpversion($name) ?: "not installed", "\n"; }';
+    $process = proc_open(['php', '-r', $code], [1 => ['pipe', 'w']], $pipes, ROOT, ['PHP_INI_SCAN_DIR' => $scanned] + getenv());
+    $versions = $process === false ? false : parse_ini_string((string) stream_get_contents($pipes[1]), false, INI_SCANNER_RAW);
+
+    if ($versions === false || proc_close($process) !== 0 || count($versions) !== 3) {
+        stop("PHP does not start with PHP_INI_SCAN_DIR={$scanned}.");
+    }
+
+    return $versions;
+}
+
+/**
  * The versions installed here must be the ones the pipeline installs, or the two would not run the same check.
  */
-function sameVersions(): void
+function sameVersions(string $scanned, string $mongodb): void
 {
     $different = [];
+    $loaded = loadedVersions($scanned);
 
-    foreach (['mongodb' => 'MONGODB_VERSION', 'swoole' => 'SWOOLE_VERSION', 'redis' => 'REDIS_VERSION'] as $extension => $pin) {
-        $here = phpversion($extension) ?: 'not installed';
-
-        if ($here !== pinnedVersions()[$pin]) {
-            $different[] = "ext-{$extension} is {$here} here and {$pin} in .github/versions.env is " . pinnedVersions()[$pin];
+    foreach (['mongodb' => $mongodb, 'swoole' => 'SWOOLE_VERSION', 'redis' => 'REDIS_VERSION'] as $extension => $pin) {
+        if ($loaded[$extension] !== pinnedVersions()[$pin]) {
+            $different[] = "ext-{$extension} is {$loaded[$extension]} here and {$pin} in .github/versions.env is " . pinnedVersions()[$pin];
         }
     }
 
     if ($different !== []) {
-        stop(implode("\n           ", $different) . "\n           install the pinned version, or change the pin.");
+        stop(implode("\n           ", $different) . "\n           install the pinned version, or build it beside your own as CONTRIBUTING.md says.");
     }
+}
+
+/**
+ * The ini files the checks of a base directory load after the ones this PHP has.
+ */
+function scannedDirectories(string $base): string
+{
+    return getenv('PHP_INI_SCAN_DIR') . ":{$base}/ini";
+}
+
+/**
+ * The same ini files with the legacy ext-mongodb in place of the current one: PHP loads one version of an extension, and
+ * the first it meets wins.
+ */
+function writeLegacyIni(string $base): void
+{
+    $pinned = pinnedVersions()['MONGODB_LEGACY_VERSION'];
+    $extension = getenv('PHP_EXTENSIONS_DIR') . "/mongodb-{$pinned}.so";
+
+    if (!is_file($extension)) {
+        stop("mongodb is also checked with ext-mongodb {$pinned}, and PHP_EXTENSIONS_DIR has no mongodb-{$pinned}.so. Build it as CONTRIBUTING.md says.");
+    }
+
+    $process = proc_open(['php', '-r', 'echo php_ini_scanned_files();'], [1 => ['pipe', 'w']], $pipes, ROOT, ['PHP_INI_SCAN_DIR' => scannedDirectories($base)] + getenv());
+    $files = array_filter(array_map(trim(...), explode(',', $process === false ? '' : (string) stream_get_contents($pipes[1]))));
+    mkdir("{$base}/legacy-ini");
+
+    foreach (array_values($files) as $position => $file) {
+        $lines = preg_replace('/^\s*extension\s*=.*mongodb.*$/mi', '', (string) file_get_contents($file));
+        file_put_contents(sprintf('%s/legacy-ini/%03d-%s', $base, $position, basename($file)), $lines);
+    }
+
+    file_put_contents("{$base}/legacy-ini/mongodb-legacy.ini", "extension={$extension}\n");
+    sameVersions("{$base}/legacy-ini", 'MONGODB_LEGACY_VERSION');
 }
 
 /**
@@ -185,29 +331,14 @@ function sameVersions(): void
  */
 function serviceEnvironment(): array
 {
-    $defaults = [
-        'MYSQL_HOST' => '127.0.0.1',
-        'MYSQL_PORT' => '3307',
-        'PG_HOST' => '127.0.0.1',
-        'PG_PORT' => '5433',
-        'REDIS_HOST' => '127.0.0.1',
-        'REDIS_PORT' => '6380',
-        'REDIS_AUTH_PORT' => '6381',
-        'RABBITMQ_HOST' => '127.0.0.1',
-        'RABBITMQ_PORT' => '5673',
-        'MONGO_HOST' => '127.0.0.1',
-        'MONGO_PORT' => '27018',
-        'MAILPIT_HOST' => '127.0.0.1',
-        'MAILPIT_SMTP_PORT' => '1026',
-        'MAILPIT_HTTP_PORT' => '8026',
-        'MINIO_PORT' => '9002',
-    ];
+    $addresses = [];
 
-    foreach ($defaults as $name => $default) {
-        $defaults[$name] = getenv($name) ?: $default;
+    foreach (ADDRESSES as $name => $default) {
+        $addresses[$name] = getenv($name) ?: $default;
     }
 
-    return $defaults + [
+    return $addresses + [
+        'MONGODB_LEGACY_SERVER_VERSION' => pinnedVersions()['MONGODB_LEGACY_SERVER_VERSION'],
         'MYSQL_USER' => 'root',
         'MYSQL_PASS' => 'root',
         'PG_USER' => 'postgres',
@@ -219,7 +350,7 @@ function serviceEnvironment(): array
         'AWS_SECRET_ACCESS_KEY' => 'phpdot-secret',
         'AWS_DEFAULT_REGION' => 'us-east-1',
         'PHPDOT_S3_TEST_BUCKET' => 'phpdot-test',
-        'PHPDOT_S3_TEST_ENDPOINT' => "http://127.0.0.1:{$defaults['MINIO_PORT']}",
+        'PHPDOT_S3_TEST_ENDPOINT' => "http://127.0.0.1:{$addresses['MINIO_PORT']}",
         'PHPDOT_S3_TEST_PATH_STYLE' => '1',
     ];
 }
@@ -262,7 +393,7 @@ function startServices(array $packages): void
 
     if (!compose(['up', '--detach', '--pull', 'never', '--wait', '--wait-timeout', '180', ...$services])) {
         compose(['ps', '--all']);
-        stop('the services did not start: ' . implode(', ', $services) . '. A port that is taken is moved with its variable, for example REDIS_PORT=16380.');
+        stop('the services did not start: ' . implode(', ', $services) . '. A port that is taken is moved with its variable in .check.local, for example REDIS_PORT=16380.');
     }
 
     if (in_array('minio', $services, true) && !compose(['run', '--rm', '--no-deps', '--pull', 'never', 'minio-init'])) {
@@ -283,7 +414,8 @@ function startServices(array $packages): void
 function download(array $services): void
 {
     $services = in_array('minio', $services, true) ? [...$services, 'minio-init'] : $services;
-    $config = json_decode((string) shell_exec('cd ' . escapeshellarg(ROOT) . ' && docker compose config --format json'), true, 64, JSON_THROW_ON_ERROR);
+    $process = proc_open(['docker', 'compose', '--profile', '*', 'config', '--format', 'json'], [1 => ['pipe', 'w']], $pipes, ROOT, serviceEnvironment() + getenv());
+    $config = json_decode($process === false ? '' : (string) stream_get_contents($pipes[1]), true, 64, JSON_THROW_ON_ERROR);
     $missing = array_values(array_filter($services, static function (string $service) use ($config): bool {
         exec('docker image inspect ' . escapeshellarg($config['services'][$service]['image']) . ' 2>&1', $output, $absent);
 
@@ -336,7 +468,7 @@ function writeLockedRepository(string $dir): void
  */
 function copyOut(string $package, string $work, string $locked): void
 {
-    $source = ROOT . "/packages/{$package}";
+    $source = ROOT . '/packages/' . packageOf($package);
     $files = (string) shell_exec('git -C ' . escapeshellarg($source) . ' ls-files -z --cached --others --exclude-standard');
 
     if ($files === '') {
@@ -370,18 +502,39 @@ function copyOut(string $package, string $work, string $locked): void
     }
 
     $manifest['repositories'][] = ['packagist.org' => false];
+    $manifest = $package === LEGACY ? onLegacyLibrary($manifest) : $manifest;
     file_put_contents("{$work}/composer.json", json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 }
 
 /**
- * The commands of one package in one shell: the install, then the three checks whatever the others gave.
+ * The manifest with the library of the legacy generation, which the root lock does not hold: exactly that version, and
+ * nothing else, comes from Packagist.
+ *
+ * @param array<string, mixed> $manifest
+ *
+ * @return array<string, mixed>
  */
-function commandsOf(string $dir): string
+function onLegacyLibrary(array $manifest): array
+{
+    $manifest['require']['ext-mongodb'] = pinnedVersions()['MONGODB_LEGACY_VERSION'];
+    $manifest['require']['mongodb/mongodb'] = pinnedVersions()['MONGODB_LEGACY_LIBRARY_VERSION'];
+    $manifest['config']['policy']['advisories']['ignore-id'] = LEGACY_ADVISORIES;
+    array_unshift($manifest['repositories'], ['type' => 'composer', 'url' => 'https://repo.packagist.org', 'only' => ['mongodb/mongodb']]);
+
+    return $manifest;
+}
+
+/**
+ * The commands of one package in one shell: the install, then the three checks whatever the others gave.
+ * The code style does not depend on the generation of a driver, so the legacy check leaves it out.
+ */
+function commandsOf(string $check, string $dir): string
 {
     $lines = ["cd {$dir}/package || exit 1", 'failed=0'];
 
-    foreach (STEPS as $step => $command) {
+    foreach ($check === LEGACY ? array_diff_key(STEPS, ['style' => true]) : STEPS as $step => $command) {
         $command .= $step === 'test' && inPipeline() ? ' --exclude-group s3' : '';
+        $command .= $step === 'test' && $check === LEGACY ? ' --exclude-group ' . implode(' --exclude-group ', LEGACY_LEAVES_OUT) : '';
         $lines[] = "started=\$(date +%s); {$command} > ../{$step}.log 2>&1; code=\$?; echo \"{$step} \$code \$((\$(date +%s) - started))\" >> ../steps";
         $lines[] = $step === 'install' ? '[ $code = 0 ] || exit 1' : '[ $code = 0 ] || failed=1';
     }
@@ -424,8 +577,6 @@ function testsRun(string $dir): int
 function checkPackages(array $packages, int $jobs, string $base): array
 {
     writeLockedRepository("{$base}/locked");
-    mkdir("{$base}/ini");
-    file_put_contents("{$base}/ini/check.ini", "memory_limit=1G\napc.enable_cli=1\n");
     $commands = [];
 
     foreach ($packages as $package) {
@@ -433,12 +584,12 @@ function checkPackages(array $packages, int $jobs, string $base): array
         mkdir("{$dir}/tmp", 0o777, true);
         copyOut($package, "{$dir}/package", "{$base}/locked");
         $commands[$package] = [
-            'command' => ['bash', '-c', commandsOf($dir)],
-            'env' => serviceEnvironment() + [
+            'command' => ['bash', '-c', commandsOf($package, $dir)],
+            'env' => ($package === LEGACY ? ['MONGO_PORT' => serviceEnvironment()['MONGO_LEGACY_PORT']] : []) + serviceEnvironment() + [
                 'MYSQL_DB' => databaseOf($package),
                 'PG_DB' => databaseOf($package),
                 'TMPDIR' => "{$dir}/tmp",
-                'PHP_INI_SCAN_DIR' => getenv('PHP_INI_SCAN_DIR') . ":{$base}/ini",
+                'PHP_INI_SCAN_DIR' => $package === LEGACY ? "{$base}/legacy-ini" : scannedDirectories($base),
                 'COMPOSER_PROCESS_TIMEOUT' => '0',
                 'COMPOSER_NO_AUDIT' => '1',
             ],
@@ -469,7 +620,7 @@ function checkPackages(array $packages, int $jobs, string $base): array
         printf("  %s  %-18s %5d tests   %s\n", $exit === 0 ? 'ok  ' : 'FAIL', $package, $ran, implode(', ', $times));
     });
 
-    printf("\n%d tests in %d packages\n", $tests, count($packages));
+    printf("\n%d tests in %d packages\n", $tests, count(array_unique(array_map(packageOf(...), $packages))));
 
     return $failures;
 }
@@ -493,6 +644,7 @@ function report(array $failures): void
 }
 
 $asked = asked(array_slice($argv, 1));
+readLocalSettings();
 $started = microtime(true);
 $whole = $asked['packages'] === [] && $asked['shard'] === null;
 $treeFailed = false;
@@ -509,8 +661,8 @@ if ($asked['fast']) {
 
 $packages = match (true) {
     $asked['shard'] !== null => share(...$asked['shard']),
-    $asked['packages'] !== [] => array_values(array_unique($asked['packages'])),
-    default => packages(),
+    $asked['packages'] !== [] => checksOf(array_values(array_unique($asked['packages']))),
+    default => checksOf(packages()),
 };
 $base = (string) realpath('/tmp') . '/phpdot-check-' . posix_geteuid();
 $lock = fopen(sys_get_temp_dir() . '/phpdot-check.lock', 'c');
@@ -519,8 +671,6 @@ if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
     stop('another bin/check is running; the two would share the databases.');
 }
 
-sameVersions();
-startServices($packages);
 passthru('rm -rf ' . escapeshellarg($base));
 
 /**
@@ -529,6 +679,16 @@ passthru('rm -rf ' . escapeshellarg($base));
 if (!mkdir($base, 0o700)) {
     stop("{$base} could not be made.");
 }
+
+mkdir("{$base}/ini");
+file_put_contents("{$base}/ini/check.ini", "memory_limit=1G\napc.enable_cli=1\n");
+sameVersions(scannedDirectories($base), 'MONGODB_VERSION');
+
+if (in_array(LEGACY, $packages, true)) {
+    writeLegacyIni($base);
+}
+
+startServices($packages);
 
 echo "\nthe packages, {$asked['jobs']} side by side\n";
 $failures = checkPackages(longestFirst($packages), $asked['jobs'], $base);

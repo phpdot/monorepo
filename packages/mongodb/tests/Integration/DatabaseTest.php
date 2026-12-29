@@ -96,6 +96,7 @@ final class DatabaseTest extends TestCase
     }
 
     #[Test]
+    #[Group('mongodb-4.0')]
     public function it_runs_a_transaction(): void
     {
         // Transactions require replica set — skip if single
@@ -119,6 +120,7 @@ final class DatabaseTest extends TestCase
     }
 
     #[Test]
+    #[Group('mongodb-4.0')]
     public function it_aborts_transaction_on_exception(): void
     {
         if (!$this->isReplicaSet()) {
