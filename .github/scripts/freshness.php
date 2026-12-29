@@ -353,7 +353,7 @@ if (($argv[1] ?? '') !== '--issue') {
     exit(0);
 }
 
-$issues = json_decode(output(['gh', 'issue', 'list', '--repo', 'phpdot/monorepo', '--state', 'open', '--author', 'app/github-actions', '--limit', '100', '--json', 'number,title']), true, 512, JSON_THROW_ON_ERROR);
+$issues = json_decode(output(['gh', 'api', 'repos/phpdot/monorepo/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100']), true, 512, JSON_THROW_ON_ERROR);
 $open = array_values(array_filter($issues, static fn(array $issue): bool => $issue['title'] === TITLE))[0]['number'] ?? null;
 
 if ($report === '') {
