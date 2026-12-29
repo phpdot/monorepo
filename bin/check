@@ -39,12 +39,6 @@ require __DIR__ . '/../.github/scripts/lib.php';
 const LEGACY = 'mongodb-legacy';
 
 /**
- * The advisories Composer refuses the legacy library for. No later release of it speaks to MongoDB 3.6, so they are
- * ignored in the copy that is checked and nowhere else: accepting them is for each project that needs that server.
- */
-const LEGACY_ADVISORIES = ['PKSA-61k5-cqr9-b8b4', 'PKSA-y93m-jgy6-r9ns'];
-
-/**
  * The groups of tests of what MongoDB 3.6 cannot do, each named after the version that can.
  */
 const LEGACY_LEAVES_OUT = ['mongodb-4.0', 'mongodb-4.4'];
@@ -510,6 +504,10 @@ function copyOut(string $package, string $work, string $locked): void
  * The manifest with the library of the legacy generation, which the root lock does not hold: exactly that version, and
  * nothing else, comes from Packagist.
  *
+ * Composer refuses a version with a security advisory, and no later one speaks to MongoDB 3.6. That refusal is off in the
+ * copy that is checked and nowhere else, whatever the advisory, or a new one would fail a commit that changed nothing.
+ * Accepting them is for each project that needs that server.
+ *
  * @param array<string, mixed> $manifest
  *
  * @return array<string, mixed>
@@ -518,7 +516,7 @@ function onLegacyLibrary(array $manifest): array
 {
     $manifest['require']['ext-mongodb'] = pinnedVersions()['MONGODB_LEGACY_VERSION'];
     $manifest['require']['mongodb/mongodb'] = pinnedVersions()['MONGODB_LEGACY_LIBRARY_VERSION'];
-    $manifest['config']['policy']['advisories']['ignore-id'] = LEGACY_ADVISORIES;
+    $manifest['config']['policy']['advisories']['block'] = false;
     array_unshift($manifest['repositories'], ['type' => 'composer', 'url' => 'https://repo.packagist.org', 'only' => ['mongodb/mongodb']]);
 
     return $manifest;
