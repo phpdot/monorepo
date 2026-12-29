@@ -24,7 +24,7 @@ final class DatabaseLanguagesTest extends TranslatableTestCase
     #[Test]
     public function theListIsTheEnabledLanguagesTheDefaultFirst(): void
     {
-        $languages = new DatabaseLanguages($this->db, $this->config);
+        $languages = new DatabaseLanguages(fn(): DatabaseConnection => $this->db, $this->config);
 
         self::assertSame(['en', 'ar'], $languages->supported());
         self::assertSame('en', $languages->default());
@@ -33,7 +33,7 @@ final class DatabaseLanguagesTest extends TranslatableTestCase
     #[Test]
     public function aRequestKeepsItsListAndTheNextOneReadsTheChange(): void
     {
-        $request = new DatabaseLanguages($this->db, $this->config);
+        $request = new DatabaseLanguages(fn(): DatabaseConnection => $this->db, $this->config);
         $first = $request->supported();
         self::assertSame(['en', 'ar'], $first);
 
@@ -46,7 +46,7 @@ final class DatabaseLanguagesTest extends TranslatableTestCase
         $again = $request->supported();
         self::assertSame($first, $again);
 
-        $next = new DatabaseLanguages($this->db, $this->config);
+        $next = new DatabaseLanguages(fn(): DatabaseConnection => $this->db, $this->config);
         self::assertSame(['ar', 'en', 'fr'], $next->supported());
         self::assertSame('ar', $next->default());
     }
@@ -70,7 +70,7 @@ final class DatabaseLanguagesTest extends TranslatableTestCase
                 unset($this->held[$name]);
             }
         };
-        $first = new DatabaseLanguages($this->db, $this->config, $memory)->supported();
+        $first = new DatabaseLanguages(fn(): DatabaseConnection => $this->db, $this->config, $memory)->supported();
         $this->db->update("UPDATE {$this->schema}.languages SET is_enabled = true WHERE code = 'fr'");
         $held = new DatabaseLanguages(static fn(): never => self::fail('a held list asks for no connection'), $this->config, $memory)->supported();
         self::assertSame($first, $held);
@@ -87,6 +87,6 @@ final class DatabaseLanguagesTest extends TranslatableTestCase
 
         $this->expectException(TranslatableException::class);
 
-        new DatabaseLanguages($this->db, $this->config)->default();
+        new DatabaseLanguages(fn(): DatabaseConnection => $this->db, $this->config)->default();
     }
 }

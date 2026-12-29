@@ -34,12 +34,11 @@ final class DatabaseLanguages implements LanguagesInterface
     private array|null $supported = null;
 
     /**
-     * @param DatabaseConnection|Closure(): DatabaseConnection $db The connection, or what gives it: a pooled one is
-     *                                                             borrowed as it is given, and where the list is held
-     *                                                             nothing is asked of it, so nobody waits for one
+     * @param Closure(): DatabaseConnection $db Gives the connection, and only when the list is read: a pooled one is
+     *                                          borrowed as it is given, and where the list is held nobody waits for one
      */
     public function __construct(
-        private readonly DatabaseConnection|Closure $db,
+        private readonly Closure $db,
         private readonly TranslatableConfig $config,
         private readonly WorkerMemoryInterface|null $memory = null,
     ) {}
@@ -67,8 +66,7 @@ final class DatabaseLanguages implements LanguagesInterface
      */
     private function read(): array
     {
-        $db = $this->db instanceof Closure ? ($this->db)() : $this->db;
-        $rows = $db->select("SELECT code, is_default FROM {$this->config->languagesTable} WHERE is_enabled ORDER BY is_default DESC, code")->toArray();
+        $rows = ($this->db)()->select("SELECT code, is_default FROM {$this->config->languagesTable} WHERE is_enabled ORDER BY is_default DESC, code")->toArray();
         $codes = [];
 
         foreach ($rows as $row) {
