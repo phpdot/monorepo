@@ -35,7 +35,7 @@ services:
       retries: 30
 
   rabbitmq:
-    image: rabbitmq:4.4.1-management
+    image: rabbitmq:4.4.2-management
     ports:
       - "127.0.0.1:${RABBITMQ_PORT:-5673}:5672"
       - "127.0.0.1:${RABBITMQ_HTTP_PORT:-15673}:15672"
